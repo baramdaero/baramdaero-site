@@ -17,8 +17,8 @@ const slides = SITE_CONFIG.COUPON_SLIDES.map(({ label, text, amount, icon, badge
   const [before, after = ''] = text.split('{amount}');
   return { label, before, amount: text.includes('{amount}') ? amount : '', after, icon: ICONS[icon] || '', badge, full: text.replace('{amount}', amount) };
 });
-// 닫은 상태는 슬라이드 문구 전체로 기억한다 — 문구가 바뀌면 닫았던 사람에게도 다시 보인다
-const key = slides.map((s) => s.full).join('|');
+// 닫은 상태는 슬라이드 문구 전체(윗줄 포함)로 기억한다 — 문구가 바뀌면 닫았던 사람에게도 다시 보인다
+const key = slides.map((s) => `${s.label} ${s.full}`).join('|');
 const many = slides.length > 1;
 ---
 {href && slides.length > 0 && (
