@@ -64,7 +64,7 @@ export const SITE_CONFIG = {
     },
     LG: {
       2: { idx: 233, price: 3700000 },
-      3: { idx: null, price: 4710000 },
+      3: { idx: 235, price: 4710000 },
       4: { idx: 231, price: 5830000 },
       5: { idx: 234, price: 7320000 },
       6: { idx: 236, price: 8680000 },
