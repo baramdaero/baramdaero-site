@@ -1,0 +1,147 @@
+// 실 수별 설치 상품 회귀 검사 — src/lib/install-combos.ts(사례 가격표 줄 고르기·챗봇 추천)와 config.js SHOP_INSTALL_COMBOS.
+// 실행: npm run test:chat (규칙 + 값) · npm run test:shop (빌드 뒤 --dist: 사례 화면이 규칙대로 그려졌는지까지)
+// 상품 번호(idx)가 빈 구성은 화면에서 조용히 빠지므로 여기서 실패로 잡는다.
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { SITE_CONFIG, shopHref } from '../src/config.js';
+
+const lib = await import('data:text/javascript,' + encodeURIComponent(
+  stripTypeScriptTypes(readFileSync(new URL('../src/lib/install-combos.ts', import.meta.url), 'utf8'))));
+const { caseRows, chatOffers, won, productPath, MIN_ROOMS, MAX_ROOMS } = lib;
+
+// ── 규칙: 가짜 값으로 ─────────────────────────────────────────
+// 1·7·8실 값도 넣어 둔다 — 범위(2~6) 밖을 값이 없어서가 아니라 규칙이 막는지 본다
+const full = (base) => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { idx: base + n, price: n * 1_000_000 }]));
+const C = { 삼성: full(100), LG: full(200) };
+const rows = (brand, units, space = '아파트', type = '설치', combos = C) => {
+  const r = caseRows(combos, { type, brand, space, units });
+  return { ns: r.rows.map((x) => x.n), same: r.rows.filter((x) => x.same).map((x) => x.n), more: r.more, idx: r.rows.map((x) => x.idx) };
+};
+// 대수 2·4·6·7, 브랜드 삼성·LG·기타
+assert.deepEqual(rows('삼성', 2), { ns: [2, 3, 4, 5], same: [2], more: false, idx: [102, 103, 104, 105] }, '2대 사례는 2실을 더한다');
+assert.deepEqual(rows('삼성', 4), { ns: [3, 4, 5], same: [4], more: false, idx: [103, 104, 105] });
+assert.deepEqual(rows('LG', 6), { ns: [3, 4, 5, 6], same: [6], more: false, idx: [203, 204, 205, 206] }, '6대 사례는 6실을 더한다');
+assert.deepEqual(rows('LG', 7), { ns: [3, 4, 5, 6], same: [], more: true, idx: [203, 204, 205, 206] }, '7대 이상은 6실까지 + 견적 문의');
+assert.deepEqual(rows('삼성', 19).more, true);
+assert.deepEqual(rows('LG', 1), { ns: [3, 4, 5], same: [], more: false, idx: [203, 204, 205] }, '1대 사례는 같은 구성 표시 없이 3·4·5실');
+assert.deepEqual(rows('캐리어', 4).ns, [], '삼성·LG 밖 브랜드는 가격표가 없다');
+assert.deepEqual(rows('기타', 7), { ns: [], same: [], more: false, idx: [] }, '가격표가 없으면 견적 문의 줄도 없다');
+assert.deepEqual(rows('삼성', 4, '상가').ns, [], '상업공간 사례는 가격표가 없다');
+assert.deepEqual(rows('삼성', 4, '공장').ns, []);
+assert.deepEqual(rows('LG', 4, '오피스텔').ns, [3, 4, 5]);
+assert.deepEqual(rows('삼성', 4, '아파트', '세척').ns, [], '세척 사례는 가격표가 없다');
+// 상품 번호·판매가가 빈 구성은 줄을 그리지 않는다(죽은 링크 금지)
+const holes = { 삼성: { ...full(100), 4: { idx: null, price: 5_480_000 }, 5: { idx: 105, price: 0 } } };
+assert.deepEqual(rows('삼성', 4, '아파트', '설치', holes), { ns: [3], same: [], more: false, idx: [103] }, '번호·값이 빈 줄이 그려진다');
+assert.deepEqual(rows('삼성', 4, '아파트', '설치', { 삼성: { 4: { idx: 1.5, price: 1 } } }).ns, [], '정수가 아닌 번호가 통과한다');
+
+// 챗봇 분기: 아파트·주택 + 삼성·LG(상담 후 결정이면 둘 다) + 정확히 2~6대일 때만 추천, 나머지는 빈 배열(= 상담으로)
+const offer = (d, combos = C) => chatOffers(combos, d).map((o) => `${o.brand}${o.n}:${o.idx}:${o.price}`);
+const home = { 공간: '아파트·주택', 브랜드: '삼성' };
+assert.deepEqual(offer({ ...home, 대수: '4대' }), ['삼성4:104:4000000'], '아파트+삼성+4대 → 추천');
+assert.deepEqual(offer({ ...home, 브랜드: 'LG', 대수: '2대' }), ['LG2:202:2000000']);
+assert.deepEqual(offer({ ...home, 대수: '6대' }), ['삼성6:106:6000000']);
+assert.deepEqual(offer({ ...home, 브랜드: '상담 후 결정', 대수: '5대' }), ['삼성5:105:5000000', 'LG5:205:5000000'], '상담 후 결정 → 삼성·LG 두 줄');
+assert.deepEqual(offer({ ...home, 공간: '상업공간·오피스', 대수: '4대' }), [], '상업공간 → 상담');
+assert.deepEqual(offer({ ...home, 공간: '관공서·공공시설', 대수: '4대' }), [], '관공서 → 상담');
+assert.deepEqual(offer({ ...home, 대수: '8대' }), [], '8대 → 상담');
+assert.deepEqual(offer({ ...home, 대수: '7대' }), [], '7대 → 상담');
+assert.deepEqual(offer({ ...home, 대수: '1대' }), [], '1대 → 상담');
+assert.deepEqual(offer({ ...home, 대수: '약 4대' }), [], '어림 대수 → 상담');
+assert.deepEqual(offer({ ...home, 대수: '3~5대' }), [], '범위 대수 → 상담');
+assert.deepEqual(offer({ ...home, 브랜드: '캐리어', 대수: '4대' }), [], '다른 브랜드 → 상담');
+assert.deepEqual(offer({ 공간: '아파트·주택', 대수: '4대' }), [], '브랜드를 안 고른 채로 추천한다');
+assert.deepEqual(offer({ ...home, 대수: '4대' }, holes), [], '번호가 빈 구성 → 상담');
+assert.deepEqual(offer({ ...home, 브랜드: '상담 후 결정', 대수: '4대' }, { ...C, 삼성: holes.삼성 }), ['LG4:204:4000000'], '번호가 빈 브랜드만 빠진다');
+
+assert.equal(won(5_480_000), '5,480,000원');
+assert.equal(won(10_390_000), '10,390,000원');
+assert.equal(productPath(179), '/shop_view/?idx=179');
+assert.deepEqual([MIN_ROOMS, MAX_ROOMS], [2, 6]);
+
+// ── 값: config.js SHOP_INSTALL_COMBOS ─────────────────────────
+const fails = [];
+const seen = new Map();
+for (const brand of SITE_CONFIG.BRANDS_INSTALL) {
+  const table = SITE_CONFIG.SHOP_INSTALL_COMBOS[brand];
+  if (!table) { fails.push(`${brand}: 구성이 없다`); continue; }
+  const keys = Object.keys(table).map(Number);
+  if (keys.join() !== '2,3,4,5,6') fails.push(`${brand}: 실 수가 2~6 이 아니다 (${keys.join(',')}) — 1대·7실 이상은 견적 문의로 간다`);
+  let prev = 0;
+  for (const n of keys) {
+    const { idx, price } = table[n];
+    if (!(Number.isInteger(idx) && idx > 0)) fails.push(`${brand} ${n}실: 상품 번호가 비었다 — 사례 가격표·챗봇 추천에서 이 줄이 빠진다`);
+    // 화면 확인용 임시 번호(900번대)로 병합되지 않게. ponytail: 실제 상품 번호가 900번대에 이르면 임시 범위를 옮긴다
+    else if (idx >= 900 && idx < 1000) fails.push(`${brand} ${n}실: 상품 번호 ${idx} 는 화면 확인용 임시 번호(900번대)다 — 실제 상품 번호로`);
+    else if (seen.has(idx)) fails.push(`${brand} ${n}실: 상품 번호 ${idx} 가 ${seen.get(idx)} 과 같다 — 붙여 넣기 실수인지 확인(한 상품을 옵션으로 나눠 팔면 이 검사를 고친다)`);
+    else seen.set(idx, `${brand} ${n}실`);
+    if (!(Number.isInteger(price) && price > 0)) fails.push(`${brand} ${n}실: 판매가가 비었다`);
+    else if (price <= prev) fails.push(`${brand} ${n}실: 판매가 ${won(price)} 가 한 실 적은 구성(${won(prev)})보다 높지 않다 — 자릿수를 확인`);
+    prev = price || prev;
+  }
+}
+// 회원 쿠폰 안내도 경로·문구가 비면 화면에서 조용히 빠진다 — 여기서 잡는다
+if (!SITE_CONFIG.SECRET_COUPON_PATH?.startsWith('/') || !SITE_CONFIG.SECRET_COUPON_TEXT) fails.push('회원 쿠폰 안내: SECRET_COUPON_PATH·SECRET_COUPON_TEXT 가 비었다 — 사례 가격표 아래 쿠폰 받기가 빠진다');
+// 챗봇 배선 — 상태 머신 정의를 그대로 돌려(check-commercial.mjs 와 같은 방식) 대수 다음 분기와 추천 화면을 실제로 부른다
+const chat = readFileSync(new URL('../src/components/Chatbot.astro', import.meta.url), 'utf8');
+const ctx = { SITE_CONFIG: { ...SITE_CONFIG, SHOP_INSTALL_COMBOS: C }, shopHref, chatOffers, productPath, won };
+vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  const L ='), chat.indexOf('  /* ---------- 렌더 프리미티브'))) + '\nglobalThis.nodes = NODES;', ctx);
+const go = (d) => ctx.nodes['install.units'].input.next(d);
+assert.equal(go({ ...home, 대수: '4대' }), 'install.offer', '아파트+삼성+4대 → 추천 화면');
+assert.equal(go({ ...home, 공간: '상업공간·오피스', 대수: '4대' }), 'install.place', '상업공간 → 상담(위치 입력)');
+assert.equal(go({ ...home, 대수: '8대' }), 'install.place', '8대 → 상담(위치 입력)');
+const offerNode = ctx.nodes['install.offer'];
+const say = (d) => Array.from(offerNode.text, (t) => (typeof t === 'function' ? t(d) : t)).join('\n');
+const chips = (d) => Array.from(offerNode.options(d), (o) => [o.label, o.href ?? o.next, o.coupon ?? '']);
+const one = { ...home, 대수: '4대' }, both = { ...home, 브랜드: '상담 후 결정', 대수: '5대' };
+assert.match(say(one), /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n단배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n/);
+assert.ok(say(one).endsWith(`바람대로 시크릿 쿠폰\n${SITE_CONFIG.SECRET_COUPON_TEXT}`), '추천 화면의 쿠폰 안내(쇼핑몰 시크릿 쿠폰 문구)');
+assert.deepEqual(chips(one), [
+  ['상품 보러 가기', shopHref(productPath(104)), ''],
+  ['회원가입하고 쿠폰 받기', shopHref(SITE_CONFIG.SECRET_COUPON_PATH), 'chatbot'],
+  ['상담으로 계속', 'install.place', ''],
+], "추천 칩: 상품 → 쿠폰(GA 위치 chatbot) → '상담으로 계속'은 원래 흐름(위치 입력)");
+assert.deepEqual(chips(both).map((c) => c[0]), ['삼성 상품 보기', 'LG 상품 보기', '회원가입하고 쿠폰 받기', '상담으로 계속'], '상담 후 결정 → 브랜드별 상품 칩');
+for (const line of [say(one), say(both)].join('\n').split('\n')) assert.ok([...line].length <= 25, `챗봇 한 줄 25자 초과(2-발화기준 §5): ${line}`);
+
+// ── 화면(--dist): 빌드된 사례 페이지가 규칙대로 그려졌는지 ──────────
+let pages = 0, priced = 0;
+if (process.argv.includes('--dist')) {
+  const dir = new URL('../dist/cases/', import.meta.url);
+  assert.ok(existsSync(dir), 'dist/cases 가 없다 — 먼저 npm run build');
+  const spec = (html, k) => html.match(new RegExp(`<dt[^>]*>${k}</dt>\\s*<dd[^>]*>([^<]*)</dd>`))?.[1];
+  for (const id of readdirSync(dir)) {
+    const file = new URL(`${encodeURIComponent(id)}/index.html`, dir);
+    if (!existsSync(file)) continue;
+    const html = readFileSync(file, 'utf8');
+    if (!html.includes('case-detail__specs')) continue;   // 단지·지역 목록 화면
+    pages++;
+    const units = Number(spec(html, '대수')?.replace('대', ''));
+    const want = caseRows(SITE_CONFIG.SHOP_INSTALL_COMBOS, { type: spec(html, '작업'), brand: spec(html, '브랜드'), space: spec(html, '공간'), units });
+    const wantHrefs = want.rows.map((r) => shopHref(productPath(r.idx))).filter(Boolean);
+    const block = html.match(/<section[^>]*class="case-price[^"]*"[\s\S]*?<\/section>/)?.[0] ?? '';
+    const hrefs = [...block.matchAll(/<a[^>]*class="case-price__row[^"]*"[^>]*href="([^"]*)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+    const sameN = (block.match(/이 사례와 실내기 대수가 같아요/g) ?? []).length;
+    const wantSame = want.rows.some((r) => r.same) && wantHrefs.length ? 1 : 0;
+    const more = /data-chat-tree="install"[^>]*>\s*<span[^>]*>7실 이상/.test(block);
+    if (hrefs.join() !== wantHrefs.join()) fails.push(`cases/${id}: 가격 줄 ${hrefs.length}개 (기대 ${wantHrefs.length}개 ${wantHrefs.join(' ')})`);
+    if (sameN !== wantSame) fails.push(`cases/${id}: '이 사례와 실내기 대수가 같아요' ${sameN}개 (기대 ${wantSame})`);
+    if (more !== (want.more && wantHrefs.length > 0)) fails.push(`cases/${id}: '7실 이상' 줄 ${more ? '있음' : '없음'} (대수 ${units})`);
+    if (wantHrefs.length) {
+      priced++;
+      if (!block.includes('단배관 기준 · VAT·기본 설치 포함')) fails.push(`cases/${id}: 표 위 기준(단배관·VAT·기본 설치)이 없다`);
+      const coupon = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);
+      if (!coupon || !block.includes(`href="${coupon}" data-coupon="case"`)) fails.push(`cases/${id}: 쿠폰 받기 링크(${coupon}, data-coupon="case")가 없다`);
+    }
+  }
+  assert.ok(pages > 0, 'dist 에 사례 상세 화면이 없다');
+}
+
+const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 가격표 ${priced}개` : ''}`;
+if (fails.length) {
+  console.error(fails.slice(0, 30).map((f) => `  FAIL ${f}`).join('\n') + (fails.length > 30 ? `\n  … 외 ${fails.length - 30}건` : '') + `\n  (검사한 범위: ${scope})`);
+  process.exit(1);
+}
+console.log(`install combos: ${scope} 통과`);

@@ -97,8 +97,9 @@ const TEASER = [
 </div>
 
 <script>
-  import { SITE_CONFIG } from '../config.js';
+  import { SITE_CONFIG, shopHref } from '../config.js';
   import { readChatLink } from '../lib/chat-link.ts';
+  import { chatOffers, productPath, won } from '../lib/install-combos.ts';
   import { newReceiptId, recordIntake } from '../lib/intake.ts';
   import { gust } from '../scripts/press.ts';
 
@@ -128,11 +129,13 @@ const TEASER = [
   const FAQ: FaqItem[] = JSON.parse(root.querySelector('[data-chat-faq]')?.textContent || '[]');
 
   /* ---------- 상태 머신 정의 (v1 그대로 — 로직·분기·문구 변경 금지) ---------- */
-  type Option = { label: string; next?: string; set?: Data; say?: string; tel?: string; sub?: boolean; consult?: boolean };
+  /** href = 같은 탭에서 여는 링크 칩(쇼핑몰 상품 추천 — 채운 칩). coupon 이 있으면 보조 칩 + data-coupon(GA coupon_click 위치) */
+  type Option = { label: string; next?: string; set?: Data; say?: string; tel?: string; href?: string; coupon?: string; sub?: boolean; consult?: boolean };
   type Node = {
     /** 배열이면 순서대로 여러 말풍선으로 나뉘어 렌더된다 (말풍선 하나 = 메시지 하나) */
-    text?: string | ((d: Data) => string) | string[];
-    options?: Option[];
+    text?: string | ((d: Data) => string) | (string | ((d: Data) => string))[];
+    /** 함수면 지금까지 고른 값(data)으로 그 자리에서 만든다 */
+    options?: Option[] | ((d: Data) => Option[]);
     input?: {
       placeholder: string | ((d: Data) => string);
       key: string;
@@ -296,10 +299,29 @@ const TEASER = [
     install_interior: L('인테리어 공사는', '어떻게 진행되나요?'),
     install_say_interior: L('인테리어 일정과 맞물리는 공정이라', '접수 때 현재 상황을 함께 알려주세요.'),
     install_end: L('견적을 정리해', '알려드리겠습니다.'),
+    // 상품 추천(대수 다음, 아파트·주택 + 삼성·LG + 2~6대) — 한 브랜드면 그 구성, '상담 후 결정'이면 삼성·LG 두 줄.
+    // 가격 뒤 안내는 쇼핑몰 상품 화면(판매가 아래 'VAT 포함', 배송·방문 안내의 추가 작업 문장)·사례 가격표와 같은 말
+    install_offer: (os: Offer[]) =>
+      os.length === 1
+        ? L(`${os[0].brand} ${os[0].n}실 · ${won(os[0].price)}`, `실내기 ${os[0].n}대 + 실외기 1대`, '단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내')
+        : L(`${os[0].n}실 · 실내기 ${os[0].n}대 + 실외기 1대`, ...os.map((o) => `· ${o.brand} ${won(o.price)}`), '단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내'),
+    install_offer_go: '상품 보러 가기',
+    install_offer_brand: (brand: string) => `${brand} 상품 보기`,
+    install_offer_consult: '상담으로 계속',
+    // 사례 가격표 아래와 같은 쇼핑몰 시크릿 쿠폰 안내(문구는 config.SECRET_COUPON_TEXT)
+    install_offer_coupon: L('바람대로 시크릿 쿠폰', SITE_CONFIG.SECRET_COUPON_TEXT),
+    install_offer_coupon_go: '회원가입하고 쿠폰 받기',
 
     /* --- 트리4 기타 --- */
     etc: '상담으로 연결해 드리겠습니다.', // 전화·카카오가 열리면 원문 복귀 — '원하시는 채널로 문의해 주세요.',
   };
+
+  /* 설치 흐름의 상품 추천 — 고르는 규칙은 lib/install-combos.ts, 값은 config.js SHOP_INSTALL_COMBOS(사례 가격표와 같은 곳).
+     상품 번호가 빈 구성·쇼핑몰 주소가 빈 경우는 빠지고, 남는 게 없으면 지금처럼 위치 입력 → 상담으로 간다 */
+  type Offer = ReturnType<typeof chatOffers>[number] & { href: string };
+  const offersFor = (d: Data): Offer[] =>
+    chatOffers(SITE_CONFIG.SHOP_INSTALL_COMBOS, d).map((o) => ({ ...o, href: shopHref(productPath(o.idx)) })).filter((o) => o.href);
+  const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);   // 비면 추천 화면의 쿠폰 말풍선·칩이 빠진다
 
   /** 지역 입력 — 시·구까지 자유 입력. 칩 2개(수도권/그 외)였을 때보다 접수 카드에 실지역이 남는다 */
   const regionInput = (next: string): Node['input'] => ({
@@ -432,7 +454,19 @@ const TEASER = [
     },
     'install.units': {
       text: COPY.ask_units,
-      input: { placeholder: '예: 1', key: '대수', next: 'install.place', type: 'number', suffix: '대' },
+      input: { placeholder: '예: 1', key: '대수', next: (d) => (offersFor(d).length ? 'install.offer' : 'install.place'), type: 'number', suffix: '대' },
+    },
+    // 일반 구성(아파트·주택 + 삼성·LG + 2~6대)은 가격과 상품 링크를 먼저 — '상담으로 계속'이면 원래 흐름(위치 → 접수 카드 → 카카오톡)
+    'install.offer': {
+      text: [(d) => COPY.install_offer(offersFor(d)), ...(couponHref ? [COPY.install_offer_coupon] : [])],
+      options: (d) => {
+        const os = offersFor(d);
+        return [
+          ...os.map((o) => ({ label: os.length > 1 ? COPY.install_offer_brand(o.brand) : COPY.install_offer_go, href: o.href })),
+          ...(couponHref ? [{ label: COPY.install_offer_coupon_go, href: couponHref, coupon: 'chatbot' }] : []),
+          { label: COPY.install_offer_consult, next: 'install.place' },
+        ];
+      },
     },
     'install.place': {
       text: (d) => (d.공간 === '아파트·주택' ? COPY.install_place_home : COPY.install_place_shop),
@@ -535,11 +569,11 @@ const TEASER = [
     return a;
   }
 
-  /** FAQ 앵커 링크 칩 — 같은 탭 이동 (챗봇을 닫고 본문을 읽는 흐름) */
-  function linkChip(label: string, href: string): HTMLAnchorElement {
+  /** 링크 칩 — 같은 탭 이동 (FAQ 앵커: 챗봇을 닫고 본문을 읽는 흐름 / primary: 쇼핑몰 상품 추천) */
+  function linkChip(label: string, href: string, primary = false): HTMLAnchorElement {
     const a = document.createElement('a');
-    a.className = 'chat__chip chat__chip--link br-specular';
-    a.dataset.specular = '';
+    a.className = primary ? 'chat__chip chat__chip--primary' : 'chat__chip chat__chip--link br-specular';
+    if (!primary) a.dataset.specular = '';
     a.href = href;
     a.textContent = label;
     return a;
@@ -663,9 +697,15 @@ const TEASER = [
 
       if (node.options) {
         const group = chipGroup();
-        node.options.forEach((opt) => {
+        (typeof node.options === 'function' ? node.options(data) : node.options).forEach((opt) => {
           if (opt.tel) {
             group.appendChild(telChip(opt.label, opt.tel));
+            return;
+          }
+          if (opt.href) {
+            const a = linkChip(opt.label, opt.href, !opt.coupon);
+            if (opt.coupon) a.dataset.coupon = opt.coupon;
+            group.appendChild(a);
             return;
           }
           if (opt.consult) {
@@ -1474,8 +1514,8 @@ const TEASER = [
   @media (hover: hover) and (pointer: fine) {
     .chat__chip--primary:hover:not(:disabled) { background: var(--copper-deep); border-color: var(--copper-deep); color: #fff; }
   }
-  /* 비활성 보존 — 선택 후에도 문맥으로 남긴다 */
-  .chat__chips.is-settled .chat__chip { opacity: 0.5; cursor: default; }
+  /* 비활성 보존 — 선택 후에도 문맥으로 남긴다. 흐리게 하는 건 막힌 버튼만 — 링크 칩(상품·쿠폰·FAQ·전화)은 그대로 눌리므로 대비를 낮추지 않는다 */
+  .chat__chips.is-settled .chat__chip:disabled { opacity: 0.5; cursor: default; }
   .chat__chips.is-settled .chat__chip.is-chosen { opacity: 1; background: var(--br-teal); border-color: var(--br-teal); color: #fff; }
   .chat__chips.is-settled .chat__chip::after { display: none; } /* 지나간 그룹은 링 정지 */
 

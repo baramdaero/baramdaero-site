@@ -17,11 +17,11 @@
     "test:case": "node scripts/new-case.mjs --selfcheck",
     "test:rhythm": "astro build && node scripts/check-design-rhythm.mjs",
     "test:faq": "node scripts/check-faq-search.mjs",
-    "test:chat": "node scripts/check-chat-link.mjs",
+    "test:chat": "node scripts/check-chat-link.mjs && node scripts/check-install-combos.mjs",
     "test:stats": "node scripts/check-stats.mjs",
     "test:copy": "node scripts/check-copy-rules.mjs",
     "test:intake": "node scripts/check-intake.mjs",
-    "test:shop": "astro build && node scripts/check-shop-links.mjs && node scripts/check-shop-session.mjs && node scripts/check-shop-bridge.mjs",
+    "test:shop": "astro build && node scripts/check-shop-links.mjs && node scripts/check-shop-session.mjs && node scripts/check-shop-bridge.mjs && node scripts/check-install-combos.mjs --dist",
     "case:import": "node scripts/import-cases.mjs",
     "case:wm": "node scripts/watermark-cases.mjs",
     "test:wm": "node scripts/watermark-cases.mjs --selfcheck && node scripts/watermark-cases.mjs --check"

@@ -8,7 +8,7 @@ const chat = readFileSync('src/components/Chatbot.astro', 'utf8');
 const start = chat.indexOf('  const L =');
 const end = chat.indexOf('  /* ---------- 렌더 프리미티브');
 assert.ok(start > 0 && end > start);
-const context = { SITE_CONFIG: { BRANDS_INSTALL: ['테스트 브랜드'], WELCOME_MESSAGE: '' } };
+const context = { SITE_CONFIG: { BRANDS_INSTALL: ['테스트 브랜드'], WELCOME_MESSAGE: '' }, shopHref: () => '' };   // 쇼핑몰 주소 없음 = 추천의 쿠폰 칩이 빠진 상태
 vm.runInNewContext(stripTypeScriptTypes(chat.slice(start, end)) + '\nglobalThis.nodes = NODES; globalThis.parseUnits = parseUnits;', context);
 const nodes = context.nodes;
 const spaces = nodes['install.space'].options;
