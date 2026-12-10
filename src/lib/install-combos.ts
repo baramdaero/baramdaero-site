@@ -1,4 +1,4 @@
-// 설치 상품 구성 고르기 — 사례 페이지의 실 수별 가격표와 챗봇의 상품 추천이 같이 쓴다.
+// 설치 상품 구성 고르기 — 사례 상세 맨 아래 상품 카드와 챗봇의 상품 추천이 같이 쓴다.
 // 값은 config.js 의 SHOP_INSTALL_COMBOS(브랜드 → 실 수 → { idx: 쇼핑몰 상품 번호, price: 판매가 }) 한 곳이다.
 // 이 파일은 아무것도 불러오지 않는다 — 검사(scripts/check-install-combos.mjs)가 그대로 불러 돌린다.
 
@@ -6,13 +6,13 @@ export type Combo = { idx?: number | null; price?: number };
 export type Combos = Record<string, Record<string, Combo>>;
 export type Pick = { brand: string; n: number; idx: number; price: number };
 
-/** 가격표·추천의 실 수 범위. 그 밖(1대, 7대 이상)은 견적 문의로 간다 */
+/** 상품 카드·추천의 실 수 범위. 그 밖(1대, 7대 이상)은 견적 문의로 간다 */
 export const MIN_ROOMS = 2;
 export const MAX_ROOMS = 6;
-/** 가격표를 다는 사례 공간 — 상업공간(사무실·상가·병원·식당·공장)은 견적 문의로 간다 */
-const HOME_SPACES = new Set(['아파트', '주택', '빌라', '오피스텔']);
+/** 상품 카드를 다는 사례 공간 — 상업공간(사무실·상가·병원·식당·공장)은 견적 문의로 간다 */
+export const HOME_SPACES = new Set(['아파트', '주택', '빌라', '오피스텔']);
 
-/** 상품 번호·판매가가 둘 다 있는 구성만 쓴다 — 하나라도 비면 그 줄·추천을 그리지 않는다(죽은 링크 금지, 빈 번호는 검사가 잡는다) */
+/** 상품 번호·판매가가 둘 다 있는 구성만 쓴다 — 하나라도 비면 그 카드·추천을 그리지 않는다(죽은 링크 금지, 빈 번호는 검사가 잡는다) */
 export const ready = (c?: Combo): c is { idx: number; price: number } =>
   !!c && Number.isInteger(c.idx) && (c.idx as number) > 0 && Number.isInteger(c.price) && (c.price as number) > 0;
 
@@ -24,18 +24,27 @@ const pick = (combos: Combos, brand: string, n: number): Pick[] => {
 export const won = (price: number) => `${price.toLocaleString('ko-KR')}원`;
 export const productPath = (idx: number) => `/shop_view/?idx=${idx}`;
 
-/** 설치 사례의 가격표 — 3·4·5실, 사례가 6대 이상이면 6실, 2대면 2실을 더한다.
-    same = 사례와 같은 실 수, more = 7대 이상 사례(가격표 끝에 '7실 이상은 견적 문의') */
+/** 설치 사례 상세 맨 아래 상품 카드 — 3·4·5실, 사례가 6대 이상이면 6실, 2대면 2실을 더하고 실 수마다 삼성 → LG(config 순서) 두 장.
+    사례 브랜드와 상관없이 둘 다 넣되, 삼성·LG 사례에만 붙인다(2026-12-10 대표, 블로그 B안). 카드에 금액은 적지 않지만 판매가(price)가 비면
+    ready() 가 그 구성을 빼므로 카드도 빠진다 — 카드가 다 빠지면 요약 표 아래 당부 한 줄도 없다(챗봇 추천과 같은 조건).
+    same = 사례와 같은 실 수('이 현장 실 수'), more = 7대 이상 사례(카드 끝에 '7실 이상 · 견적 문의') */
 export function caseRows(combos: Combos, c: { type: string; brand: string; space: string; units: number }) {
-  if (c.type !== '설치' || !HOME_SPACES.has(c.space)) return { rows: [], more: false };
+  if (c.type !== '설치' || !HOME_SPACES.has(c.space) || !Object.hasOwn(combos, c.brand)) return { rows: [], more: false };
   const ns = [3, 4, 5];
   if (c.units === MIN_ROOMS) ns.unshift(MIN_ROOMS);
   if (c.units >= MAX_ROOMS) ns.push(MAX_ROOMS);
-  const rows = ns.flatMap((n) => pick(combos, c.brand, n)).map((r) => ({ ...r, same: r.n === c.units }));
+  const rows = ns.flatMap((n) => Object.keys(combos).flatMap((b) => pick(combos, b, n))).map((r) => ({ ...r, same: r.n === c.units }));
   return { rows, more: rows.length > 0 && c.units > MAX_ROOMS };
 }
 
-/** 챗봇 설치 흐름의 주거 선택지 — 사례 가격표를 다는 공간(HOME_SPACES) 네 곳과 같다. 챗봇이 HOME_SPACE 로 불러
+/** 요약 표 아래 당부 한 줄(카드가 붙는 사례만) — here = '이 현장 실 수' 카드의 실 수, coupon = 맨 끝 시크릿 쿠폰이 나오는지.
+    블로그 당부(2026-12-10 대표 승인)에서 '글'·'블로그 보고 오신 분께 드리는'만 뺀 문장. '실 수별'은 줄바꿈 없는 공백(360px 에서 '실 / 수별'로 끊기지 않게).
+    2실 사례는 쿠폰 말 없이 — 2실 판매가가 시크릿 쿠폰 최소 주문 금액보다 낮다(2026-12-10 대표). 맨 끝 쿠폰 줄은 2실 사례에도 그대로 둔다.
+    사례 화면([id].astro)과 화면 검사(check-install-combos --dist)가 이 함수 하나를 같이 쓴다 */
+export const caseNote = (here: number | undefined, coupon: boolean) =>
+  `맨 아래에서 ${here ? `이 현장과 같은 ${here}실을 비롯해 ` : ''}실 수별 상품 가격을 바로 볼 수 ${coupon && here !== MIN_ROOMS ? '있고, 시크릿 쿠폰도 있습니다' : '있습니다'}. 끝까지 봐 주세요.`;
+
+/** 챗봇 설치 흐름의 주거 선택지 — 사례 상품 카드를 다는 공간(HOME_SPACES) 네 곳과 같다. 챗봇이 HOME_SPACE 로 불러
     위치 질문(아파트(건물)명)·상품 추천·접수 카드 상품 링크를 가른다. 값을 바꾸면 검사(check-install-combos·check-commercial)도 같이 */
 export const CHAT_HOME_SPACE = '아파트·빌라·주택·오피스텔';
 
