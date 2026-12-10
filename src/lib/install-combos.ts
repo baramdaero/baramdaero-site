@@ -44,11 +44,15 @@ export function caseRows(combos: Combos, c: { type: string; brand: string; space
 export const caseNote = (here: number | undefined, coupon: boolean) =>
   `맨 아래에서 ${here ? `이 현장과 같은 ${here}실을 비롯해 ` : ''}실 수별 상품 가격을 바로 볼 수 ${coupon && here !== MIN_ROOMS ? '있고, 시크릿 쿠폰도 있습니다' : '있습니다'}. 끝까지 봐 주세요.`;
 
-/** 챗봇 설치 흐름의 추천 — 아파트·빌라·주택(챗봇 HOME_SPACE 와 같은 값), 대수가 정확히 2~6('약 4대'·'3~5대'는 아님), 삼성·LG(상담 후 결정이면 둘 다).
+/** 챗봇 설치 흐름의 주거 선택지 — 사례 상품 카드를 다는 공간(HOME_SPACES) 네 곳과 같다. 챗봇이 HOME_SPACE 로 불러
+    위치 질문(아파트(건물)명)·상품 추천·접수 카드 상품 링크를 가른다. 값을 바꾸면 검사(check-install-combos·check-commercial)도 같이 */
+export const CHAT_HOME_SPACE = '아파트·빌라·주택·오피스텔';
+
+/** 챗봇 설치 흐름의 추천 — 주거(CHAT_HOME_SPACE), 대수가 정확히 2~6('약 4대'·'3~5대'는 아님), 삼성·LG(상담 후 결정이면 둘 다).
     빈 배열이면 지금처럼 상담으로 간다 */
 export function chatOffers(combos: Combos, d: Record<string, string | undefined>): Pick[] {
   const n = Number(/^(\d+)대$/.exec(d.대수 ?? '')?.[1]);
-  if (d.공간 !== '아파트·빌라·주택' || !(n >= MIN_ROOMS && n <= MAX_ROOMS)) return [];
+  if (d.공간 !== CHAT_HOME_SPACE || !(n >= MIN_ROOMS && n <= MAX_ROOMS)) return [];
   const brands = d.브랜드 === '상담 후 결정' ? Object.keys(combos) : [d.브랜드 ?? ''];
   return brands.flatMap((b) => pick(combos, b, n));
 }
