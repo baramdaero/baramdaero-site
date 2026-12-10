@@ -9,7 +9,9 @@ import { SITE_CONFIG, shopHref } from '../src/config.js';
 
 const lib = await import('data:text/javascript,' + encodeURIComponent(
   stripTypeScriptTypes(readFileSync(new URL('../src/lib/install-combos.ts', import.meta.url), 'utf8'))));
-const { caseRows, caseNote, chatOffers, won, productPath, MIN_ROOMS, MAX_ROOMS } = lib;
+const { caseRows, caseNote, chatOffers, won, productPath, MIN_ROOMS, MAX_ROOMS, HOME_SPACES } = lib;
+// 카드 배지 — 쇼핑몰 홈과 같은 값(2-발화기준 개정 이력 2026-12-10 (4)). config 와 화면을 이 값에 대 본다
+const BADGES = { 3: ['추천'], 4: ['베스트', '추천'], 5: ['추천'] };
 
 // ── 규칙: 가짜 값으로 ─────────────────────────────────────────
 // 1·7·8실 값도 넣어 둔다 — 범위(2~6) 밖을 값이 없어서가 아니라 규칙이 막는지 본다
@@ -43,11 +45,11 @@ assert.deepEqual(rows('삼성', 4, '아파트', '세척').cards, [], '세척 사
 const holes = { 삼성: { ...full(100), 4: { idx: null, price: 5_480_000 }, 5: { idx: 105, price: 0 } }, LG: full(200) };
 assert.deepEqual(rows('삼성', 4, '아파트', '설치', holes), { cards: ['삼성3', 'LG3', 'LG4', 'LG5'], here: ['LG4'], more: false, idx: [103, 203, 204, 205] }, '번호·값이 빈 카드가 그려진다');
 assert.deepEqual(rows('삼성', 4, '아파트', '설치', { 삼성: { 4: { idx: 1.5, price: 1 } } }).cards, [], '정수가 아닌 번호가 통과한다');
-// 요약 표 아래 당부 한 줄(지시문 4-5) — '이 현장 실 수'가 있으면 그 실 수, 쿠폰이 없으면 쿠폰 말을 뺀다
-assert.equal(caseNote(4, true), '맨 아래에서 이 현장과 같은 4실을 비롯해 실 수별 상품 가격을 바로 볼 수 있고, 시크릿 쿠폰도 있습니다. 끝까지 봐 주세요.');
-assert.equal(caseNote(undefined, true), '맨 아래에서 실 수별 상품 가격을 바로 볼 수 있고, 시크릿 쿠폰도 있습니다. 끝까지 봐 주세요.');
-assert.equal(caseNote(2, false), '맨 아래에서 이 현장과 같은 2실을 비롯해 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.', '쿠폰이 없으면 쿠폰 말을 뺀다');
-assert.equal(caseNote(undefined, false), '맨 아래에서 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.');
+// 요약 표 아래 당부 한 줄(지시문 4-5) — '이 현장 실 수'가 있으면 그 실 수, 쿠폰이 없으면 쿠폰 말을 뺀다. '실 수별'은 줄바꿈 없는 공백( )
+assert.equal(caseNote(4, true), '맨 아래에서 이 현장과 같은 4실을 비롯해 실 수별 상품 가격을 바로 볼 수 있고, 시크릿 쿠폰도 있습니다. 끝까지 봐 주세요.');
+assert.equal(caseNote(undefined, true), '맨 아래에서 실 수별 상품 가격을 바로 볼 수 있고, 시크릿 쿠폰도 있습니다. 끝까지 봐 주세요.');
+assert.equal(caseNote(2, false), '맨 아래에서 이 현장과 같은 2실을 비롯해 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.', '쿠폰이 없으면 쿠폰 말을 뺀다');
+assert.equal(caseNote(undefined, false), '맨 아래에서 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.');
 
 // 챗봇 분기: 아파트·빌라·주택 + 삼성·LG(상담 후 결정이면 둘 다) + 정확히 2~6대일 때만 추천, 나머지는 빈 배열(= 상담으로)
 const offer = (d, combos = C) => chatOffers(combos, d).map((o) => `${o.brand}${o.n}:${o.idx}:${o.price}`);
@@ -90,7 +92,7 @@ for (const brand of SITE_CONFIG.BRANDS_INSTALL) {
     else if (idx >= 900 && idx < 1000) fails.push(`${brand} ${n}실: 상품 번호 ${idx} 는 화면 확인용 임시 번호(900번대)다 — 실제 상품 번호로`);
     else if (seen.has(idx)) fails.push(`${brand} ${n}실: 상품 번호 ${idx} 가 ${seen.get(idx)} 과 같다 — 붙여 넣기 실수인지 확인(한 상품을 옵션으로 나눠 팔면 이 검사를 고친다)`);
     else seen.set(idx, `${brand} ${n}실`);
-    if (!(Number.isInteger(price) && price > 0)) fails.push(`${brand} ${n}실: 판매가가 비었다`);
+    if (!(Number.isInteger(price) && price > 0)) fails.push(`${brand} ${n}실: 판매가가 비었다 — 카드에 금액은 안 적어도 ready() 가 막아 사례 상품 카드·챗봇 추천에서 빠진다(카드가 다 빠지면 당부 한 줄도)`);
     else if (price <= prev) fails.push(`${brand} ${n}실: 판매가 ${won(price)} 가 한 실 적은 구성(${won(prev)})보다 높지 않다 — 자릿수를 확인`);
     prev = price || prev;
   }
@@ -102,6 +104,7 @@ for (let n = MIN_ROOMS; n <= MAX_ROOMS; n++) {
   const sizes = SITE_CONFIG.SHOP_INSTALL_SIZES?.[n];
   if (!sizes || sizes.split('·').length !== n || !sizes.split('·').every((x) => /^\d+$/.test(x))) fails.push(`SHOP_INSTALL_SIZES ${n}실: 평형 '${sizes}' 이 ${n}개가 아니다 — 사례 상품 카드의 평형 줄`);
 }
+if (JSON.stringify(SITE_CONFIG.SHOP_INSTALL_BADGES) !== JSON.stringify(BADGES)) fails.push(`SHOP_INSTALL_BADGES 가 정한 값과 다르다 (${JSON.stringify(SITE_CONFIG.SHOP_INSTALL_BADGES)}) — 쇼핑몰 홈 배지와 같게: ${JSON.stringify(BADGES)}`);
 // 회원 쿠폰 안내도 경로·문구가 비면 화면에서 조용히 빠진다 — 여기서 잡는다
 if (!SITE_CONFIG.SECRET_COUPON_PATH?.startsWith('/') || !SITE_CONFIG.SECRET_COUPON_TEXT) fails.push('회원 쿠폰 안내: SECRET_COUPON_PATH·SECRET_COUPON_TEXT 가 비었다 — 사례 상품 카드 끝의 쿠폰 받기가 빠진다');
 // 챗봇 배선 — 상태 머신 정의를 그대로 돌려(check-commercial.mjs 와 같은 방식) 대수 다음 분기와 추천 화면을 실제로 부른다
@@ -169,7 +172,8 @@ const kakaoClick = chat.slice(chat.indexOf("ctaButton('카톡으로 접수하기
 assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사되었습니다[^']*' : '복사에 실패했습니다[^']*'\)\)/, '카톡 접수: 복사 결과대로 알린다');
 
 // ── 화면(--dist): 빌드된 사례 페이지가 규칙대로 그려졌는지 ──────────
-// 카드 목록·순서 · '이 현장 실 수' · 7실 이상 줄 · 금액 0건 · 자리(본문·사진·질문 뒤, 관련 안내 앞) · 쿠폰이 맨 끝 · 당부 한 줄(본문 앞 1개, 카드 없으면 0개)
+// 카드 목록·순서 · 제목 · 배지·평형·'이 현장 실 수' · 7실 이상 줄 · 금액 0건 · 옛 문구 0건 · 자리(본문·사진·질문 뒤, 관련 안내 앞) · 쿠폰이 맨 끝
+// · 당부 한 줄(견적 문의 줄 앞 1개, 카드 없으면 0개) · 브랜드·공간 표기가 규칙 값과 조금 다른 사례
 let pages = 0, priced = 0;
 if (process.argv.includes('--dist')) {
   const dir = new URL('../dist/cases/', import.meta.url);
@@ -183,7 +187,8 @@ if (process.argv.includes('--dist')) {
     if (!html.includes('case-detail__specs')) continue;   // 단지·지역 목록 화면
     pages++;
     const units = Number(spec(html, '대수')?.replace('대', ''));
-    const want = caseRows(SITE_CONFIG.SHOP_INSTALL_COMBOS, { type: spec(html, '작업'), brand: spec(html, '브랜드'), space: spec(html, '공간'), units });
+    const [job, brand, space] = ['작업', '브랜드', '공간'].map((k) => spec(html, k));
+    const want = caseRows(SITE_CONFIG.SHOP_INSTALL_COMBOS, { type: job, brand, space, units });
     const wantCards = want.rows.map((r) => ({ ...r, href: shopHref(productPath(r.idx)) })).filter((r) => r.href);
     // 마크업 위치는 class="…" 로 찾는다 — 같은 이름이 <head> 의 인라인 CSS 에도 있다
     const at = (needle) => html.indexOf(needle);
@@ -195,6 +200,12 @@ if (process.argv.includes('--dist')) {
     const more = /data-chat-tree="install"[^>]*>\s*<span[^>]*>7실 이상/.test(block);
     const asks = [...html.matchAll(/<p class="case-detail__ask"[^>]*>([^<]*)<\/p>/g)];
     const where = `cases/${id}`;
+    // 표기가 조금 다른 값('LG전자'·'아파트 ' 등) — 카드 규칙은 글자가 같아야 붙어서, 다르면 카드가 조용히 빠진다
+    const near = (v, exact, re) => !!v && !exact.includes(v) && re.test(v);
+    if (job === '설치' && (near(brand, Object.keys(SITE_CONFIG.SHOP_INSTALL_COMBOS), /삼성|samsung|lg|엘지/i) || near(space, [...HOME_SPACES], /아파트|주택|빌라|오피스텔/))) fails.push(`${where}: 브랜드·공간 표기 '${brand}'·'${space}' 가 카드 규칙 값(삼성·LG / ${[...HOME_SPACES].join('·')})과 조금 다르다 — 표기를 맞추거나 규칙을 고친다`);
+    // 옛 가격표 문구가 남지 않게(제목 '… 실 수별 가격', 표시 '이 사례와 실내기 대수가 같아요')
+    const old = html.match(/이 사례와 실내기 대수가 같아요|실[  ]수별 가격/);
+    if (old) fails.push(`${where}: 옛 가격표 문구 '${old[0]}' 가 남았다`);
     if (hrefs.join() !== wantCards.map((r) => r.href).join()) fails.push(`${where}: 상품 카드 ${hrefs.length}장 (기대 ${wantCards.length}장 ${wantCards.map((r) => `${r.brand}${r.n}`).join(' ')})`);
     if (here !== wantHere) fails.push(`${where}: '이 현장 실 수' ${here}장 (기대 ${wantHere})`);
     if (more !== (want.more && wantCards.length > 0)) fails.push(`${where}: '7실 이상' 줄 ${more ? '있음' : '없음'} (대수 ${units})`);
@@ -204,6 +215,17 @@ if (process.argv.includes('--dist')) {
       continue;
     }
     priced++;
+    const title = block.match(/<h2[^>]*>([^<]*)<\/h2>/)?.[1];
+    if (title !== '우리 집 실 수로 가격 보기') fails.push(`${where}: 상품 카드 제목 '${title}' (기대 '우리 집 실 수로 가격 보기')`);
+    // 카드 한 장씩 — 배지(쇼핑몰 홈과 같다) · 평형 줄 · '이 현장 실 수'는 사례와 같은 실 수에만
+    for (const [, inner] of block.matchAll(/<a[^>]*class="case-price__card[^"]*"[^>]*>([\s\S]*?)<\/a>/g)) {
+      const n = Number(inner.match(/class="case-price__n"[^>]*>(\d+)실</)?.[1]);
+      const iB = inner.indexOf('class="case-price__badges"');
+      const badges = iB < 0 ? [] : [...inner.slice(iB, inner.indexOf('class="case-price__n"')).matchAll(/<span[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
+      if (badges.join() !== (BADGES[n] ?? []).join()) fails.push(`${where}: ${n}실 카드 배지 '${badges.join('·')}' (기대 '${(BADGES[n] ?? []).join('·')}')`);
+      if (!inner.includes(`>${SITE_CONFIG.SHOP_INSTALL_SIZES[n]}평형</span>`) || !inner.includes('>실외기 1대</span>')) fails.push(`${where}: ${n}실 카드 평형 줄이 '${SITE_CONFIG.SHOP_INSTALL_SIZES[n]}평형 · 실외기 1대' 가 아니다`);
+      if (inner.includes('class="case-price__here"') !== (n === units)) fails.push(`${where}: ${n}실 카드의 '이 현장 실 수' 표시가 대수(${units}대)와 맞지 않다`);
+    }
     // 금액 — 카드에는 적지 않는다(맨 끝 쿠폰 줄의 '최대 30만 원'은 쿠폰 안내라 뺀다). 옛 가격표의 기준·다배관 문장도 없어야 한다
     const iCoupon = block.indexOf('class="case-price__coupon"');
     const cardsText = (iCoupon < 0 ? block : block.slice(0, iCoupon)).replace(/<[^>]+>/g, ' ');
@@ -218,11 +240,11 @@ if (process.argv.includes('--dist')) {
     const iLast = Math.max(block.lastIndexOf('class="case-price__card'), block.lastIndexOf('class="case-price__row"'));
     if (!coupon || !block.includes(`href="${coupon}" data-coupon="case"`)) fails.push(`${where}: 쿠폰 받기 링크(${coupon}, data-coupon="case")가 없다`);
     else if (!(iCoupon > iLast)) fails.push(`${where}: 쿠폰이 마지막 카드 뒤(맨 끝)에 있지 않다`);
-    // 당부 한 줄 — 요약 표 아래, 본문 앞에 하나
+    // 당부 한 줄 — 요약 표 아래, 견적 문의 줄·본문 앞에 하나
     const wantAsk = caseNote(wantCards.find((r) => r.same)?.n, !!coupon);
     if (asks.length !== 1) fails.push(`${where}: 당부 한 줄 ${asks.length}개 (기대 1)`);
     else if (asks[0][1] !== wantAsk) fails.push(`${where}: 당부 한 줄이 다르다 — '${asks[0][1]}' (기대 '${wantAsk}')`);
-    else if (!(asks[0].index > at('class="case-detail__specs') && asks[0].index < at('class="case-detail__body'))) fails.push(`${where}: 당부 한 줄이 요약 표 아래·본문 앞에 있지 않다`);
+    else if (!(asks[0].index > at('class="case-detail__specs') && at('class="case-detail__cta') > asks[0].index && at('class="case-detail__body') > asks[0].index)) fails.push(`${where}: 당부 한 줄이 요약 표 아래·견적 문의 줄 앞에 있지 않다`);
   }
   assert.ok(pages > 0, 'dist 에 사례 상세 화면이 없다');
 }

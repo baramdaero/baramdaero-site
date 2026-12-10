@@ -10,7 +10,7 @@ export type Pick = { brand: string; n: number; idx: number; price: number };
 export const MIN_ROOMS = 2;
 export const MAX_ROOMS = 6;
 /** 상품 카드를 다는 사례 공간 — 상업공간(사무실·상가·병원·식당·공장)은 견적 문의로 간다 */
-const HOME_SPACES = new Set(['아파트', '주택', '빌라', '오피스텔']);
+export const HOME_SPACES = new Set(['아파트', '주택', '빌라', '오피스텔']);
 
 /** 상품 번호·판매가가 둘 다 있는 구성만 쓴다 — 하나라도 비면 그 카드·추천을 그리지 않는다(죽은 링크 금지, 빈 번호는 검사가 잡는다) */
 export const ready = (c?: Combo): c is { idx: number; price: number } =>
@@ -25,7 +25,8 @@ export const won = (price: number) => `${price.toLocaleString('ko-KR')}원`;
 export const productPath = (idx: number) => `/shop_view/?idx=${idx}`;
 
 /** 설치 사례 상세 맨 아래 상품 카드 — 3·4·5실, 사례가 6대 이상이면 6실, 2대면 2실을 더하고 실 수마다 삼성 → LG(config 순서) 두 장.
-    사례 브랜드와 상관없이 둘 다 넣되, 삼성·LG 사례에만 붙인다(2026-12-10 대표, 블로그 B안). 카드에 금액은 적지 않는다 — price 는 챗봇 추천만 쓴다.
+    사례 브랜드와 상관없이 둘 다 넣되, 삼성·LG 사례에만 붙인다(2026-12-10 대표, 블로그 B안). 카드에 금액은 적지 않지만 판매가(price)가 비면
+    ready() 가 그 구성을 빼므로 카드도 빠진다 — 카드가 다 빠지면 요약 표 아래 당부 한 줄도 없다(챗봇 추천과 같은 조건).
     same = 사례와 같은 실 수('이 현장 실 수'), more = 7대 이상 사례(카드 끝에 '7실 이상 · 견적 문의') */
 export function caseRows(combos: Combos, c: { type: string; brand: string; space: string; units: number }) {
   if (c.type !== '설치' || !HOME_SPACES.has(c.space) || !Object.hasOwn(combos, c.brand)) return { rows: [], more: false };
@@ -37,9 +38,9 @@ export function caseRows(combos: Combos, c: { type: string; brand: string; space
 }
 
 /** 요약 표 아래 당부 한 줄(카드가 붙는 사례만) — here = '이 현장 실 수' 카드의 실 수, coupon = 맨 끝 시크릿 쿠폰이 나오는지.
-    블로그 당부(2026-12-10 대표 승인)에서 '글'·'블로그 보고 오신 분께 드리는'만 뺀 문장 */
+    블로그 당부(2026-12-10 대표 승인)에서 '글'·'블로그 보고 오신 분께 드리는'만 뺀 문장. '실 수별'은 줄바꿈 없는 공백(360px 에서 '실 / 수별'로 끊기지 않게) */
 export const caseNote = (here: number | undefined, coupon: boolean) =>
-  `맨 아래에서 ${here ? `이 현장과 같은 ${here}실을 비롯해 ` : ''}실 수별 상품 가격을 바로 볼 수 ${coupon ? '있고, 시크릿 쿠폰도 있습니다' : '있습니다'}. 끝까지 봐 주세요.`;
+  `맨 아래에서 ${here ? `이 현장과 같은 ${here}실을 비롯해 ` : ''}실 수별 상품 가격을 바로 볼 수 ${coupon ? '있고, 시크릿 쿠폰도 있습니다' : '있습니다'}. 끝까지 봐 주세요.`;
 
 /** 챗봇 설치 흐름의 추천 — 아파트·빌라·주택(챗봇 HOME_SPACE 와 같은 값), 대수가 정확히 2~6('약 4대'·'3~5대'는 아님), 삼성·LG(상담 후 결정이면 둘 다).
     빈 배열이면 지금처럼 상담으로 간다 */
