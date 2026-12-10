@@ -39,7 +39,7 @@ const cards = priced.rows
   .map((r) => ({ ...r, b: BRAND[r.brand], href: shopHref(productPath(r.idx)), sizes: SITE_CONFIG.SHOP_INSTALL_SIZES[r.n], badges: SITE_CONFIG.SHOP_INSTALL_BADGES[r.n] ?? [] }))
   .filter((r) => r.b && r.href);
 const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);
-// 요약 표 아래 당부 한 줄 — 카드가 붙는 사례에만, 링크 없이(2026-12-10 대표)
+// 요약 표 아래 당부 한 줄 — 카드가 붙는 사례에만, 링크 없이(2026-12-10 대표). 쿠폰 말을 넣을지(2실 사례는 없이)도 caseNote 가 정한다
 const caseAsk = cards.length ? caseNote(cards.find((r) => r.same)?.n, !!couponHref) : '';
 const dateLabel = date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 

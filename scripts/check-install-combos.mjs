@@ -48,7 +48,9 @@ assert.deepEqual(rows('삼성', 4, '아파트', '설치', { 삼성: { 4: { idx: 
 // 요약 표 아래 당부 한 줄(지시문 4-5) — '이 현장 실 수'가 있으면 그 실 수, 쿠폰이 없으면 쿠폰 말을 뺀다. '실 수별'은 줄바꿈 없는 공백( )
 assert.equal(caseNote(4, true), '맨 아래에서 이 현장과 같은 4실을 비롯해 실 수별 상품 가격을 바로 볼 수 있고, 시크릿 쿠폰도 있습니다. 끝까지 봐 주세요.');
 assert.equal(caseNote(undefined, true), '맨 아래에서 실 수별 상품 가격을 바로 볼 수 있고, 시크릿 쿠폰도 있습니다. 끝까지 봐 주세요.');
-assert.equal(caseNote(2, false), '맨 아래에서 이 현장과 같은 2실을 비롯해 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.', '쿠폰이 없으면 쿠폰 말을 뺀다');
+// 2실 사례는 쿠폰이 있어도 당부에 쿠폰 말 없이 — 2실 판매가가 시크릿 쿠폰 최소 주문 금액보다 낮다(2026-12-10 대표). 맨 끝 쿠폰 줄은 그대로 둔다
+for (const coupon of [true, false]) assert.equal(caseNote(2, coupon), '맨 아래에서 이 현장과 같은 2실을 비롯해 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.', `2실 당부(쿠폰 ${coupon ? '있음' : '없음'})`);
+for (const n of [3, 4, 5, 6]) assert.ok(caseNote(n, true).includes('있고, 시크릿 쿠폰도 있습니다'), `${n}실 당부는 쿠폰 말 그대로`);
 assert.equal(caseNote(undefined, false), '맨 아래에서 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.');
 
 // 챗봇 분기: 아파트·빌라·주택 + 삼성·LG(상담 후 결정이면 둘 다) + 정확히 2~6대일 때만 추천, 나머지는 빈 배열(= 상담으로)
@@ -174,7 +176,8 @@ assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사
 // ── 화면(--dist): 빌드된 사례 페이지가 규칙대로 그려졌는지 ──────────
 // 카드 목록·순서 · 제목 · 배지·평형·'이 현장 실 수' · 7실 이상 줄 · 금액 0건 · 옛 문구 0건 · 자리(본문·사진·질문 뒤, 관련 안내 앞) · 쿠폰이 맨 끝
 // · 당부 한 줄(견적 문의 줄 앞 1개, 카드 없으면 0개) · 브랜드·공간 표기가 규칙 값과 조금 다른 사례
-let pages = 0, priced = 0;
+let pages = 0, priced = 0, couponLast = 0;
+const notes = { two: 0, rest: 0 };   // 당부 쿠폰 말 — 2실 사례(없음) · 나머지(있음)
 if (process.argv.includes('--dist')) {
   const dir = new URL('../dist/cases/', import.meta.url);
   assert.ok(existsSync(dir), 'dist/cases 가 없다 — 먼저 npm run build');
@@ -240,16 +243,22 @@ if (process.argv.includes('--dist')) {
     const iLast = Math.max(block.lastIndexOf('class="case-price__card'), block.lastIndexOf('class="case-price__row"'));
     if (!coupon || !block.includes(`href="${coupon}" data-coupon="case"`)) fails.push(`${where}: 쿠폰 받기 링크(${coupon}, data-coupon="case")가 없다`);
     else if (!(iCoupon > iLast)) fails.push(`${where}: 쿠폰이 마지막 카드 뒤(맨 끝)에 있지 않다`);
+    else couponLast++;
     // 당부 한 줄 — 요약 표 아래, 견적 문의 줄·본문 앞에 하나
     const wantAsk = caseNote(wantCards.find((r) => r.same)?.n, !!coupon);
     if (asks.length !== 1) fails.push(`${where}: 당부 한 줄 ${asks.length}개 (기대 1)`);
     else if (asks[0][1] !== wantAsk) fails.push(`${where}: 당부 한 줄이 다르다 — '${asks[0][1]}' (기대 '${wantAsk}')`);
     else if (!(asks[0].index > at('class="case-detail__specs') && at('class="case-detail__cta') > asks[0].index && at('class="case-detail__body') > asks[0].index)) fails.push(`${where}: 당부 한 줄이 요약 표 아래·견적 문의 줄 앞에 있지 않다`);
+    // 당부의 쿠폰 말은 따로 한 번 더 — '이 현장 실 수'가 2실인 사례는 없이(2실 판매가가 시크릿 쿠폰 최소 주문 금액보다 낮다, 2026-12-10 대표),
+    // 나머지는 그대로. 위 기대 문장도 caseNote 로 만들어서, 그 규칙이 틀어지면 여기서 잡는다. 맨 끝 쿠폰 줄은 2실 사례에도 그대로 있다(위)
+    const two = wantCards.find((r) => r.same)?.n === MIN_ROOMS, ask = asks[0]?.[1] ?? '';
+    if (two ? ask.includes('쿠폰') : !ask.includes('있고, 시크릿 쿠폰도 있습니다')) fails.push(`${where}: 당부 — ${two ? '2실 사례에 쿠폰 말이 있다' : "'시크릿 쿠폰도 있습니다'가 없다"} ('${ask}')`);
+    else notes[two ? 'two' : 'rest']++;
   }
   assert.ok(pages > 0, 'dist 에 사례 상세 화면이 없다');
 }
 
-const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 상품 카드 ${priced}개` : ''}`;
+const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 상품 카드 ${priced}개(당부 쿠폰 말: 2실 ${notes.two}개 없음 · 나머지 ${notes.rest}개 있음, 쿠폰 줄 맨 끝 ${couponLast}개)` : ''}`;
 if (fails.length) {
   console.error(fails.slice(0, 30).map((f) => `  FAIL ${f}`).join('\n') + (fails.length > 30 ? `\n  … 외 ${fails.length - 30}건` : '') + `\n  (검사한 범위: ${scope})`);
   process.exit(1);
