@@ -63,10 +63,10 @@ export const SITE_CONFIG = {
       6: { idx: 232, price: 8330000 },
     },
     LG: {
-      2: { idx: null, price: 3700000 },
+      2: { idx: 233, price: 3700000 },
       3: { idx: null, price: 4710000 },
       4: { idx: 231, price: 5830000 },
-      5: { idx: null, price: 7320000 },
+      5: { idx: 234, price: 7320000 },
       6: { idx: null, price: 8680000 },
     },
   },
