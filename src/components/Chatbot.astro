@@ -99,7 +99,7 @@ const TEASER = [
 <script>
   import { SITE_CONFIG, shopHref } from '../config.js';
   import { readChatLink } from '../lib/chat-link.ts';
-  import { chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS } from '../lib/install-combos.ts';
+  import { chatOffers, productPath, thumbPath, won, MIN_ROOMS, MAX_ROOMS } from '../lib/install-combos.ts';
   import { newReceiptId, recordIntake } from '../lib/intake.ts';
   import { gust } from '../scripts/press.ts';
 
@@ -129,13 +129,11 @@ const TEASER = [
   const FAQ: FaqItem[] = JSON.parse(root.querySelector('[data-chat-faq]')?.textContent || '[]');
 
   /* ---------- 상태 머신 정의 (v1 그대로 — 로직·분기·문구 변경 금지) ---------- */
-  /** href = 같은 탭에서 여는 링크 칩(쇼핑몰 상품 추천 — 채운 칩). coupon 이 있으면 보조 칩 + data-coupon(GA coupon_click 위치) */
-  type Option = { label: string; next?: string; set?: Data; say?: string; tel?: string; href?: string; coupon?: string; sub?: boolean; consult?: boolean };
+  type Option = { label: string; next?: string; set?: Data; say?: string; tel?: string; sub?: boolean; consult?: boolean };
   type Node = {
     /** 배열이면 순서대로 여러 말풍선으로 나뉘어 렌더된다 (말풍선 하나 = 메시지 하나) */
     text?: string | ((d: Data) => string) | (string | ((d: Data) => string))[];
-    /** 함수면 지금까지 고른 값(data)으로 그 자리에서 만든다 */
-    options?: Option[] | ((d: Data) => Option[]);
+    options?: Option[];
     input?: {
       placeholder: string | ((d: Data) => string);
       key: string;
@@ -149,6 +147,8 @@ const TEASER = [
       /** 입력 직후 붙이는 안내 한 줄 (질문 아님 — 되묻기 1개 규칙 유지) */
       say?: string;
     };
+    /** 설치 상품 카드(renderOffer) — 말풍선보다 먼저 그린다 */
+    offer?: (d: Data) => Offer[];
     card?: boolean;
     etc?: boolean;
     home?: boolean;
@@ -311,18 +311,16 @@ const TEASER = [
     install_interior: L('인테리어 공사는', '어떻게 진행되나요?'),
     install_say_interior: L('인테리어 일정과 맞물리는 공정이라', '접수 때 현재 상황을 함께 알려주세요.'),
     install_end: L('견적을 정리해', '알려드리겠습니다.'),
-    // 상품 추천(대수 다음, 아파트·빌라·주택 + 삼성·LG + 2~6대) — 한 브랜드면 그 구성, '상담 후 결정'이면 삼성·LG 두 줄.
-    // 가격 뒤 안내는 쇼핑몰 상품 화면(판매가 아래 'VAT 포함', 배송·방문 안내의 추가 작업 문장)·사례 가격표와 같은 말
-    install_offer: (os: Offer[]) =>
-      os.length === 1
-        ? L(`${os[0].brand} ${os[0].n}실 · ${won(os[0].price)}`, `실내기 ${os[0].n}대 + 실외기 1대`, '단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내', '실외기 2대 이상이면 상담으로')
-        : L(`${os[0].n}실 · 실내기 ${os[0].n}대 + 실외기 1대`, ...os.map((o) => `· ${o.brand} ${won(o.price)}`), '단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내', '실외기 2대 이상이면 상담으로'),
-    install_offer_go: '상품 보러 가기',
-    install_offer_brand: (brand: string) => `${brand} 상품 보기`,
+    // 상품 추천(대수 다음, 아파트·빌라·주택 + 삼성·LG + 2~6대) — 상품 카드(쇼핑몰 섬네일·이름·구성·판매가)에 시크릿 쿠폰 줄을 붙이고,
+    // 카드 아래 말풍선이 상담으로 잇는다. 기준·조건은 쇼핑몰 상품 화면(판매가 아래 'VAT 포함', 배송·방문 안내의 추가 작업 문장)·사례 가격표와 같은 말
+    install_offer_name: (o: Offer) => `${o.brand} ${o.n}실`,
+    install_offer_spec: (o: Offer) => `실내기 ${o.n}대 + 실외기 1대`,
+    install_offer_go: '상품 보기',
+    install_offer_note: L('단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내'),
+    install_offer_coupon: '바람대로 시크릿 쿠폰',   // 아래 줄은 config.SECRET_COUPON_TEXT(사례 가격표 아래와 같은 안내)
+    install_offer_coupon_go: '받기',
+    install_offer_after: L('실외기가 2대 이상이거나 궁금한 점이 남으면', '상담으로 이어서 도와드리겠습니다.'),
     install_offer_consult: '상담으로 계속',
-    // 사례 가격표 아래와 같은 쇼핑몰 시크릿 쿠폰 안내(문구는 config.SECRET_COUPON_TEXT)
-    install_offer_coupon: L('바람대로 시크릿 쿠폰', SITE_CONFIG.SECRET_COUPON_TEXT),
-    install_offer_coupon_go: '회원가입하고 쿠폰 받기',
 
     /* --- 트리4 기타 --- */
     etc: '상담으로 연결해 드리겠습니다.', // 전화·카카오가 열리면 원문 복귀 — '원하시는 채널로 문의해 주세요.',
@@ -333,7 +331,7 @@ const TEASER = [
   type Offer = ReturnType<typeof chatOffers>[number] & { href: string };
   const offersFor = (d: Data): Offer[] =>
     chatOffers(SITE_CONFIG.SHOP_INSTALL_COMBOS, d).map((o) => ({ ...o, href: shopHref(productPath(o.idx)) })).filter((o) => o.href);
-  const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);   // 비면 추천 화면의 쿠폰 말풍선·칩이 빠진다
+  const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);   // 비면 상품 카드의 쿠폰 줄이 빠진다
   /** 설치 문의 중 쇼핑몰 설치 상품이 없는 구성 — 주거가 아닌 공간, 실내기 1대, 7대 이상. 접수 카드의 '상품 보고 바로 예약하기'를 숨긴다 */
   const noShopProduct = (d: Data) => {
     if (d.분류 !== '설치') return false;
@@ -478,17 +476,12 @@ const TEASER = [
       // 상품 화면에서 온 상담(?chat=install&model=…)은 그 상품을 이미 봤다 — 추천을 건너뛴다
       input: { placeholder: '예: 1', key: '대수', next: (d) => (!askedProduct && offersFor(d).length ? 'install.offer' : 'install.place'), type: 'number', suffix: '대' },
     },
-    // 일반 구성(아파트·빌라·주택 + 삼성·LG + 2~6대)은 가격과 상품 링크를 먼저 — '상담으로 계속'이면 원래 흐름(위치 → 접수 카드 → 카카오톡)
+    // 일반 구성(아파트·빌라·주택 + 삼성·LG + 2~6대)은 상품 카드를 먼저 — 카드는 새 탭으로 열려 이 대화가 남는다.
+    // 보고 와서 '상담으로 계속'이면 원래 흐름(위치 → 접수 카드 → 카카오톡)
     'install.offer': {
-      text: [(d) => COPY.install_offer(offersFor(d)), ...(couponHref ? [COPY.install_offer_coupon] : [])],
-      options: (d) => {
-        const os = offersFor(d);
-        return [
-          ...os.map((o) => ({ label: os.length > 1 ? COPY.install_offer_brand(o.brand) : COPY.install_offer_go, href: o.href })),
-          ...(couponHref ? [{ label: COPY.install_offer_coupon_go, href: couponHref, coupon: 'chatbot' }] : []),
-          { label: COPY.install_offer_consult, next: 'install.place' },
-        ];
-      },
+      offer: (d) => offersFor(d),
+      text: COPY.install_offer_after,
+      options: [{ label: COPY.install_offer_consult, next: 'install.place' }],
     },
     'install.place': {
       text: (d) => (d.공간 === HOME_SPACE ? COPY.install_place_home : COPY.install_place_shop),
@@ -542,7 +535,11 @@ const TEASER = [
 
   /* ---------- 렌더 프리미티브 ---------- */
   const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  const scrollDown = () => { log.scrollTop = log.scrollHeight; };
+  // 키 큰 상품 카드가 떠 있으면 그 머리 위로는 밀어 올리지 않는다 — 데스크톱 패널(640px)에서 아래 말풍선·칩에 밀려 사진이 잘리지 않게
+  let pin: HTMLElement | null = null;
+  const scrollDown = () => {
+    log.scrollTop = pin ? pin.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 8 : log.scrollHeight;
+  };
 
   let renderToken = 0;
 
@@ -591,11 +588,11 @@ const TEASER = [
     return a;
   }
 
-  /** 링크 칩 — 같은 탭 이동 (FAQ 앵커: 챗봇을 닫고 본문을 읽는 흐름 / primary: 쇼핑몰 상품 추천) */
-  function linkChip(label: string, href: string, primary = false): HTMLAnchorElement {
+  /** FAQ 앵커 링크 칩 — 같은 탭 이동 (챗봇을 닫고 본문을 읽는 흐름) */
+  function linkChip(label: string, href: string): HTMLAnchorElement {
     const a = document.createElement('a');
-    a.className = primary ? 'chat__chip chat__chip--primary' : 'chat__chip chat__chip--link br-specular';
-    if (!primary) a.dataset.specular = '';
+    a.className = 'chat__chip chat__chip--link br-specular';
+    a.dataset.specular = '';
     a.href = href;
     a.textContent = label;
     return a;
@@ -623,6 +620,50 @@ const TEASER = [
     wrap.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     wrap.classList.add('is-settled');
     chosen?.classList.add('is-chosen');
+  }
+
+  /* ---------- 설치 상품 카드 ----------
+     쇼핑몰 섬네일 사본 · 이름 · 구성 · 판매가. 쇼핑몰 상품 화면은 새 탭으로 열려 이 대화가 남는다(보고 와서 상담으로 잇는다).
+     두 브랜드('상담 후 결정')면 두 칸. 시크릿 쿠폰은 따로 떨어진 칩이 아니라 카드 아래 쿠폰 줄로 붙인다(2026-12-10) */
+  const TICKET_ICON = '<svg class="chat__offer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 1 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 1 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M9 9h.01"/><path d="m15 9-6 6"/><path d="M15 15h.01"/></svg>';   // CouponBar 의 ticket-percent(Lucide)
+  function renderOffer(os: Offer[]): HTMLElement {
+    const h = (tag: string, cls: string, text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+    const pill = (label: string, cls: string) => {
+      const p = h('span', `br-pill ${cls}`, label);
+      const arrow = h('span', '', '→');   // 글자는 감추고 .br-pill 이 선·꺾쇠로 그린다
+      arrow.setAttribute('aria-hidden', 'true');
+      p.append(arrow);
+      return p;
+    };
+    const tab = (cls: string, href: string, ...kids: Element[]) => {
+      const a = Object.assign(h('a', cls), { href, target: '_blank', rel: 'noopener' }) as HTMLAnchorElement;
+      a.append(...kids, h('span', 'visually-hidden', '(새 창)'));
+      return a;
+    };
+    const wrap = h('div', 'chat__offer');
+    const sheet = h('div', 'chat__offer-sheet');
+    sheet.dataset.count = String(os.length);
+    for (const o of os) {
+      const img = Object.assign(new Image(360, 360), { className: 'chat__offer-thumb', src: thumbPath(o.idx), alt: '', decoding: 'async' });
+      img.addEventListener('error', () => img.remove());   // 섬네일이 없어도 카드는 남는다(빠진 파일은 npm run test:chat 이 잡는다)
+      const body = h('span', 'chat__offer-body');
+      const row = h('span', 'chat__offer-row');
+      row.append(h('span', 'chat__offer-price', won(o.price)), pill(COPY.install_offer_go, 'chat__offer-go'));
+      body.append(h('span', 'chat__offer-name', COPY.install_offer_name(o)), h('span', 'chat__offer-spec', COPY.install_offer_spec(o)), row);
+      sheet.append(tab('chat__offer-item', o.href, img, body));
+    }
+    if (couponHref) {
+      const text = h('span', 'chat__offer-coupon-text');
+      text.append(h('strong', '', COPY.install_offer_coupon), h('span', '', SITE_CONFIG.SECRET_COUPON_TEXT));
+      const coupon = tab('chat__offer-coupon', couponHref, text, pill(COPY.install_offer_coupon_go, 'chat__offer-coupon-go'));
+      coupon.insertAdjacentHTML('afterbegin', TICKET_ICON);
+      coupon.dataset.coupon = 'chatbot';   // GA coupon_click 위치(Base.astro)
+      sheet.append(coupon);
+    }
+    wrap.append(sheet, h('p', 'chat__offer-note', COPY.install_offer_note));
+    log.appendChild(wrap);
+    scrollDown();
+    return wrap;
   }
 
   /* ---------- 입력바 ----------
@@ -701,8 +742,14 @@ const TEASER = [
     stack.push({ nodeId: id, logLen: log.children.length, data: { ...data } });
     updateNav();
     disarmInput();
+    pin = null;
 
     try {
+      if (node.offer) {
+        await typing(token);
+        pin = renderOffer(node.offer(data));
+      }
+
       if (node.text) {
         const bubbles = Array.isArray(node.text) ? node.text : [node.text];
         for (const t of bubbles) {
@@ -721,15 +768,9 @@ const TEASER = [
       if (node.options) {
         const group = chipGroup();
         optionGroup = group;
-        (typeof node.options === 'function' ? node.options(data) : node.options).forEach((opt) => {
+        node.options.forEach((opt) => {
           if (opt.tel) {
             group.appendChild(telChip(opt.label, opt.tel));
-            return;
-          }
-          if (opt.href) {
-            const a = linkChip(opt.label, opt.href, !opt.coupon);
-            if (opt.coupon) a.dataset.coupon = opt.coupon;
-            group.appendChild(a);
             return;
           }
           if (opt.consult) {
@@ -1541,10 +1582,81 @@ const TEASER = [
   @media (hover: hover) and (pointer: fine) {
     .chat__chip--primary:hover:not(:disabled) { background: var(--copper-deep); border-color: var(--copper-deep); color: #fff; }
   }
-  /* 비활성 보존 — 선택 후에도 문맥으로 남긴다. 흐리게 하는 건 막힌 버튼만 — 링크 칩(상품·쿠폰·FAQ·전화)은 그대로 눌리므로 대비를 낮추지 않는다 */
+  /* 비활성 보존 — 선택 후에도 문맥으로 남긴다. 흐리게 하는 건 막힌 버튼만 — 링크 칩(FAQ·전화)은 그대로 눌리므로 대비를 낮추지 않는다 */
   .chat__chips.is-settled .chat__chip:disabled { opacity: 0.5; cursor: default; }
   .chat__chips.is-settled .chat__chip.is-chosen { opacity: 1; background: var(--br-teal); border-color: var(--br-teal); color: #fff; }
   .chat__chips.is-settled .chat__chip::after { display: none; } /* 지나간 그룹은 링 정지 */
+
+  /* ---------- 설치 상품 카드 ----------
+     흰 면 하나에 상품(두 브랜드면 두 칸)과 쿠폰 줄. 쇼핑몰 섬네일 바탕이 흰색이라 사진이 면과 이어진다.
+     유리 패널 위 단색 면(유리 중첩 없음). 버튼 모양은 사례 가격표의 .br-pill(옅은 teal·사각 10px·선 화살표) 그대로 */
+  .chat__offer {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    word-break: keep-all;   /* 좁은 폰에서 '실외기 1대'·'30만 원'이 글자 중간에서 꺾이지 않게 */
+    transition: opacity var(--dur-ui) ease, transform var(--dur-ui) var(--ease-out);
+    @starting-style { opacity: 0; transform: translateY(6px); }
+  }
+  .chat__offer-sheet {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+    background: #fff;
+    border: 1px solid var(--br-mist);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--br-teal) 8%, transparent);
+    overflow: hidden;
+  }
+  .chat__offer-sheet[data-count="2"] { --cols: 2; }
+  .chat__offer-item + .chat__offer-item { border-left: 1px solid var(--br-mist); }
+  .chat__offer-item {
+    display: flex;
+    flex-direction: column;
+    color: var(--br-ink);
+    text-decoration: none;
+  }
+  /* 한 칸: 넓은 면에 섬네일 전체(양옆 흰 바탕이 면과 이어진다) / 두 칸: 섬네일 위아래 빈 여백만 덜어 낸다 */
+  .chat__offer-thumb { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: contain; }
+  .chat__offer-sheet[data-count="2"] .chat__offer-thumb { aspect-ratio: 5 / 4; object-fit: cover; }
+  .chat__offer-body { display: flex; flex-direction: column; padding: 2px 16px 12px; }
+  .chat__offer-name { font-size: 15px; font-weight: 700; line-height: 1.4; }
+  .chat__offer-spec { font-size: 13px; line-height: 1.45; color: var(--br-ink-sub); text-wrap: balance; }   /* 두 칸·좁은 폰: '실내기 6대 / + 실외기 1대'처럼 고르게 꺾는다 */
+  .chat__offer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; margin-top: 6px; }
+  .chat__offer-price { font-size: 18px; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em; color: var(--br-teal); font-variant-numeric: tabular-nums; }
+  .chat__offer-go { min-height: 36px; padding: 0 14px; font-size: 14px; }
+  .chat__offer-sheet[data-count="2"] .chat__offer-body { padding: 2px 12px 12px; }
+  .chat__offer-sheet[data-count="2"] .chat__offer-price { font-size: 16px; }
+  .chat__offer-sheet[data-count="2"] .chat__offer-go { flex: 1 0 100%; justify-content: center; }
+  /* 쿠폰 줄 — 점선으로 뜯어 쓰는 쿠폰처럼 상품 아래에 붙는다 */
+  .chat__offer-coupon {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px 10px 16px;
+    border-top: 1px dashed color-mix(in srgb, var(--br-teal) 32%, transparent);
+    background: var(--tint-fill);
+    color: var(--br-ink);
+    text-decoration: none;
+  }
+  .chat__offer-icon { flex: none; width: 22px; height: 22px; color: var(--br-teal); }
+  .chat__offer-coupon-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12.5px; line-height: 1.45; color: var(--br-ink-sub); }
+  .chat__offer-coupon-text strong { font-size: 14px; font-weight: 700; color: var(--br-ink); }
+  .chat__offer-coupon-text span { text-wrap: balance; }   /* 좁은 폰: '원' 한 글자만 다음 줄로 가지 않게 */
+  .chat__offer-coupon-go { --pill-bg: #fff; --pill-bg-hover: #fff; flex: none; min-height: 34px; padding: 0 12px; font-size: 13.5px; }
+  .chat__offer-note { padding: 0 4px; font-size: 12px; line-height: 1.5; color: var(--br-ink-sub); white-space: pre-line; }   /* COPY 의 줄 나눔 그대로 */
+  .chat__offer-item:focus-visible,
+  .chat__offer-coupon:focus-visible { outline: 2px solid var(--br-teal); outline-offset: -2px; }
+  /* 카드·쿠폰 줄 어디를 가리켜도 안의 버튼이 hover 상태가 된다(.br-pill 의 hover 를 부모 기준으로) */
+  @media (hover: hover) and (pointer: fine) {
+    .chat__offer-item:hover .br-pill { background: var(--tint-strong); }
+    .chat__offer-coupon:hover { background: var(--tint-strong); }
+    :is(.chat__offer-item, .chat__offer-coupon):hover .br-pill > [aria-hidden="true"]:last-child::before { opacity: 1; }
+  }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    :is(.chat__offer-item, .chat__offer-coupon):hover .br-pill > [aria-hidden="true"]:last-child::after { transform: translateX(3px) rotate(45deg); }
+  }
 
   /* ---------- 접수카드 ---------- */
   .chat__card {

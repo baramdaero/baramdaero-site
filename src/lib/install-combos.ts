@@ -23,6 +23,8 @@ const pick = (combos: Combos, brand: string, n: number): Pick[] => {
 
 export const won = (price: number) => `${price.toLocaleString('ko-KR')}원`;
 export const productPath = (idx: number) => `/shop_view/?idx=${idx}`;
+/** 쇼핑몰 상품 섬네일 사본(360px webp) — 챗봇 상품 카드가 쓴다. 상품 번호를 바꾸면 그 상품 섬네일도 넣는다(검사가 파일을 본다) */
+export const thumbPath = (idx: number) => `/media/shop/${idx}.webp`;
 
 /** 설치 사례의 가격표 — 3·4·5실, 사례가 6대 이상이면 6실, 2대면 2실을 더한다.
     same = 사례와 같은 실 수, more = 7대 이상 사례(가격표 끝에 '7실 이상은 견적 문의') */

@@ -9,7 +9,7 @@ import { SITE_CONFIG, shopHref } from '../src/config.js';
 
 const lib = await import('data:text/javascript,' + encodeURIComponent(
   stripTypeScriptTypes(readFileSync(new URL('../src/lib/install-combos.ts', import.meta.url), 'utf8'))));
-const { caseRows, chatOffers, won, productPath, MIN_ROOMS, MAX_ROOMS } = lib;
+const { caseRows, chatOffers, won, productPath, thumbPath, MIN_ROOMS, MAX_ROOMS } = lib;
 
 // ── 규칙: 가짜 값으로 ─────────────────────────────────────────
 // 1·7·8실 값도 넣어 둔다 — 범위(2~6) 밖을 값이 없어서가 아니라 규칙이 막는지 본다
@@ -77,7 +77,11 @@ for (const brand of SITE_CONFIG.BRANDS_INSTALL) {
     // 화면 확인용 임시 번호(900번대)로 병합되지 않게. ponytail: 실제 상품 번호가 900번대에 이르면 임시 범위를 옮긴다
     else if (idx >= 900 && idx < 1000) fails.push(`${brand} ${n}실: 상품 번호 ${idx} 는 화면 확인용 임시 번호(900번대)다 — 실제 상품 번호로`);
     else if (seen.has(idx)) fails.push(`${brand} ${n}실: 상품 번호 ${idx} 가 ${seen.get(idx)} 과 같다 — 붙여 넣기 실수인지 확인(한 상품을 옵션으로 나눠 팔면 이 검사를 고친다)`);
-    else seen.set(idx, `${brand} ${n}실`);
+    else {
+      seen.set(idx, `${brand} ${n}실`);
+      // 챗봇 상품 카드의 섬네일 — 없으면 카드에서 사진이 빠진다(배포는 검사를 돌리지 않으니 여기서 잡는다)
+      if (!existsSync(new URL(`../public${thumbPath(idx)}`, import.meta.url))) fails.push(`${brand} ${n}실: 섬네일 public${thumbPath(idx)} 이 없다 — 쇼핑몰 상품 섬네일을 360px webp 로 넣는다`);
+    }
     if (!(Number.isInteger(price) && price > 0)) fails.push(`${brand} ${n}실: 판매가가 비었다`);
     else if (price <= prev) fails.push(`${brand} ${n}실: 판매가 ${won(price)} 가 한 실 적은 구성(${won(prev)})보다 높지 않다 — 자릿수를 확인`);
     prev = price || prev;
@@ -89,25 +93,31 @@ if (!SITE_CONFIG.SECRET_COUPON_PATH?.startsWith('/') || !SITE_CONFIG.SECRET_COUP
 const chat = readFileSync(new URL('../src/components/Chatbot.astro', import.meta.url), 'utf8');
 const ctx = { SITE_CONFIG: { ...SITE_CONFIG, SHOP_INSTALL_COMBOS: C }, shopHref, chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, askedProduct: '' };
 vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  const L ='), chat.indexOf('  /* ---------- 렌더 프리미티브')))
-  + '\nObject.assign(globalThis, { nodes: NODES, parseUnits, noShopProduct, COPY, HOME_SPACE });', ctx);
+  + '\nObject.assign(globalThis, { nodes: NODES, parseUnits, noShopProduct, COPY, HOME_SPACE, couponHref });', ctx);
 assert.equal(ctx.nodes['install.space'].options[0].set.공간, home.공간, '챗봇의 주거 공간 값과 추천 규칙(chatOffers)의 값이 같다');
 const go = (d) => ctx.nodes['install.units'].input.next(d);
 assert.equal(go({ ...home, 대수: '4대' }), 'install.offer', '아파트+삼성+4대 → 추천 화면');
 assert.equal(go({ ...home, 공간: '상업공간·오피스', 대수: '4대' }), 'install.place', '상업공간 → 상담(위치 입력)');
 assert.equal(go({ ...home, 대수: '8대' }), 'install.place', '8대 → 상담(위치 입력)');
+// 추천 화면 = 상품 카드(이름·구성·판매가·상품 화면) + 시크릿 쿠폰 줄 → 조건·상담 말풍선 → '상담으로 계속'
 const offerNode = ctx.nodes['install.offer'];
-const say = (d) => Array.from(offerNode.text, (t) => (typeof t === 'function' ? t(d) : t)).join('\n');
-const chips = (d) => Array.from(offerNode.options(d), (o) => [o.label, o.href ?? o.next, o.coupon ?? '']);
+const C_ = ctx.COPY;
+const cards = (d) => Array.from(offerNode.offer(d), (o) => [C_.install_offer_name(o), C_.install_offer_spec(o), won(o.price), o.href, thumbPath(o.idx)]);
 const one = { ...home, 대수: '4대' }, both = { ...home, 브랜드: '상담 후 결정', 대수: '5대' };
-assert.match(say(one), /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n단배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n실외기 2대 이상이면 상담으로\n/);
-assert.ok(say(one).endsWith(`바람대로 시크릿 쿠폰\n${SITE_CONFIG.SECRET_COUPON_TEXT}`), '추천 화면의 쿠폰 안내(쇼핑몰 시크릿 쿠폰 문구)');
-assert.deepEqual(chips(one), [
-  ['상품 보러 가기', shopHref(productPath(104)), ''],
-  ['회원가입하고 쿠폰 받기', shopHref(SITE_CONFIG.SECRET_COUPON_PATH), 'chatbot'],
-  ['상담으로 계속', 'install.place', ''],
-], "추천 칩: 상품 → 쿠폰(GA 위치 chatbot) → '상담으로 계속'은 원래 흐름(위치 입력)");
-assert.deepEqual(chips(both).map((c) => c[0]), ['삼성 상품 보기', 'LG 상품 보기', '회원가입하고 쿠폰 받기', '상담으로 계속'], '상담 후 결정 → 브랜드별 상품 칩');
-for (const line of [say(one), say(both)].join('\n').split('\n')) assert.ok([...line].length <= 25, `챗봇 한 줄 25자 초과(2-발화기준 §5): ${line}`);
+assert.deepEqual(cards(one), [['삼성 4실', '실내기 4대 + 실외기 1대', '4,000,000원', shopHref(productPath(104)), '/media/shop/104.webp']], '상품 카드 한 칸');
+assert.deepEqual(cards(both).map((c) => c[0] + ' ' + c[2]), ['삼성 5실 5,000,000원', 'LG 5실 5,000,000원'], '상담 후 결정 → 삼성·LG 두 칸');
+assert.equal(C_.install_offer_note, '단배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내', '카드 아래 기준(사례 가격표와 같은 말)·추가 작업');
+assert.equal(offerNode.text, '실외기가 2대 이상이거나 궁금한 점이 남으면\n상담으로 이어서 도와드리겠습니다.', '카드 아래 말풍선: 실외기 2대 이상·궁금한 점은 상담');
+assert.deepEqual(Array.from(offerNode.options, (o) => [o.label, o.next]), [['상담으로 계속', 'install.place']], "'상담으로 계속'은 원래 흐름(위치 입력)");
+assert.equal(ctx.couponHref, shopHref(SITE_CONFIG.SECRET_COUPON_PATH), '쿠폰 줄 → 쇼핑몰 시크릿 쿠폰 페이지');
+for (const line of [offerNode.text, C_.install_offer_note].join('\n').split('\n')) assert.ok([...line].length <= 25, `챗봇 한 줄 25자 초과(2-발화기준 §5): ${line}`);
+// 카드 그리기(renderOffer) — 상품·쿠폰은 새 탭(이 대화가 남아 보고 와서 상담으로 잇는다), 쿠폰 줄은 GA coupon_click 위치 chatbot, 쿠폰 문구는 config
+const ro = chat.slice(chat.indexOf('function renderOffer('), chat.indexOf('/* ---------- 입력바'));
+assert.match(ro, /\{ href, target: '_blank', rel: 'noopener' \}/, '상품·쿠폰 링크는 새 탭');
+assert.match(ro, /tab\('chat__offer-item', o\.href, img, body\)/);
+assert.match(ro, /if \(couponHref\) \{[\s\S]*?SITE_CONFIG\.SECRET_COUPON_TEXT[\s\S]*?tab\('chat__offer-coupon', couponHref,[\s\S]*?coupon\.dataset\.coupon = 'chatbot';/, '쿠폰 줄: 시크릿 쿠폰 문구·링크·GA 위치');
+assert.match(ro, /src: thumbPath\(o\.idx\)/, '섬네일 = lib thumbPath(검사가 파일을 보는 경로)');
+assert.match(chat, /if \(node\.offer\) \{\s*await typing\(token\);\s*pin = renderOffer\(node\.offer\(data\)\);/, '카드를 말풍선보다 먼저 그리고 카드 머리를 붙잡아 둔다');
 
 // 대수 — 실내기만 센다. 확정 대수(숫자만)는 숫자 하나일 때뿐, '이상'·범위·모름·실외기 2대 이상은 상담으로(2026-12-10 챗봇 경로 점검)
 const pu = ctx.parseUnits;

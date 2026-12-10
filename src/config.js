@@ -53,6 +53,7 @@ export const SITE_CONFIG = {
   // 브랜드 → 실 수(2~6) → { idx: 쇼핑몰 상품 번호(/shop_view/?idx=), price: 판매가(원, VAT·기본 설치 포함) }.
   // 쇼핑몰 상품과 같은 값이어야 한다 — 상품 번호나 판매가가 바뀌면 여기만 고친다. 고르는 규칙은 src/lib/install-combos.ts.
   // idx 가 비면 그 줄·추천이 빠진다(죽은 링크 금지). 빈 번호는 npm run test:chat·test:shop 이 실패로 잡는다.
+  // 챗봇 상품 카드의 섬네일은 public/media/shop/{idx}.webp(쇼핑몰 상품 섬네일 360px 사본) — 번호를 바꾸면 그 섬네일도 넣는다(test:chat 이 본다).
   // 1대·7실 이상은 넣지 않는다 — 견적 문의로 간다.
   SHOP_INSTALL_COMBOS: {
     삼성: {
