@@ -8,17 +8,17 @@ const chat = readFileSync('src/components/Chatbot.astro', 'utf8');
 const start = chat.indexOf('  const L =');
 const end = chat.indexOf('  /* ---------- 렌더 프리미티브');
 assert.ok(start > 0 && end > start);
-const context = { SITE_CONFIG: { BRANDS_INSTALL: ['테스트 브랜드'], WELCOME_MESSAGE: '' } };
+const context = { SITE_CONFIG: { BRANDS_INSTALL: ['테스트 브랜드'], WELCOME_MESSAGE: '' }, shopHref: () => '' };   // 쇼핑몰 주소 없음 = 추천의 쿠폰 칩이 빠진 상태
 vm.runInNewContext(stripTypeScriptTypes(chat.slice(start, end)) + '\nglobalThis.nodes = NODES; globalThis.parseUnits = parseUnits;', context);
 const nodes = context.nodes;
 const spaces = nodes['install.space'].options;
-assert.deepEqual(Array.from(spaces, (o) => o.label), ['아파트·주택', '상업공간·오피스', '관공서·공공시설']);
+assert.deepEqual(Array.from(spaces, (o) => o.label), ['아파트·빌라·주택', '상업공간·오피스', '관공서·공공시설']);
 for (const option of spaces) {
   const data = { ...option.set };
   const next = nodes['install.place'].input.next(data);
-  assert.equal(next, data.공간 === '아파트·주택' ? 'install.live' : 'install.operating');
+  assert.equal(next, data.공간 === '아파트·빌라·주택' ? 'install.live' : 'install.operating');
   assert.ok(nodes[next], `${option.label}: next node exists`);
-  assert.match(nodes['install.place'].text(data), data.공간 === '아파트·주택' ? /아파트명/ : /건물명/);
+  assert.match(nodes['install.place'].text(data), data.공간 === '아파트·빌라·주택' ? /아파트\(건물\)명/ : /건물명/);
 }
 // 대수 입력 — 정확한 대수를 모르는 표현을 받아야 한다 (숫자만 받으면 '약 20대'에서 멈춘다)
 const parseUnits = context.parseUnits;
