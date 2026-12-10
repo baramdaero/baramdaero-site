@@ -6,7 +6,7 @@ import CtaBand from '../../components/v2/CtaBand.astro';
 import { COMPLEX_BY_SLUG, aptSlug, complexLine } from '../../lib/caselog';
 import { clipMeta, shortTitles } from '../../lib/seo';
 import { SITE_CONFIG, shopHref } from '../../config.js';
-import { caseRows, productPath, won } from '../../lib/install-combos';
+import { caseRows, caseNote, productPath } from '../../lib/install-combos';
 
 export async function getStaticPaths() {
   // sample: true는 페이지 자체를 만들지 않는다 — 목록에서 빼도 URL이 살아 있으면
@@ -28,10 +28,19 @@ const [tMain, tSub] = title.split(/\s*[｜|]\s*/);
 const altTitle = tSub ? `${tMain} — ${tSub}` : tMain;   // 화면낭독기가 '｜'를 읽지 않게
 // 본문 아래 사진 — cover 와 본문에 이미 넣은 사진은 뺀다
 const gallery = photos.filter((p) => p.file !== cover && !entry.body?.includes(p.file));
-// 같은 브랜드의 실 수별 가격(설치·집 사례만) — 줄마다 쇼핑몰 상품으로 바로 간다. 고르는 규칙은 lib/install-combos.ts
+// 맨 아래 상품 카드(설치·집 사례, 삼성·LG 둘 다, 금액 없음) — 카드마다 쇼핑몰 상품으로 바로 간다. 고르는 규칙은 lib/install-combos.ts(2026-12-10 대표, 블로그 B안)
+// 로고 /media/brands/{key}.webp · 1Way 사진 /media/ac-1way-{key}-angle.webp(AGENTS.md 제품 사진 예외 4장 중 2장). 숫자는 파일 원본 크기(자리를 미리 잡아 화면이 흔들리지 않게)
+const BRAND: Record<string, { key: string; logo: [number, number]; photo: [number, number] }> = {
+  삼성: { key: 'samsung', logo: [300, 52], photo: [720, 480] },
+  LG: { key: 'lg', logo: [200, 88], photo: [720, 720] },
+};
 const priced = caseRows(SITE_CONFIG.SHOP_INSTALL_COMBOS, { type, brand, space, units });
-const priceRows = priced.rows.map((r) => ({ ...r, href: shopHref(productPath(r.idx)) })).filter((r) => r.href);
+const cards = priced.rows
+  .map((r) => ({ ...r, b: BRAND[r.brand], href: shopHref(productPath(r.idx)), sizes: SITE_CONFIG.SHOP_INSTALL_SIZES[r.n], badges: SITE_CONFIG.SHOP_INSTALL_BADGES[r.n] ?? [] }))
+  .filter((r) => r.b && r.href);
 const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);
+// 요약 표 아래 당부 한 줄 — 카드가 붙는 사례에만, 링크 없이(2026-12-10 대표). 쿠폰 말을 넣을지(2실 사례는 없이)도 caseNote 가 정한다
+const caseAsk = cards.length ? caseNote(cards.find((r) => r.same)?.n, !!couponHref) : '';
 const dateLabel = date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 
 const siteUrl = Astro.site?.href.replace(/\/$/, '') ?? '';
@@ -114,42 +123,7 @@ const specs = [
         ))}
       </dl>
 
-      {/* 실 수별 가격 — 사례를 본 자리에서 같은 실 수의 쇼핑몰 상품으로(2026-12-10 작업 지시) */}
-      {priceRows.length > 0 && (
-        <section class="case-price" aria-labelledby="case-price-title">
-          <h2 id="case-price-title" class="case-price__title">{brand} 시스템에어컨 실 수별 가격</h2>
-          {/* 두 브랜드 모두 상품 기본가는 단배관 — 다배관 사례도 이 값을 보므로 표 위에 기준을 먼저 적는다 */}
-          <p class="case-price__basis">단배관 기준 · VAT·기본 설치 포함</p>
-          <ul class="case-price__rows">
-            {priceRows.map((r) => (
-              <li>
-                <a class:list={['case-price__row', { 'is-same': r.same }]} href={r.href}>
-                  {/* 비교하는 건 실내기 대수뿐이다(평형·실외기는 사례마다 다르다) — 그만큼만 말한다 */}
-                  {r.same && <span class="case-price__same">이 사례와 실내기 대수가 같아요</span>}
-                  <span class="case-price__line"><span class="case-price__name">{r.n}실</span><span class="case-price__won">{won(r.price)}</span></span>
-                  <span class="case-price__line"><span class="case-price__meta">실내기 {r.n}대 + 실외기 1대</span><span class="case-price__go">상품 보기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></span></span>
-                </a>
-              </li>
-            ))}
-            {priced.more && (
-              <li>
-                <button disabled aria-describedby="chat-unavailable" type="button" class="case-price__row" data-chat-tree="install">
-                  <span class="case-price__name">7실 이상</span>
-                  <span class="case-price__go">견적 문의<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></span>
-                </button>
-              </li>
-            )}
-          </ul>
-          {/* 가격 아래 안내 — 쇼핑몰 상품 화면과 같게(다배관은 2~5실 상품의 배관 옵션·값이 더 낮음, 6실은 옵션 없음 / 배송·방문 안내의 추가 작업 문장) */}
-          <p class="case-price__note">다배관은 2~5실 상품에서 배관 옵션으로 고를 수 있고, 단배관보다 값이 낮습니다. 현장 조건에 따른 추가 작업과 비용은 작업 전에 안내하고 고객 동의 후 진행합니다.</p>
-          {couponHref && (
-            <div class="case-price__coupon">
-              <p><strong>바람대로 시크릿 쿠폰</strong>{SITE_CONFIG.SECRET_COUPON_TEXT}</p>
-              <a class="br-pill" href={couponHref} data-coupon="case">회원가입하고 쿠폰 받기 <span aria-hidden="true">→</span></a>
-            </div>
-          )}
-        </section>
-      )}
+      {caseAsk && <p class="case-detail__ask">{caseAsk}</p>}
 
       {/* 견적 문의 — 사례를 본 자리에서 바로(2026-10-06 대표: 견적 문의 유도) */}
       <div class="case-detail__cta">
@@ -183,6 +157,45 @@ const specs = [
               <p>{f.a}</p>
             </details>
           ))}
+        </section>
+      )}
+
+      {/* 상품 카드 — 사례(본문·사진·질문)를 끝까지 본 자리에서 실 수별 쇼핑몰 상품으로(2026-12-10 대표, 블로그 B안). 가격은 카드를 눌러 쇼핑몰에서 본다 — 금액을 적지 않는다 */}
+      {cards.length > 0 && (
+        <section class="case-price" aria-labelledby="case-price-title">
+          <h2 id="case-price-title" class="case-price__title">우리 집 실 수로 가격 보기</h2>
+          <ul class="case-price__cards">
+            {cards.map((r) => (
+              <li>
+                <a class:list={['case-price__card', `is-${r.b.key}`, { 'is-here': r.same }]} href={r.href}>
+                  {/* 읽는 순서 = 보이는 순서(꼬리표 → 로고·배지 → N실 → 평형). 사례와 같은 실 수 — 현장 평형은 상품 구성과 다를 수 있어 '구성'이 아니라 '실 수'라고만 한다 */}
+                  {r.same && <span class="case-price__here">이 현장 실 수</span>}
+                  <span class="case-price__photo"><img src={`/media/ac-1way-${r.b.key}-angle.webp`} alt="" width={r.b.photo[0]} height={r.b.photo[1]} loading="lazy" decoding="async" /></span>
+                  <span class="case-price__top">
+                    <img class="case-price__logo" src={`/media/brands/${r.b.key}.webp`} alt={r.brand} width={r.b.logo[0]} height={r.b.logo[1]} loading="lazy" decoding="async" />
+                    {r.badges.length > 0 && <span class="case-price__badges">{r.badges.map((t) => <span class:list={{ 'is-best': t === '베스트' }}>{t}</span>)}</span>}
+                  </span>
+                  <span class="case-price__n">{r.n}실</span>
+                  <span class="case-price__spec"><span>{r.sizes}평형</span> <span>실외기 1대</span></span>
+                  <span class="br-pill case-price__arrow" aria-hidden="true"><span aria-hidden="true">→</span></span>
+                </a>
+              </li>
+            ))}
+            {priced.more && (
+              <li>
+                <button disabled aria-describedby="chat-unavailable" type="button" class="case-price__row" data-chat-tree="install">
+                  <span class="case-price__name">7실 이상</span>
+                  <span class="case-price__go">견적 문의<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></span>
+                </button>
+              </li>
+            )}
+          </ul>
+          {couponHref && (
+            <div class="case-price__coupon">
+              <p><strong>바람대로 시크릿 쿠폰</strong>{SITE_CONFIG.SECRET_COUPON_TEXT}</p>
+              <a class="br-pill" href={couponHref} data-coupon="case">회원가입하고 쿠폰 받기 <span aria-hidden="true">→</span></a>
+            </div>
+          )}
         </section>
       )}
 
@@ -252,34 +265,78 @@ const specs = [
   .case-detail__spec dt { font-size: 12px; color: var(--ink-soft); margin-bottom: 2px; }
   .case-detail__spec dd { font-size: 15px; font-weight: 600; }
   .case-detail__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 22px 0 6px; }
-  /* 실 수별 가격 — 줄 하나가 상품 링크 하나(시공사례 목록의 단지 줄과 같은 모양). 사례와 실내기 대수가 같은 줄은 틴트 + teal 선(DESIGN.md §5 — teal 채움 금지) */
-  .case-price { margin: 0 0 30px; }
-  .case-price__title { font-size: 20px; margin-bottom: 4px; }
-  .case-price__basis { margin-bottom: 14px; font-size: 14px; color: var(--br-ink-sub); }
-  .case-price__rows { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-  .case-price__row {
-    display: flex; flex-direction: column; justify-content: center; gap: 2px;
-    width: 100%; min-height: 68px; padding: 14px 16px; border-radius: var(--radius);
-    background: var(--br-base); border: 1px solid var(--br-line); color: var(--br-ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
-    transition: transform var(--dur-ui) var(--ease-out), border-color var(--dur-color) ease;
+  /* 당부 한 줄 — 요약 표 바로 아래(카드가 붙는 사례만) */
+  .case-detail__ask { margin: -14px 0 0; font-size: 15px; line-height: 1.65; color: var(--br-ink-sub); text-wrap: pretty; word-break: keep-all; }
+  /* 상품 카드 묶음 — 본문·사진·'이 현장 질문' 다음, 관련 안내 앞(DESIGN.md §3). 한 줄에 한 장, 카드 전체가 쇼핑몰 상품 링크.
+     배치는 블로그 B안 카드 그림과 같고 색·모양은 사이트 토큰: 평면 틴트(§6 장식 그라디언트 금지), '이 현장 실 수'는 teal 선 + 흰 꼬리표·teal 글자(§5 — teal 채움은 문의 버튼만),
+     이동 표시는 흰 사각 + teal 화살표(보조 버튼 모양) */
+  .case-price { margin-top: 40px; }
+  .case-price__title { font-size: 20px; margin-bottom: 14px; }
+  .case-price__cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; container-type: inline-size; }
+  .case-price__card {
+    --ph: clamp(92px, 28cqi, 150px);   /* 사진 칸 — 좁은 폭에서 줄인다 */
+    position: relative; overflow: hidden;
+    display: grid; grid-template-columns: var(--ph) minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; column-gap: 8px; row-gap: 4px;
+    grid-template-areas: "photo top top" "photo n arrow" "photo spec spec";
+    min-height: 108px; padding: 12px 12px 12px 0;
+    border: 2px solid transparent; border-radius: var(--radius);
+    background: color-mix(in srgb, var(--br-ice) 38%, var(--br-base));
+    color: var(--br-ink); text-decoration: none; word-break: keep-all;
+    transition: transform var(--dur-ui) var(--ease-out);
   }
-  .case-price__row.is-same { background: var(--tint-strong); border-color: var(--br-teal); }
-  /* 윗줄(실 수·가격)과 아랫줄(구성·상품 보기)을 따로 양끝 정렬 — 한 격자로 묶으면 가격 칸 폭이 아랫줄까지 먹어 360px 에서 구성이 두 줄로 꺾인다 */
-  .case-price__line, button.case-price__row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
-  .case-price__name { font-size: 17px; font-weight: 700; }
-  .case-price__same { align-self: flex-start; margin-bottom: 6px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--br-ice); color: var(--br-ink); font-size: 12.5px; font-weight: 700; line-height: 1.4; }
-  .case-price__meta { min-width: 0; font-size: 14px; color: var(--br-ink-sub); }
-  .case-price__won { font-size: 17px; font-weight: 700; color: var(--br-teal); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .case-price__go { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--br-teal); white-space: nowrap; }
-  .case-price__go .br-cta-arrow { margin: 0; }
-  .case-price__row:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
+  .case-price__card.is-here { border-color: var(--br-teal); }
+  /* 제품 사진 — 파일의 투명 여백을 잘라 내고(불투명 부분 상자) 두 브랜드 제품이 같은 넓이로 보이게. 값은 블로그 카드 생성기와 같다 */
+  .case-price__photo { grid-area: photo; justify-self: center; position: relative; width: 90%; aspect-ratio: 654 / 344; margin-top: 10px; }
+  .case-price__photo img { position: absolute; max-width: none; height: auto; width: calc(100% * 720 / 654); left: calc(-100% * 32 / 654); top: calc(-100% * 76 / 344); filter: drop-shadow(0 5px 6px color-mix(in srgb, var(--br-teal-deep) 16%, transparent)); }
+  .is-lg .case-price__photo { width: 83%; aspect-ratio: 605 / 371; }
+  .is-lg .case-price__photo img { width: calc(100% * 720 / 605); left: calc(-100% * 58 / 605); top: calc(-100% * 157 / 371); }
+  /* 윗줄 로고·배지 — 좁아서 한 줄에 안 들어가면 배지가 다음 줄 오른쪽으로 내려간다(겹치지 않게) */
+  .case-price__top { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 20px; }
+  .case-price__logo { display: block; width: auto; height: 12px; }
+  .is-lg .case-price__logo { height: 20px; }
+  .case-price__n { grid-area: n; align-self: center; font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+  .case-price__spec { grid-area: spec; display: flex; flex-wrap: wrap; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--br-ink-sub); }
+  .case-price__spec > span { white-space: nowrap; }
+  .case-price__spec > span + span::before { content: ""; display: inline-block; width: 1px; height: 10px; margin: 0 8px 0 7px; vertical-align: 0; background: currentColor; opacity: 0.45; }
+  .case-price__badges { margin-left: auto; display: flex; gap: 4px; }
+  .case-price__badges span { padding: 2px 7px; border-radius: var(--radius-pill); background: #fff; color: var(--br-ink); font-size: 11.5px; font-weight: 700; line-height: 1.4; }
+  .case-price__badges .is-best { background: var(--br-ink); color: #fff; }
+  .case-price__here { position: absolute; left: 0; top: 0; padding: 3px 9px 4px 8px; border: solid var(--br-teal); border-width: 0 2px 2px 0; border-radius: 0 0 8px 0; background: #fff; color: var(--br-teal); font-size: 11.5px; font-weight: 700; line-height: 1.3; }
+  .case-price__arrow { grid-area: arrow; justify-self: end; width: 40px; min-height: 40px; padding: 0; justify-content: center; --pill-bg: #fff; --pill-bg-hover: #fff; }   /* 화살표 칸만 따로 바탕이 바뀌지 않게 — hover 는 카드 전체(떠오름·화살표 선) */
+  .case-price__arrow > [aria-hidden="true"]:last-child { margin-right: 0; }
+  /* 좁은 카드 — 평형과 실외기를 두 줄로(한 줄에 안 들어가면 가운데 막대가 줄 첫머리에 남는다) */
+  @container (max-width: 305px) {
+    .case-price__spec { display: block; }
+    .case-price__spec > span { display: block; }
+    .case-price__spec > span + span::before { display: none; }
+  }
+  .case-price__card:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) {
-    .case-price__row:hover:not(:disabled) { border-color: var(--br-teal); transform: translateY(-2px); }
-    .case-price__row:hover:active { transform: none; }
+    .case-price__card:hover, .case-price__row:hover:not(:disabled) { transform: translateY(-2px); }
+    .case-price__card:hover:active, .case-price__row:hover:active { transform: none; }
+    .case-price__card:hover .case-price__arrow > [aria-hidden="true"]:last-child::before { opacity: 1; }
+    .case-price__row:hover:not(:disabled) { border-color: var(--br-teal); }
     .case-price__row:hover:not(:disabled) .br-cta-arrow path:first-child { opacity: 1; }
     .case-price__row:hover:not(:disabled) .br-cta-arrow path:last-child { transform: translateX(3px); }
   }
-  .case-price__note { margin-top: 12px; font-size: 13.5px; line-height: 1.6; color: var(--br-ink-sub); text-wrap: pretty; word-break: keep-all; }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .case-price__card:hover .case-price__arrow > [aria-hidden="true"]:last-child::after { transform: translateX(3px) rotate(45deg); }
+  }
+  /* 움직임 줄이기 — 떠오름도 끈다(global.css .bd-cta 와 같다) */
+  @media (prefers-reduced-motion: reduce) {
+    .case-price__card:hover, .case-price__row:hover:not(:disabled) { transform: none; }
+  }
+  /* 7실 이상 · 견적 문의 — 챗봇 설치 흐름을 연다(전과 같은 줄) */
+  .case-price__row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; min-height: 68px; padding: 14px 16px; border-radius: var(--radius);
+    background: var(--br-base); border: 1px solid var(--br-line); color: var(--br-ink); font: inherit; text-align: left; cursor: pointer;
+    transition: transform var(--dur-ui) var(--ease-out), border-color var(--dur-color) ease;
+  }
+  .case-price__name { font-size: 17px; font-weight: 700; }
+  .case-price__go { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--br-teal); white-space: nowrap; }
+  .case-price__go .br-cta-arrow { margin: 0; }
+  .case-price__row:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
   .case-price__coupon { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--br-line); }
   .case-price__coupon p { font-size: 15px; color: var(--br-ink-sub); }
   .case-price__coupon strong { display: block; font-size: 16px; color: var(--br-ink); }
