@@ -35,11 +35,11 @@ export function caseRows(combos: Combos, c: { type: string; brand: string; space
   return { rows, more: rows.length > 0 && c.units > MAX_ROOMS };
 }
 
-/** 챗봇 설치 흐름의 추천 — 아파트·주택, 대수가 정확히 2~6('약 4대'·'3~5대'는 아님), 삼성·LG(상담 후 결정이면 둘 다).
+/** 챗봇 설치 흐름의 추천 — 아파트·빌라·주택(챗봇 HOME_SPACE 와 같은 값), 대수가 정확히 2~6('약 4대'·'3~5대'는 아님), 삼성·LG(상담 후 결정이면 둘 다).
     빈 배열이면 지금처럼 상담으로 간다 */
 export function chatOffers(combos: Combos, d: Record<string, string | undefined>): Pick[] {
   const n = Number(/^(\d+)대$/.exec(d.대수 ?? '')?.[1]);
-  if (d.공간 !== '아파트·주택' || !(n >= MIN_ROOMS && n <= MAX_ROOMS)) return [];
+  if (d.공간 !== '아파트·빌라·주택' || !(n >= MIN_ROOMS && n <= MAX_ROOMS)) return [];
   const brands = d.브랜드 === '상담 후 결정' ? Object.keys(combos) : [d.브랜드 ?? ''];
   return brands.flatMap((b) => pick(combos, b, n));
 }

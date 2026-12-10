@@ -37,9 +37,9 @@ const holes = { 삼성: { ...full(100), 4: { idx: null, price: 5_480_000 }, 5: {
 assert.deepEqual(rows('삼성', 4, '아파트', '설치', holes), { ns: [3], same: [], more: false, idx: [103] }, '번호·값이 빈 줄이 그려진다');
 assert.deepEqual(rows('삼성', 4, '아파트', '설치', { 삼성: { 4: { idx: 1.5, price: 1 } } }).ns, [], '정수가 아닌 번호가 통과한다');
 
-// 챗봇 분기: 아파트·주택 + 삼성·LG(상담 후 결정이면 둘 다) + 정확히 2~6대일 때만 추천, 나머지는 빈 배열(= 상담으로)
+// 챗봇 분기: 아파트·빌라·주택 + 삼성·LG(상담 후 결정이면 둘 다) + 정확히 2~6대일 때만 추천, 나머지는 빈 배열(= 상담으로)
 const offer = (d, combos = C) => chatOffers(combos, d).map((o) => `${o.brand}${o.n}:${o.idx}:${o.price}`);
-const home = { 공간: '아파트·주택', 브랜드: '삼성' };
+const home = { 공간: '아파트·빌라·주택', 브랜드: '삼성' };
 assert.deepEqual(offer({ ...home, 대수: '4대' }), ['삼성4:104:4000000'], '아파트+삼성+4대 → 추천');
 assert.deepEqual(offer({ ...home, 브랜드: 'LG', 대수: '2대' }), ['LG2:202:2000000']);
 assert.deepEqual(offer({ ...home, 대수: '6대' }), ['삼성6:106:6000000']);
@@ -52,7 +52,8 @@ assert.deepEqual(offer({ ...home, 대수: '1대' }), [], '1대 → 상담');
 assert.deepEqual(offer({ ...home, 대수: '약 4대' }), [], '어림 대수 → 상담');
 assert.deepEqual(offer({ ...home, 대수: '3~5대' }), [], '범위 대수 → 상담');
 assert.deepEqual(offer({ ...home, 브랜드: '캐리어', 대수: '4대' }), [], '다른 브랜드 → 상담');
-assert.deepEqual(offer({ 공간: '아파트·주택', 대수: '4대' }), [], '브랜드를 안 고른 채로 추천한다');
+assert.deepEqual(offer({ 공간: '아파트·빌라·주택', 대수: '4대' }), [], '브랜드를 안 고른 채로 추천한다');
+assert.deepEqual(offer({ ...home, 공간: '아파트·주택', 대수: '4대' }), [], '예전 공간 값(아파트·주택)은 추천하지 않는다 — 챗봇과 같은 값만');
 assert.deepEqual(offer({ ...home, 대수: '4대' }, holes), [], '번호가 빈 구성 → 상담');
 assert.deepEqual(offer({ ...home, 브랜드: '상담 후 결정', 대수: '4대' }, { ...C, 삼성: holes.삼성 }), ['LG4:204:4000000'], '번호가 빈 브랜드만 빠진다');
 
@@ -86,8 +87,10 @@ for (const brand of SITE_CONFIG.BRANDS_INSTALL) {
 if (!SITE_CONFIG.SECRET_COUPON_PATH?.startsWith('/') || !SITE_CONFIG.SECRET_COUPON_TEXT) fails.push('회원 쿠폰 안내: SECRET_COUPON_PATH·SECRET_COUPON_TEXT 가 비었다 — 사례 가격표 아래 쿠폰 받기가 빠진다');
 // 챗봇 배선 — 상태 머신 정의를 그대로 돌려(check-commercial.mjs 와 같은 방식) 대수 다음 분기와 추천 화면을 실제로 부른다
 const chat = readFileSync(new URL('../src/components/Chatbot.astro', import.meta.url), 'utf8');
-const ctx = { SITE_CONFIG: { ...SITE_CONFIG, SHOP_INSTALL_COMBOS: C }, shopHref, chatOffers, productPath, won };
-vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  const L ='), chat.indexOf('  /* ---------- 렌더 프리미티브'))) + '\nglobalThis.nodes = NODES;', ctx);
+const ctx = { SITE_CONFIG: { ...SITE_CONFIG, SHOP_INSTALL_COMBOS: C }, shopHref, chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, askedProduct: '' };
+vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  const L ='), chat.indexOf('  /* ---------- 렌더 프리미티브')))
+  + '\nObject.assign(globalThis, { nodes: NODES, parseUnits, noShopProduct, COPY, HOME_SPACE });', ctx);
+assert.equal(ctx.nodes['install.space'].options[0].set.공간, home.공간, '챗봇의 주거 공간 값과 추천 규칙(chatOffers)의 값이 같다');
 const go = (d) => ctx.nodes['install.units'].input.next(d);
 assert.equal(go({ ...home, 대수: '4대' }), 'install.offer', '아파트+삼성+4대 → 추천 화면');
 assert.equal(go({ ...home, 공간: '상업공간·오피스', 대수: '4대' }), 'install.place', '상업공간 → 상담(위치 입력)');
@@ -96,7 +99,7 @@ const offerNode = ctx.nodes['install.offer'];
 const say = (d) => Array.from(offerNode.text, (t) => (typeof t === 'function' ? t(d) : t)).join('\n');
 const chips = (d) => Array.from(offerNode.options(d), (o) => [o.label, o.href ?? o.next, o.coupon ?? '']);
 const one = { ...home, 대수: '4대' }, both = { ...home, 브랜드: '상담 후 결정', 대수: '5대' };
-assert.match(say(one), /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n단배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n/);
+assert.match(say(one), /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n단배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n실외기 2대 이상이면 상담으로\n/);
 assert.ok(say(one).endsWith(`바람대로 시크릿 쿠폰\n${SITE_CONFIG.SECRET_COUPON_TEXT}`), '추천 화면의 쿠폰 안내(쇼핑몰 시크릿 쿠폰 문구)');
 assert.deepEqual(chips(one), [
   ['상품 보러 가기', shopHref(productPath(104)), ''],
@@ -105,6 +108,46 @@ assert.deepEqual(chips(one), [
 ], "추천 칩: 상품 → 쿠폰(GA 위치 chatbot) → '상담으로 계속'은 원래 흐름(위치 입력)");
 assert.deepEqual(chips(both).map((c) => c[0]), ['삼성 상품 보기', 'LG 상품 보기', '회원가입하고 쿠폰 받기', '상담으로 계속'], '상담 후 결정 → 브랜드별 상품 칩');
 for (const line of [say(one), say(both)].join('\n').split('\n')) assert.ok([...line].length <= 25, `챗봇 한 줄 25자 초과(2-발화기준 §5): ${line}`);
+
+// 대수 — 실내기만 센다. 확정 대수(숫자만)는 숫자 하나일 때뿐, '이상'·범위·모름·실외기 2대 이상은 상담으로(2026-12-10 챗봇 경로 점검)
+const pu = ctx.parseUnits;
+assert.equal(ctx.nodes['install.units'].text, '실내기(천장 에어컨) 몇 대인가요?');
+for (const [raw, want] of [['4', '4'], ['4대', '4'], ['6대 이상', '6대 이상'], ['6대이상', '6대 이상'], ['7대 넘어요', '7대 이상'],
+  ['실내기 4대 + 실외기 1대', '4'], ['실내기 6대 실외기 2대', '6대 · 실외기 2대'], ['실외기 2대', '실외기 2대'], ['실외기2대 실내기5대', '5대 · 실외기 2대'],
+  ['잘 모름', '모름'], ['모르겠어요', '모름'], ['몰라요', '모름'], ['약 20대', '약 20'], ['10~20대', '10~20'], ['없음', null], ['0', null]]) {
+  assert.equal(pu(raw), want, `대수 '${raw}'`);
+}
+for (const units of ['6대 이상', '모름', '6대 · 실외기 2대', '실외기 2대', '약 4', '3~5대']) assert.equal(go({ ...home, 대수: units }), 'install.place', `대수 '${units}' → 상담`);
+// '잘 모르겠어요' — 설치는 추천 없이 위치(상담)로, 세척은 지역으로. 숫자를 적으면 이 선택지는 닫힌다(goto 의 optionGroup)
+const unsure = (id) => Array.from(ctx.nodes[id].options, (o) => [o.label, o.next, o.set.대수]);
+assert.deepEqual(unsure('install.units'), [['잘 모르겠어요', 'install.place', '모름']]);
+assert.deepEqual(unsure('clean.units'), [['잘 모르겠어요', 'clean.region', '모름']]);
+assert.match(chat, /if \(optionGroup\) settleGroup\(optionGroup\);/, '입력으로 답하면 같이 뜬 선택지를 닫는다');
+// 공간 — 빌라도 주거로. 위치 질문은 아파트(건물)명
+assert.equal(ctx.HOME_SPACE, '아파트·빌라·주택');
+assert.match(ctx.nodes['install.place'].text({ 공간: ctx.HOME_SPACE }), /아파트\(건물\)명/);
+// 상품에서 온 상담(?chat=install&model=…)은 추천을 건너뛴다
+ctx.askedProduct = '무풍 1Way (AR60F)';
+assert.equal(go(one), 'install.place', '상품에서 온 상담 → 추천 없이 상담');
+ctx.askedProduct = '';
+// 문의 제품은 그 문의에만 — 주소로 연 open 만 넘기고, 다른 길로 열거나 처음으로 가면 비운다
+assert.match(chat, /function open\(startNode = 'home', product = ''\) \{[\s\S]{0,200}?askedProduct = product;/);
+assert.match(chat, /function reset\(\) \{\s*data = \{\};\s*askedProduct = '';/);
+assert.match(chat, /open\(TREE_START\[link\.tree\] \?\? 'home', link\.product\);/);
+assert.equal(chat.match(/(?<!let )askedProduct = /g).length, 2, '문의 제품을 정하는 곳은 open·reset 둘뿐(선언 빼고)');
+// 상품이 없는 설치 구성(상업·공공·1대·7대 이상)의 접수 카드에는 '상품 보고 바로 예약하기'를 달지 않는다
+const nsp = (d) => ctx.noShopProduct({ 분류: '설치', 공간: ctx.HOME_SPACE, ...d });
+for (const units of ['4대', '2대', '6대', '6대 이상', '모름', '약 4', '3~8대', '6대 · 실외기 2대', '실외기 1대']) assert.equal(nsp({ 대수: units }), false, `주거 ${units}: 쇼핑몰 링크 둔다`);
+for (const units of ['1대', '7대', '7대 이상', '12대', '7~9대']) assert.equal(nsp({ 대수: units }), true, `주거 ${units}: 쇼핑몰 링크 숨김`);
+assert.equal(nsp({ 공간: '상업공간·오피스', 대수: '4대' }), true, '상업 공간: 숨김');
+assert.equal(nsp({ 공간: '관공서·공공시설', 대수: '4대' }), true, '공공시설: 숨김');
+assert.equal(ctx.noShopProduct({ 분류: '세척', 대수: '1대' }), false, '세척·AS 카드는 그대로');
+assert.match(chat, /if \(SITE_CONFIG\.SHOP_URL && !noShopProduct\(data\)\) wrap\.appendChild\(ctaHref\('상품 보고 바로 예약하기'/);
+// 말풍선이 가리키는 접수 버튼 이름 = 실제 버튼('카톡으로 접수하기') · 복사에 실패하면 실패라고 알린다
+assert.ok(!chat.includes('이 내용으로 접수하기'), '없는 버튼 이름을 가리킨다');
+assert.ok(ctx.COPY.as_general.includes('「카톡으로 접수하기」') && chat.includes("ctaButton('카톡으로 접수하기'"), '말풍선과 버튼 이름이 같다');
+const kakaoClick = chat.slice(chat.indexOf("ctaButton('카톡으로 접수하기'"), chat.indexOf("window.open(KAKAO, '_blank', 'noopener');\n      });"));
+assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사되었습니다[^']*' : '복사에 실패했습니다[^']*'\)\)/, '카톡 접수: 복사 결과대로 알린다');
 
 // ── 화면(--dist): 빌드된 사례 페이지가 규칙대로 그려졌는지 ──────────
 let pages = 0, priced = 0;
