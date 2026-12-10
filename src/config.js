@@ -56,18 +56,18 @@ export const SITE_CONFIG = {
   // 1대·7실 이상은 넣지 않는다 — 견적 문의로 간다.
   SHOP_INSTALL_COMBOS: {
     삼성: {
-      2: { idx: null, price: 3350000 },
-      3: { idx: null, price: 4360000 },
+      2: { idx: 228, price: 3350000 },
+      3: { idx: 229, price: 4360000 },
       4: { idx: 227, price: 5480000 },
       5: { idx: null, price: 6970000 },
       6: { idx: null, price: 8330000 },
     },
     LG: {
-      2: { idx: null, price: 4230000 },
-      3: { idx: null, price: 5520000 },
-      4: { idx: null, price: 6860000 },
-      5: { idx: null, price: 8700000 },
-      6: { idx: null, price: 10390000 },
+      2: { idx: null, price: 3700000 },
+      3: { idx: null, price: 4710000 },
+      4: { idx: null, price: 5830000 },
+      5: { idx: null, price: 7320000 },
+      6: { idx: null, price: 8680000 },
     },
   },
   // 설치 사례 가격표 아래 회원 쿠폰 안내 — 쇼핑몰 '바람대로 시크릿 쿠폰' 페이지(회원으로 받는 쿠폰, 메뉴에 없고 링크로만 간다).

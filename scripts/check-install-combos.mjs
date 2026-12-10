@@ -58,7 +58,7 @@ assert.deepEqual(offer({ ...home, 대수: '4대' }, holes), [], '번호가 빈 �
 assert.deepEqual(offer({ ...home, 브랜드: '상담 후 결정', 대수: '4대' }, { ...C, 삼성: holes.삼성 }), ['LG4:204:4000000'], '번호가 빈 브랜드만 빠진다');
 
 assert.equal(won(5_480_000), '5,480,000원');
-assert.equal(won(10_390_000), '10,390,000원');
+assert.equal(won(12_340_000), '12,340,000원');
 assert.equal(productPath(179), '/shop_view/?idx=179');
 assert.deepEqual([MIN_ROOMS, MAX_ROOMS], [2, 6]);
 
