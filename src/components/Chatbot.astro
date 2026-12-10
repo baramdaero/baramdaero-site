@@ -191,21 +191,35 @@ const TEASER = [
      숫자가 여럿이면 — '33평 4대'를 '4~33'으로 읽어 추천을 건너뛰던 것(2026-12-10 운영 점검):
      · 넓이(평·㎡)·층처럼 다른 단위가 붙은 수, 영문에 붙은 수(모델명·m2)는 대수가 아니다
      · '총 N대'는 N, '대'(개·실)가 붙은 수가 하나면 그 수, 방 이름별 수('거실1 방3')만 있으면 더한다
-     · 진짜 범위('3~5대'·'3-5대')는 범위 — 그래도 하나로 못 읽으면 지어낸 범위 대신 손님 말 그대로 둔다(상담으로)
-     받을 수 없으면 null (호출부가 입력을 붙잡는다). 카드 값의 '대'는 unitValue 가 붙인다. */
-  const ROOMS = /(?:거실|안방|작은방|큰방|아이방|침실|주방|서재|드레스룸|알파룸|방)\s*(\d+)\s*(?:대|개|실)?/g;
+     · 대수와 방별 수가 같이 있으면 합이 같을 때('4대 (거실1 방3)')와 '+'로 바로 이어질 때('3대 + 거실 1대' → 4)만 읽는다
+     · 진짜 범위('3~5대'·'3-5대')는 범위 — 하나로 못 읽은 답('3대 거실1대')·소수('4.5')·수를 못 읽은 방 이름('거실 하나 방 3개')은
+       지어낸 값 대신 손님 말 그대로 둔다(틀린 상품 대신 상담으로)
+     받을 수 없으면(숫자가 없으면) null (호출부가 입력을 붙잡는다). 카드 값의 '대'는 unitValue 가 붙인다. */
+  const ROOM = /거실|안방|작은방|큰방|아이방|침실|주방|서재|드레스룸|알파룸|방(?![향문])/;   // '4방향'·'방문'의 방은 방 이름이 아니다
+  const ROOMS = new RegExp(String.raw`(?:${ROOM.source})\s*(\d+)\s*(?:대|개|실)?`, 'g');
+  /** '거실 포함'·'거실은 빼고'는 대수를 꾸밀 뿐 수를 못 읽은 방이 아니다 — '4대 (거실 포함)'은 4 */
+  const ROOM_ASIDE = new RegExp(String.raw`(?:${ROOM.source})\s*(?:은|는|도|까지)?\s*(?:포함|빼고|제외|말고)`, 'g');
   const parseUnits = (raw: string): string | null => {
     if (/모르|모름|몰라/.test(raw)) return '모름';
     const outdoor = Number(/실외기\s*(\d+)/.exec(raw)?.[1] ?? 0);
     const rooms: number[] = [];
-    const text = raw.replace(/실외기\s*\d+\s*대?/g, ' ').replace(ROOMS, (_, n) => (rooms.push(Number(n)), ' '));
+    const text = raw.replace(/실외기\s*\d+\s*대?/g, ' ').replace(ROOMS, (_, n) => (rooms.push(Number(n)), ' ')).replace(ROOM_ASIDE, ' ');
     // 수(또는 범위) 덩어리: [1]총 [2]수 [3]범위 끝 [4]대·개·실 [5]바로 뒤 글자 — 단위 없이 글자가 붙으면(평·층·m2…) 대수가 아니다
-    const toks = [...text.matchAll(/(?<![A-Za-z\d.])(총\s*)?(\d+)(?:\.\d+)?(?:\s*[~～∼〜\-–]\s*(\d+))?(\s*여?\s*[대개실])?(?=\s*([가-힣A-Za-z㎡²]?))/g)]
+    const toks = [...text.matchAll(/(?<![A-Za-z\d.])(총\s*)?(\d+)(?:\.\d+)?(?:\s*[~～∼〜\-–]\s*(\d+)(?:\.\d+)?)?(\s*여?\s*[대개실])?(?=\s*([가-힣A-Za-z㎡²]?))/g)]
       .filter((m) => (m[4] || !m[5]) && Number(m[2]) > 0);
     const totals = toks.filter((m) => m[1]), units = toks.filter((m) => m[4]);
     const one = totals.length === 1 ? totals[0] : toks.length === 1 ? toks[0] : units.length === 1 ? units[0] : null;
-    if (toks.length && !one) return raw.trim();
-    const n = one ? Number(one[2]) : rooms.reduce((a, b) => a + b, 0);
+    if ((toks.length && !one) || toks.some((m) => m[0].includes('.'))) return raw.trim();
+    if ((toks.length || rooms.length) && ROOM.test(text)) return raw.trim();
+    const sum = rooms.reduce((a, b) => a + b, 0);
+    let n = one ? Number(one[2]) : sum;
+    if (one && rooms.length) {
+      // 합이 같으면 내역, 대수 바로 앞뒤의 '+'는 더하기 — 내역 안의 '+'('4대 (거실1+방3)')는 아니다.
+      // 범위이거나, 둘 다 맞거나('2대 + 거실1 방1' — 2인지 4인지) 둘 다 아니면 어느 쪽인지 모른다
+      const plus = /^\s*[+＋]/.test(text.slice(one.index! + one[0].length)) || /[+＋]\s*$/.test(text.slice(0, one.index));
+      if (one[3] || plus === (sum === n)) return raw.trim();
+      if (plus) n += sum;
+    }
     if (!n) return outdoor ? `실외기 ${outdoor}대` : null;
     const v = one?.[3] ? `${Math.min(n, Number(one[3]))}~${Math.max(n, Number(one[3]))}`
       : /이상|넘|초과/.test(text) ? `${n}대 이상`
