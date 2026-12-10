@@ -30,7 +30,7 @@ assert.equal(parseUnits('20대'), '20');
 assert.equal(parseUnits('약 20대'), '약 20');
 assert.equal(parseUnits('20대쯤'), '약 20');
 assert.equal(parseUnits('20여대'), '약 20');
-assert.equal(parseUnits('10~20대'), '10~20');
+assert.equal(parseUnits('10~20대'), '10~20대');   // 범위는 손님 말 그대로(지어낸 범위 대신, 2026-12-10)
 assert.equal(parseUnits('없음'), null);
 assert.equal(parseUnits('0'), null);
 
