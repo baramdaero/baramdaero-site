@@ -97,8 +97,9 @@ const TEASER = [
 </div>
 
 <script>
-  import { SITE_CONFIG } from '../config.js';
+  import { SITE_CONFIG, shopHref } from '../config.js';
   import { readChatLink } from '../lib/chat-link.ts';
+  import { chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, CHAT_HOME_SPACE as HOME_SPACE } from '../lib/install-combos.ts';
   import { newReceiptId, recordIntake } from '../lib/intake.ts';
   import { gust } from '../scripts/press.ts';
 
@@ -128,11 +129,13 @@ const TEASER = [
   const FAQ: FaqItem[] = JSON.parse(root.querySelector('[data-chat-faq]')?.textContent || '[]');
 
   /* ---------- 상태 머신 정의 (v1 그대로 — 로직·분기·문구 변경 금지) ---------- */
-  type Option = { label: string; next?: string; set?: Data; say?: string; tel?: string; sub?: boolean; consult?: boolean };
+  /** href = 같은 탭에서 여는 링크 칩(쇼핑몰 상품 추천 — 채운 칩). coupon 이 있으면 보조 칩 + data-coupon(GA coupon_click 위치) */
+  type Option = { label: string; next?: string; set?: Data; say?: string; tel?: string; href?: string; coupon?: string; sub?: boolean; consult?: boolean };
   type Node = {
     /** 배열이면 순서대로 여러 말풍선으로 나뉘어 렌더된다 (말풍선 하나 = 메시지 하나) */
-    text?: string | ((d: Data) => string) | string[];
-    options?: Option[];
+    text?: string | ((d: Data) => string) | (string | ((d: Data) => string))[];
+    /** 함수면 지금까지 고른 값(data)으로 그 자리에서 만든다 */
+    options?: Option[] | ((d: Data) => Option[]);
     input?: {
       placeholder: string | ((d: Data) => string);
       key: string;
@@ -182,15 +185,141 @@ const TEASER = [
      ═══════════════════════════════════════════════════════════════════ */
   const L = (...lines: string[]) => lines.join('\n');
 
-  /* 대수 입력 파서 — 정확한 대수를 모를 때 쓰는 '약 20대', '10~20대'를 받는다.
-     숫자만 뽑아 검증하고 어림 표현은 그대로 남겨 접수 카드에 반영한다.
-     받을 수 없으면 null (호출부가 입력을 붙잡는다). */
+  /* 대수 입력 파서 — 정확한 대수를 모를 때 쓰는 '약 20대', '6대 이상', '모르겠어요'를 받는다. 어림·'이상'은 접수 카드에 '약 N대'·'N대 이상'으로 남긴다.
+     실외기 대수는 실내기 대수가 아니다: '실내기 4대 + 실외기 1대'는 4, 실외기가 2대 이상이면 같이 적어 둔다(추천 아님). 실외기만·실외기 포함·실외기까지는 상담.
+     확정 대수(숫자만 — 추천으로 가는 값)는 수가 하나로 읽히고 남는 말이 없을 때뿐. 애매하면 지어낸 값('2~2대') 대신 손님 말 그대로 둔다 — 틀린 상품 대신 상담(2026-12-10 운영 점검):
+     · 수 사이의 ~ - , / · x × * 또는·혹은·아니면·이나·에서·부터·내지·or 는 대수 아닌 수를 지우기 전에 본다('2~3층'·'3x2'는 손님 말 그대로)
+     · 띄어 쓴 우리말 대수('네 대요'·'세 개')와 방 이름 뒤 하나·둘·셋·넷('방 셋')은 숫자로 읽는다(음성 입력). 붙여 쓴 '세대'(가구일 수도)·'두세 대'는 손님 말 그대로
+     · 대수가 아닌 수를 지운다 — 평형·평대·㎡·m2·m²·way·웨이·방향·타입·베이·bay·개월·군데·식구·가족 앞의 수(띄어 써도), 평·층·년·동·호·월·일·시·달·명·주·주일이 붙은 수
+       (띄어 쓰면 그 글자로 낱말이 끝날 때만 — '4 동시'·'4 평일'은 4), '3인 가족'·'4인', 층 F('3F' — 'AR60F'는 모델명)와 뒤에 붙은 초반·초·말·형·식·차·전·뒤·후·짜리,
+       'B동'·'A타입', 영문 뒤 두 자리 이상이거나 영문이 다시 이어지는 수(모델명 AR60F·Q9000 — 'LG4'·'x4'·'AR60F4대'는 4). 바로 앞의 '총'도 같이 지운다
+     · 손님 말 그대로: 씩·마다·층당·방당·층별·층수·each·세대당·한 층에·'각'(생각의 각 말고), 수 바로 옆의 이하·미만·이내·내로·까지·안쪽·안에와 최소·최대·적어도·많아야·max·min
+       (따옴표를 둘러도 — '"최대" 5대'. '최대한 빨리 4대'는 4), 화살표('->'), 끝의 '+'(괄호가 이어지면 아님), 소수, 실내·실외를 합친 수, 수를 못 읽은 방 이름('거실이랑 방3').
+       낱말 속 방(냉난방·방법·방식)은 방이 아니다
+     · 방 수만 적은 답 — '대'·설치·달다가 없으면 집 설명일 수 있다('빌라 20평 방2 거실1이에요'·'방 4개예요'·'거실1 방3'). 손님 말 그대로
+     · 수가 둘 이상 — 방별 수는 같은 방 이름이 두 번('침실1 침실2'·'방3 아니 방2')이거나 빼고·포함이 있으면 더하지 않는다. 방별 수 바로 뒤의 '만'·'인데'도 손님 말 그대로
+       ('방 3개인데 다 해주세요'). '총 N'은 나머지 둘 이상의 합이 N일 때만('거실1 방3 총 4대'). 'N대' 하나 + 방별 수는 합이 같을 때('4대 (거실1 방3)'·'거실1 방3 4대')와
+       '+'로 바로 이어질 때('3대 + 거실 1대' → 4)만. 방별 수를 읽고 나서도 띄어쓰기만 둔 두 수('3 4대'), 그 밖('위층 2 아래층 2'·'2+2대')은 손님 말 그대로
+     · 남는 말 검사 — 읽은 것을 다 지우고 남은 글자가 OK_WORDS 낱말로만 이어 붙여질 때만 수를 쓴다. 모르는 낱말이 하나라도 있으면 손님 말 그대로
+     정규식에 뒤돌아보기(lookbehind)를 쓰지 않는다 — 빌드가 그대로 내보내, iOS 16.4 전 사파리에서 챗봇 스크립트 전체가 문법 오류로 멈춘다(check-install-combos --dist).
+     다시 묻기(null): 실외기 수도 없고, 대수 아닌 수를 지운 뒤 0보다 큰 수가 하나도 안 남으면('없음'·'0'·'네'·'33평'·'2층'·'3F'·'84타입'). 넓이·층·동·호가 아닌 수만 적은 답
+     ('3월'·'2019년'·'5인 가족'·'3주 뒤'·'4군데'·모델명)과 붙여 쓴 우리말 수('세대요')는 다시 묻지 않고 손님 말 그대로. 카드 값의 '대'는 unitValue 가 붙인다. */
+  const ROOM = /거실|안방|작은방|큰방|아이방|공부방|애기방|아기방|옷방|침실|주방|부엌|다이닝룸|다이닝|서재|드레스룸|알파룸|방(?![향문법식송금지])/;   // '4방향'·'방문'·'방법'·'방식'·'방송'·'방금'·'방지'의 방은 방 이름이 아니다
+  const ROOMS = new RegExp(String.raw`(${ROOM.source})\s*(?:은|는|이|가|도|에는|에|엔)?\s*(\d+)\s*(?:대|개|실)?`, 'g');
+  /** '거실 포함'·'거실은 빼고'·'실외기 빼고'는 대수를 꾸밀 뿐 수를 못 읽은 방이 아니다 — '4대 (거실 포함)'은 4 */
+  const ROOM_ASIDE = new RegExp(String.raw`(?:${ROOM.source}|실외기?)\s*(?:은|는|도|까지)?\s*(?:포함|빼고|제외|말고)`, 'g');
+  /** 실외기 대수 — '실외기는 2대'·'실외기를 2대'·'실외 2'·'실외기 둘이요'·'실외기 두 대'(한·두·세·네는 '대'·'개'가 붙거나 끝일 때만 — '실외기 세척'의 세는 아니다) */
+  const OUTDOOR = /실외기?\s*(?:은|는|이|가|도|을|를)?\s*(\d+|하나|둘|셋|넷|(?:한|두|세|네)(?=\s*(?:대|개|$)))\s*(?:대|개)?/;
+  const KO_COUNT: Record<string, number> = { 하나: 1, 한: 1, 두: 2, 둘: 2, 세: 3, 셋: 3, 네: 4, 넷: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
+  /** 남는 말 검사의 허용 낱말 — 수를 다 읽은 뒤 해석한 것(대수·대수 아닌 수·방 목록·실외기 구절·이상·어림말)과 문장부호·ㅎㅎ·이모지를 지우고, 남은 글자가
+      이 낱말들로만 이어 붙여질 때만 그 수를 쓴다. 하나라도 모르는 낱말이면 손님 말 그대로(상담) — '4인 가족이에요'·'3주 안에'·'하나 빼주세요'·'몇 대 필요해요?'
+      (2026-12-10, 처음 보는 답에서 틀린 상품). 띄어쓰기는 보지 않는다('설치해 주세요' = 설치+해+주세요).
+      넣지 않는 말 — 이 낱말들로 짜 맞춰지지 않는지 check-install-combos 가 본다: 까지·많아야·안쪽·이하·미만·빼·뺄·알파·몇·고민·아직·바뀔·짜리·중·그중·인·명·가족·
+      주·개월·베이·포함·아니·당·추가·더·하나·일단·적어도·벽걸이·스탠드·사무실·이전 */
+  const OK_WORDS = [
+    // 하겠다는 말 — '설치하려구요'·'필요합니다'·'달 거예요'·'문의드려요'·'4대 생각 중이에요'·'견적 받아보려구요'
+    '설치|시공|공사|교체|철거|신규|새로|새|구매|구입|주문|예약|계약|견적|상담|문의|연락|통화|방문|요청|부탁|희망|필요|확정|예정|예상|계획|진행|가능|생각|생각 중|기존',
+    '하고|하려고|하려구|하려|할려고|할려구|하는|하면|하면서|하기|하길|하시|하세요|하실|하실까요|하신|하겠습니다|하겠어요|할게요|할께요|할까요|할|해서|해야|해줘|해주|해|합니다|했어요|했으면|했는데|함|한가요',
+    '달아|달고|달려고|달려구|달게요|달|놓고|놓으려고|놓을|넣고|넣으려고|넣을|받고|받으려고|받으려구|받아|받을|받았는데|보려고|보려구|보고|볼|봐요|보는|알아보|알아봐|려고|려구|원해|원해서|원합니다|원하고|원하는|원함',
+    '주세요|세요|줘요|주시면|주실|드려|드립니다|드릴게요|드리고|싶어요|싶습니다|싶은데|싶어서|싶고|거|것|꺼예요|겁니다|건데|같아요|같은|같고|듯요|듯해요|일 거|일 것',
+    '있어요|있습니다|있고|있는데|있는|있던|있어서|됩니다|돼요|되요|될까요|되나요|되는|되는데|된|될|되었는데|됐는데|되어|돼서|걸로|맞아|맞습니다|맞고|얼마|가격|비용',
+    // 제품·브랜드·쓰던 것
+    '실내기|실내|에어컨|에어콘|시스템에어컨|시스템|천장형|천정형|천장|천정|무풍|비스포크|휘센|삼성|엘지|LG|멀티|카세트|원웨이|투웨이|포웨이|원형|미니|모델|제품|기기|전용|겸용|개별|방식|방법|가정용|가정',
+    '쓴|쓰던|쓰는|쓰고|사용|사용하던|사용 중|오래된|오래|노후된|노후|낡은|고장난|고장|동일한|동일|동시|한번에|한꺼번에|x|ac|aircon|units|unit|indoor|pcs|qty|sets|set|ea|rooms|ceiling',
+    // 집·때 — '최대한 빨리'·'최소 비용'처럼 수 옆이 아닌 말은 된다(수 옆이면 위에서 상담)
+    '집|아파트|빌라|단독주택|전원주택|단독|주택|오피스텔|원룸|투룸|쓰리룸|복층|건물|지하|지상|평수|실평수|면적|공급면적|신축|구축|입주|이사|인테리어|리모델링|왔고|왔는데|와서|가서|가게',
+    '이번|방금|빨리|최대한|최소한의|최소 비용|저렴하게|가급적|급하게|평일|주말|오전|오후|내일|모레|이번 주|다음 주|다음 달|한 달|일주일|올해|내년|작년|이내|안에|내로|이후|언제|여름|토요일|일요일',
+    // 인사·군말·합·조사
+    '안녕하세요|안녕하십니까|안녕|감사합니다|감사해요|고맙습니다|수고하세요|넵|넹|네|예|음|아|어|저기요|저희|저|제|우리|그냥|혹시|그럼|이렇게|여기|거기|총합|합계|총|전부|전체|모두|다|합쳐서|합해서|합쳐|그리고|대수',
+    '은|는|이|가|을|를|으로|로|에|의|도|만|요|욧|욤|용|여|입니다|고|이며|인데|는데|은데|데요|라서|라|니까|면|랑|과|와|및',
+  ].join('|').split('|').map((w) => w.replace(/\s/g, '').toLowerCase());
+  /** [1] 이상 [2] 어림말 — 남는 말 검사 전에 읽는다. 약·한은 대수 바로 앞일 때만('약 4대'·'한 4대' — '예약'·'한번에'는 아님) */
+  const SIZE_WORDS = /(이상|넘게|넘어|넘는|넘|초과)|(?:대략|정도|가량|내외|안팎|전후|언저리|대충|아마|얼추|남짓|거의|쯤|(?:^|[^가-힣])[약한](?=\s*#))/g;
+  /** 읽은 대수 자리 — '4대'·'4(사)대'·'(4)대'·'10여 대'(여 = 어림). 남는 말 검사는 이 자리를 #로 두고 본다 */
+  const COUNT = /(?:총\s*)?\d+\s*(여\s*)?(?:\(\s*(?:[일이삼사오육칠팔구십]+|하나|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열|한|두|세|네)?\s*\)\s*|\)\s*)?(?:대|때|태|데|eo|개|실|세트|sets?|ea|조|곳)?/gi;
   const parseUnits = (raw: string): string | null => {
-    const nums = (raw.match(/\d+/g) ?? []).map(Number).filter((v) => v > 0);
-    if (!nums.length) return null;
-    if (nums.length > 1) return `${Math.min(...nums)}~${Math.max(...nums)}`;
-    return /약|쯤|정도|가량|내외|안팎|여/.test(raw) ? `약 ${nums[0]}` : String(nums[0]);
+    const said = raw.trim();
+    if (/모르|모름|몰라/.test(said)) return '모름';
+    // 실외기만·실외기 포함·실외기까지·'실내 실외 합쳐' — 실내기만 몇 대인지 모른다('총 4대 (실외기 1대 포함)'은 실내기 3대일 수도)
+    if (/실외기?\s*만|실외기?\s*(?:\d+\s*(?:대|개)?\s*)?(?:도\s*)?(?:포함|까지)/.test(said) || /실외/.test(said) && /합쳐|합해|합하|합계|총합|더해|더하/.test(said)) return said;
+    const out = OUTDOOR.exec(said)?.[1] ?? '0';
+    const outdoor = KO_COUNT[out] ?? Number(out);
+    // 띄어 쓴 우리말 대수('네 대요'·'세 개 설치')와 방 이름 뒤 하나·둘·셋·넷('방 셋')은 숫자로 읽는다(음성 입력). '네 대략'·'두 개월'은 아니다.
+    // 붙여 쓴 '세대'(가구일 수도)·'두세 대'·'서너 대'는 아래 odd — 숫자가 없으면 다시 묻지 않고 손님 말 그대로
+    let text = said.replace(new RegExp(OUTDOOR, 'g'), ' ')
+      .replace(/(^|[^가-힣])(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s+(대|개)(?![략충강체부기신표형비단상학수월])/g, (_, a, k, u) => `${a}${KO_COUNT[k]} ${u}`)
+      .replace(new RegExp(String.raw`(${ROOM.source})(\s*(?:은|는|이|가|도|에는|에|엔)?\s*)(하나|둘|셋|넷)(?!째)`, 'g'), (_, r, p, k) => `${r}${p}${KO_COUNT[k]}`);
+    // 수 사이 잇는 말은 대수 아닌 수를 지우기 전에 본다 — 지우고 나면 '2~3층'·'3x2'의 한쪽 수만 남는다
+    if (/\d\s*(?:[~～∼〜\-–—−ㅡ,/·x×*]|또는|혹은|아니면|아님|이나|나|에서|부터|내지|or)\s*\d/i.test(text)) return said;
+    let aside = false, odd = /(?:^|[^가-힣])(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|두세|서너|두어|너덧|댓)\s*(?:대|개)(?!월)/.test(text);
+    // 대수 아닌 수 지우기 — 바로 앞의 '총'도 같이('총 1층 2대 2층 2대'의 총이 2대에 붙지 않게). 한 글자 단위는 붙여 썼거나 낱말로 끝날 때만('4 동시'·'4 평일'은 4).
+    // 사람('3인 가족'·'5명'·'4식구')·베이·기간('3주 뒤'·'1주일'·'3개월')·군데도 대수가 아니다. 영문 F는 층('3F' — 'AR60F'는 모델명).
+    // 넓이·층·동·호가 아닌 수(년·월·일·시·사람·베이·기간·군데·way·모델명)만 적은 답은 다시 묻지 않고 손님 말 그대로 — 운영 챗봇보다 다시 묻지 않게
+    text = text.replace(/(?:냉난방|냉방|난방)기?/g, ' ')
+      .replace(/(^|[^A-Za-z\d])\d+\s*F(?![A-Za-z])/gi, '$1 ')
+      .replace(/(?:총\s*)?(?:\d+(?:\.\d+)?|[A-Za-z](?=\s*(?:동|호|타입)))(?:\s*(?:평\s*형\s*대|평\s*형|평대|㎡|m2|m²|way|웨이|방향|베이|bay|개월|군데|식구|가족|인\s*(?:가족|식구)|인(?=\s|$|[^가-힣]|분|용))|[A-Za-z]?\s*타입|(?:평|층|년|동|호|월|일|시|달|명|주일|주(?![세십시택방]))|\s+(?:평|층|년|동|호|월|일|시|달|명|주)(?![가-힣]))(?:\s*(?:[초중후]반|초순|중순|하순|초|말|형|전(?![후부체])|뒤|후)|짜리|식|차|째)?/gi,
+        (m) => ((odd ||= !/평|㎡|m2|m²|타입|층|동|호/i.test(m)), ' '))
+      // 모델명 — 영문 뒤 두 자리 이상이거나 영문이 다시 이어지는 수(AR60F·Q9000)는 통째로 지운다. 'LG4'·'x4'·'LG10대'의 수와 'AR60F4대'의 4대는 대수
+      .replace(/[A-Za-z][A-Za-z\d-]*/g, (tok: string, at: number, s: string) => {
+        const tail = /^(.*?)(\d+)$/.exec(tok), counted = !!tail && /^\s*대/.test(s.slice(at + tok.length));
+        if (!/\d{2}|\d[A-Za-z]/.test(counted ? tail![1] : tok)) return tok;
+        odd = true;
+        return counted ? ` ${tail![2]}` : ' ';
+      })
+      .replace(ROOM_ASIDE, () => ((aside = true), ' '));
+    // 제한말은 수 바로 옆일 때만('최대한 빨리 4대'·'한 달 이내'는 4 — 따옴표를 둘러도 제한말: '"최대" 5대'). 끝의 '+'는 괄호가 이어지면 아니다('4대 + (실외기 1대)')
+    if (/\d\.\d|씩|마다|층당|방당|층별|층수|each|세대당|세대별|한\s*층에|-\s*>|→|=>|\d\s*(?:대|개|실)?\s*(?:이하|미만|이내|내로|안으로|까지|안쪽|안에)|(?:최소|최대|적어도|많아야|max|min)한?\s*["'“”‘’]?\s*\d|(?:^|[^가-힣])각/i.test(text)
+      || /[+＋](?!\s*[\d가-힣(（[])/.test(said)) return said;
+    // 방 수만 적은 답(대·설치·달다가 없음)은 집 설명일 수 있다('빌라 20평 방2 거실1이에요'·'방 4개예요'·'방 셋 거실 하나') — 손님 말 그대로. '다음 달'의 달은 달다가 아니다
+    const told = /\d\s*대|설치|달(?:아|고|려|게|기|면|까|았|을)|달\s*(?:거|예정|생각|계획)/.test(text.replace(/(?:다음|이번|지난|저번|한|두|세|네|몇)\s*달/g, ' '));
+    const rooms: number[] = [], names: string[] = [];
+    let cut = false;
+    text = text.replace(ROOMS, (m, name, k, at, s) => ((cut ||= /^\s*(?:만|인데)/.test(s.slice(at + m.length))), names.push(name), rooms.push(Number(k)), ' '));
+    // 띄어쓰기만 둔 두 수('3 4대')는 방별 수를 읽은 뒤에 본다 — '방 둘 거실 하나 3대'·'거실1 방3 4대'는 방 목록 + 대수(합이 맞을 때만 아래에서 읽는다)
+    if (/\d\s+\d/.test(text)) return said;
+    // [1]총 [2]수 [3]대
+    const nums = [...text.matchAll(/(총\s*)?(\d+)(\s*대)?/g)].filter((m) => Number(m[2]) > 0);
+    if (!nums.length && !rooms.length) return outdoor ? `실외기 ${outdoor}대` : odd ? said : null;
+    if (ROOM.test(text)) return said;
+    // 방별 수를 더하거나 맞춰 볼 때는 같은 방 이름 두 번('침실1 침실2' 번호·'방3 아니 방2' 고쳐 말함)·빼고·포함이 없어야.
+    // 방별 수 바로 뒤의 '만'·'인데'도 상담 — 수를 좁히거나 고치는 말('방이 3개인데 거실 1대만'·'방 3개인데 다 해주세요')
+    if (rooms.length && (!told || cut || rooms.length + nums.length > 1 && (aside || new Set(names).size < names.length))) return said;
+    const totals = nums.filter((m) => m[1]), rest = nums.filter((m) => !m[1]);
+    const roomSum = rooms.reduce((a, b) => a + b, 0);
+    let n = 0;
+    if (totals.length === 1) {
+      // '총 N'은 나머지 둘 이상의 합이 N일 때만 — 하나뿐이면('총 2대 + 2대'·'총 2대 2대') 더하는지 되풀이인지 모른다
+      const total = Number(totals[0][2]);
+      n = (!rest.length && !rooms.length) || (rest.length + rooms.length > 1 && rest.reduce((a, m) => a + Number(m[2]), roomSum) === total) ? total : 0;
+    } else if (!totals.length && rest.length < 2) {
+      const [m] = rest;
+      if (!m) n = roomSum;
+      else if (!rooms.length) n = Number(m[2]);
+      else if (m[3]) {
+        // 합이 같으면 내역, 대수 바로 앞뒤의 '+'는 더하기 — 내역 안의 '+'('4대 (거실1+방3)')는 아니다.
+        // 둘 다 맞거나('4대 + 거실1 방3' — 4인지 8인지) 둘 다 아니면('3대 거실1대') 어느 쪽인지 모른다
+        const plus = /^\s*[+＋]/.test(text.slice(m.index! + m[0].length)) || /[+＋]\s*$/.test(text.slice(0, m.index));
+        n = plus === (roomSum === Number(m[2])) ? 0 : Number(m[2]) + (plus ? roomSum : 0);
+      }
+    }
+    if (!n) return said;
+    // 남는 말 검사 — 대수 자리(#)·이상·어림말·낱자모(ㄹ·ㅎㅎ)·':D'를 지운 뒤 글자만 이어 OK_WORDS 낱말로 끝까지 나눠지는지 본다(띄어쓰기 무시).
+    // 하나라도 안 나눠지면 손님 말 그대로. 입력이 40자까지라 낱말 수 × 글자 수를 다 봐도 가볍다
+    let over = false, about = false;
+    const left = text.replace(/[ㄱ-ㅎㅏ-ㅣ]|[:;]-?[A-Za-z]/g, '')
+      .replace(COUNT, (_, yeo) => ((about ||= !!yeo), ' # '))
+      .replace(SIZE_WORDS, (_, o) => ((over ||= !!o), (about ||= !o), ' '))
+      .replace(/[^\p{L}]/gu, '').toLowerCase();
+    const fits = [true];
+    for (let i = 1; i <= left.length; i++) fits[i] = OK_WORDS.some((w) => fits[i - w.length] && left.startsWith(w, i - w.length));
+    if (!fits[left.length]) return said;
+    const v = over ? `${n}대 이상` : about ? `약 ${n}` : String(n);
+    return outdoor > 1 ? `${/\d$/.test(v) ? `${v}대` : v} · 실외기 ${outdoor}대` : v;
   };
+  /** 접수 카드·분기에 남기는 값 — 숫자로 읽은 값('4'·'약 4')에만 입력칸 단위('대')를 붙인다. '6대 이상'·'모름'·손님 말 그대로 둔 값은 그대로 */
+  const unitValue = (v: string, suffix = '') => (/^(약 )?\d+$/.test(v) ? `${v}${suffix}` : v);
+  /** 접수 카드의 접수 버튼 이름 — 말풍선이 같은 이름을 가리킨다(카카오 주소가 비면 전화 버튼) */
+  const SUBMIT = SITE_CONFIG.KAKAO_CHANNEL_URL ? '카톡으로 접수하기' : '전화로 접수하기';
 
   const COPY = {
     /* --- 공통 --- */
@@ -218,7 +347,7 @@ const TEASER = [
         '안내드립니다.',
         '사전에 말씀드리지 않은',
         '추가금은 없습니다.',
-        '아래 「이 내용으로 접수하기」를',
+        `아래 「${SUBMIT}」를`,
         '눌러야 전달됩니다.',
       ),
 
@@ -247,7 +376,7 @@ const TEASER = [
       '· 하수구 냄새 — 배수 경로',
       '원인에 따라 대응이 달라서,',
       '상태 확인 후 안내드립니다.',
-      '아래 「이 내용으로 접수하기」를 눌러 주세요.',
+      `아래 「${SUBMIT}」를 눌러 주세요.`,
     ),
     as_smell_link: '냄새 원인 자세히 보기',
     // 누수 전용 — 안전 안내가 첫 줄이라 공통 블록에 묶지 않는다 (묶었다가 안내가 사라진 이력)
@@ -264,13 +393,13 @@ const TEASER = [
       '',
       '원인에 따라 대응이 달라서',
       '확인 후 안내드리겠습니다.',
-      '아래 「이 내용으로 접수하기」를 눌러 주세요.',
+      `아래 「${SUBMIT}」를 눌러 주세요.`,
     ),
     // 누수·냉방약함·소음·기타 공통 — 증상만으로 원인을 단정하지 않는다
     as_general: L(
       '원인은 확인한 뒤',
       '안내드리겠습니다.',
-      '아래 「이 내용으로 접수하기」를 눌러 주세요.',
+      `아래 「${SUBMIT}」를 눌러 주세요.`,
     ),
 
     /* --- 트리3 설치 ---
@@ -280,8 +409,10 @@ const TEASER = [
     install_type_q: '어떤 설치인가요?',
     install_space: '설치 공간이 어디인가요?',
     install_brand: '브랜드를 선택해 주세요.',
+    // 실외기 대수와 섞여 들어오던 것(2026-12-10 점검) — 실내기를 묻는다. 세척은 벽걸이·스탠드도 있어 그대로 '몇 대인가요?'
+    install_units: '실내기(천장 에어컨) 몇 대인가요?',
     // 위치 — 공간에 따라 아파트명 / 건물명으로 갈린다
-    install_place_home: L('설치할 곳의 아파트명과 층수를', '적어주세요.'),
+    install_place_home: L('설치할 곳의 아파트(건물)명과 층수를', '적어주세요.'),
     install_place_shop: L('설치할 곳의 건물명과 층수를', '적어주세요.'),
     install_place_hint_home: '예: 바람아파트 15층',
     install_place_hint_shop: '예: 바람빌딩 3층',
@@ -296,9 +427,44 @@ const TEASER = [
     install_interior: L('인테리어 공사는', '어떻게 진행되나요?'),
     install_say_interior: L('인테리어 일정과 맞물리는 공정이라', '접수 때 현재 상황을 함께 알려주세요.'),
     install_end: L('견적을 정리해', '알려드리겠습니다.'),
+    // 상품 추천(대수 다음, 주거 HOME_SPACE + 삼성·LG + 2~6대) — 한 브랜드면 그 구성, '상담 후 결정'이면 삼성·LG 두 줄.
+    // 가격 뒤 안내는 쇼핑몰 상품 화면(판매가 아래 'VAT 포함', 배송·방문 안내의 추가 작업 문장)·사례 가격표와 같은 말
+    install_offer: (os: Offer[]) =>
+      os.length === 1
+        ? L(`${os[0].brand} ${os[0].n}실 · ${won(os[0].price)}`, `실내기 ${os[0].n}대 + 실외기 1대`, '단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내', '실외기 2대 이상이면 상담으로')
+        : L(`${os[0].n}실 · 실내기 ${os[0].n}대 + 실외기 1대`, ...os.map((o) => `· ${o.brand} ${won(o.price)}`), '단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내', '실외기 2대 이상이면 상담으로'),
+    install_offer_go: '상품 보러 가기',
+    install_offer_brand: (brand: string) => `${brand} 상품 보기`,
+    install_offer_consult: '상담으로 계속',
+    // 사례 가격표 아래와 같은 쇼핑몰 시크릿 쿠폰 안내(문구는 config.SECRET_COUPON_TEXT)
+    install_offer_coupon: L('바람대로 시크릿 쿠폰', SITE_CONFIG.SECRET_COUPON_TEXT),
+    install_offer_coupon_go: '회원가입하고 쿠폰 받기',
 
     /* --- 트리4 기타 --- */
     etc: '상담으로 연결해 드리겠습니다.', // 전화·카카오가 열리면 원문 복귀 — '원하시는 채널로 문의해 주세요.',
+  };
+
+  /* 설치 흐름의 상품 추천 — 고르는 규칙은 lib/install-combos.ts, 값은 config.js SHOP_INSTALL_COMBOS(사례 가격표와 같은 곳).
+     상품 번호가 빈 구성·쇼핑몰 주소가 빈 경우는 빠지고, 남는 게 없으면 지금처럼 위치 입력 → 상담으로 간다 */
+  type Offer = ReturnType<typeof chatOffers>[number] & { href: string };
+  const offersFor = (d: Data): Offer[] =>
+    chatOffers(SITE_CONFIG.SHOP_INSTALL_COMBOS, d).map((o) => ({ ...o, href: shopHref(productPath(o.idx)) })).filter((o) => o.href);
+  const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);   // 비면 추천 화면의 쿠폰 말풍선·칩이 빠진다
+  /** 설치 문의 중 쇼핑몰 설치 상품이 없는 구성 — 주거가 아닌 공간, 실내기 1대, 7대 이상. 접수 카드의 '상품 보고 바로 예약하기'를 숨긴다 */
+  const noShopProduct = (d: Data) => {
+    if (d.분류 !== '설치') return false;
+    const nums = ((d.대수 ?? '').replace(/실외기\s*\d+\s*대?/g, '').match(/\d+/g) ?? []).map(Number);   // 실외기 대수는 세지 않는다
+    return d.공간 !== HOME_SPACE || (nums.length > 0 && (Math.max(...nums) < MIN_ROOMS || Math.min(...nums) > MAX_ROOMS));
+  };
+  /** 접수 카드 '상품 보고 바로 예약하기'가 여는 곳 — 늘 쇼핑몰 홈이던 것(2026-12-10 점검).
+      설치는 고른 브랜드·대수의 상품. 브랜드 '상담 후 결정'·대수가 안 정해짐·상품 화면에서 온 상담(?chat=install&model=… — 추천을 건너뛴다)은 지금처럼 쇼핑몰 홈.
+      세척은 세척 상품(SHOP_CLEAN_PATH). '' = 버튼 없음: 설치·세척 밖(A/S 등 — 파는 상품이 없다), 상품이 없는 설치 구성, 세척 상품 경로·쇼핑몰 주소가 빈 경우 */
+  const shopCta = (d: Data): string => {
+    if (!SITE_CONFIG.SHOP_URL || noShopProduct(d)) return '';
+    if (d.분류 === '세척') return shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
+    if (d.분류 !== '설치') return '';
+    const [o] = d.브랜드 === '상담 후 결정' || askedProduct ? [] : offersFor(d);
+    return o?.href || SITE_CONFIG.SHOP_URL;
   };
 
   /** 지역 입력 — 시·구까지 자유 입력. 칩 2개(수도권/그 외)였을 때보다 접수 카드에 실지역이 남는다 */
@@ -338,7 +504,9 @@ const TEASER = [
     },
     'clean.units': {
       text: COPY.ask_units,
-      input: { placeholder: '예: 2', key: '대수', next: 'clean.region', type: 'number', suffix: '대' },
+      // 숫자가 없는 답('잘 모름')에 오류 안내만 되풀이되던 것 — 모르면 대수 없이 다음으로(접수 카드 '대수: 모름')
+      options: [{ label: '잘 모르겠어요', next: 'clean.region', set: { 대수: '모름' }, sub: true }],
+      input: { placeholder: '예: 2', key: '대수', next: 'clean.region', type: 'number', suffix: '대', max: 40 },
     },
     'clean.region': { text: COPY.ask_region, input: regionInput('clean.end') },
     'clean.end': {
@@ -418,7 +586,7 @@ const TEASER = [
     'install.space': {
       text: COPY.install_space,
       options: [
-        { label: '아파트·주택', next: 'install.brand', set: { 공간: '아파트·주택' } },
+        { label: HOME_SPACE, next: 'install.brand', set: { 공간: HOME_SPACE } },
         { label: '상업공간·오피스', next: 'install.brand', set: { 공간: '상업공간·오피스' } },
         { label: '관공서·공공시설', next: 'install.brand', set: { 공간: '관공서·공공시설' } },
       ],
@@ -431,15 +599,29 @@ const TEASER = [
       ],
     },
     'install.units': {
-      text: COPY.ask_units,
-      input: { placeholder: '예: 1', key: '대수', next: 'install.place', type: 'number', suffix: '대' },
+      text: COPY.install_units,
+      options: [{ label: '잘 모르겠어요', next: 'install.place', set: { 대수: '모름' }, sub: true }],
+      // 상품 화면에서 온 상담(?chat=install&model=…)은 그 상품을 이미 봤다 — 추천을 건너뛴다
+      input: { placeholder: '예: 1', key: '대수', next: (d) => (!askedProduct && offersFor(d).length ? 'install.offer' : 'install.place'), type: 'number', suffix: '대', max: 40 },
+    },
+    // 일반 구성(주거 HOME_SPACE + 삼성·LG + 2~6대)은 가격과 상품 링크를 먼저 — '상담으로 계속'이면 원래 흐름(위치 → 접수 카드 → 카카오톡)
+    'install.offer': {
+      text: [(d) => COPY.install_offer(offersFor(d)), ...(couponHref ? [COPY.install_offer_coupon] : [])],
+      options: (d) => {
+        const os = offersFor(d);
+        return [
+          ...os.map((o) => ({ label: os.length > 1 ? COPY.install_offer_brand(o.brand) : COPY.install_offer_go, href: o.href })),
+          ...(couponHref ? [{ label: COPY.install_offer_coupon_go, href: couponHref, coupon: 'chatbot' }] : []),
+          { label: COPY.install_offer_consult, next: 'install.place' },
+        ];
+      },
     },
     'install.place': {
-      text: (d) => (d.공간 === '아파트·주택' ? COPY.install_place_home : COPY.install_place_shop),
+      text: (d) => (d.공간 === HOME_SPACE ? COPY.install_place_home : COPY.install_place_shop),
       input: {
-        placeholder: (d) => (d.공간 === '아파트·주택' ? COPY.install_place_hint_home : COPY.install_place_hint_shop),
+        placeholder: (d) => (d.공간 === HOME_SPACE ? COPY.install_place_hint_home : COPY.install_place_hint_shop),
         key: '위치',
-        next: (d) => d.공간 === '아파트·주택' ? 'install.live' : 'install.operating',
+        next: (d) => d.공간 === HOME_SPACE ? 'install.live' : 'install.operating',
         type: 'text',
         max: 40,
       },
@@ -535,11 +717,11 @@ const TEASER = [
     return a;
   }
 
-  /** FAQ 앵커 링크 칩 — 같은 탭 이동 (챗봇을 닫고 본문을 읽는 흐름) */
-  function linkChip(label: string, href: string): HTMLAnchorElement {
+  /** 링크 칩 — 같은 탭 이동 (FAQ 앵커: 챗봇을 닫고 본문을 읽는 흐름 / primary: 쇼핑몰 상품 추천) */
+  function linkChip(label: string, href: string, primary = false): HTMLAnchorElement {
     const a = document.createElement('a');
-    a.className = 'chat__chip chat__chip--link br-specular';
-    a.dataset.specular = '';
+    a.className = primary ? 'chat__chip chat__chip--primary' : 'chat__chip chat__chip--link br-specular';
+    if (!primary) a.dataset.specular = '';
     a.href = href;
     a.textContent = label;
     return a;
@@ -571,11 +753,12 @@ const TEASER = [
 
   /* ---------- 입력바 ----------
      숫자 입력(대수)과 자유 입력(아파트명·층수) 두 모드. 검증은 모드별로 갈린다. */
-  let inputHandler: ((value: string) => void) | null = null;
+  /** value = 해석한 값(접수 카드로), raw = 손님이 친 그대로(손님 말풍선으로) */
+  let inputHandler: ((value: string, raw: string) => void) | null = null;
   let inputMode: 'number' | 'text' = 'number';
   let inputKey = '';
 
-  function armInput(placeholder: string, mode: 'number' | 'text', max: number, onSubmit: (v: string) => void, key = '') {
+  function armInput(placeholder: string, mode: 'number' | 'text', max: number, onSubmit: (v: string, raw: string) => void, key = '') {
     inputHandler = onSubmit;
     inputMode = mode;
     inputKey = key;
@@ -605,7 +788,8 @@ const TEASER = [
     let value: string;
     if (inputMode === 'number') {
       const parsed = parseUnits(raw);
-      if (!parsed) { toast('대수는 숫자로 적어 주세요. 예: 2'); input.focus(); return; }
+      // 숫자를 적었는데 대수 아닌 수뿐이면('33평'·'2층'·'3월') — '숫자로 적어 주세요'는 숫자를 친 손님에게 어색하다
+      if (!parsed) { toast(/\d/.test(raw) ? '평수 말고 에어컨(실내기) 대수를 적어 주세요. 예: 4' : '대수는 숫자로 적어 주세요. 예: 2'); input.focus(); return; }
       value = parsed;
     } else {
       if (!raw) { toast('내용을 입력해 주세요.'); input.focus(); return; }
@@ -615,7 +799,7 @@ const TEASER = [
     }
     const handler = inputHandler;
     disarmInput();
-    handler(value);
+    handler(value, raw);
   });
 
   /* ---------- 히스토리 (← 이전) ---------- */
@@ -661,11 +845,19 @@ const TEASER = [
         group.appendChild(linkChip(node.link.label, node.link.href));
       }
 
+      let optionGroup: HTMLElement | undefined;   // 입력칸과 함께 뜬 선택지('잘 모르겠어요') — 입력으로 답하면 닫는다
       if (node.options) {
         const group = chipGroup();
-        node.options.forEach((opt) => {
+        optionGroup = group;
+        (typeof node.options === 'function' ? node.options(data) : node.options).forEach((opt) => {
           if (opt.tel) {
             group.appendChild(telChip(opt.label, opt.tel));
+            return;
+          }
+          if (opt.href) {
+            const a = linkChip(opt.label, opt.href, !opt.coupon);
+            if (opt.coupon) a.dataset.coupon = opt.coupon;
+            group.appendChild(a);
             return;
           }
           if (opt.consult) {
@@ -699,10 +891,11 @@ const TEASER = [
       if (node.input) {
         const spec = node.input;
         const hint = typeof spec.placeholder === 'function' ? spec.placeholder(data) : spec.placeholder;
-        armInput(hint, spec.type ?? 'number', spec.max ?? 20, async (v) => {
-          const shown = `${v}${spec.suffix ?? ''}`;
-          data[spec.key] = shown;
-          bubble(shown, 'user');
+        armInput(hint, spec.type ?? 'number', spec.max ?? 20, async (v, raw) => {
+          if (optionGroup) settleGroup(optionGroup);
+          // 카드에는 해석한 값, 손님 말풍선에는 친 그대로 — '33평 4대'가 '4~33대'로 말풍선에 그려지던 것(손님이 쓰지 않은 숫자)
+          data[spec.key] = unitValue(v, spec.suffix);
+          bubble(raw, 'user');
           if (spec.say) {
             const t = ++renderToken;
             try { await typing(t); } catch { return; }
@@ -884,8 +1077,8 @@ const TEASER = [
       // 창은 클릭 안에서 바로 연다 — 복사를 기다린 뒤 열면 iOS Safari 가 팝업으로 막는다
       btn.addEventListener('click', () => {
         if (id) recordIntake(INTAKE, text, id);
-        void copyText(text);
-        toast('복사되었습니다. 상담 창에 붙여넣어 주세요.');
+        // 복사 결과대로 알린다 — 실패해도 '복사되었습니다'가 뜨던 것(2026-12-10 점검)
+        void copyText(text).then((ok) => toast(ok ? '복사되었습니다. 상담 창에 붙여넣어 주세요.' : '복사에 실패했습니다. 카드를 길게 눌러 복사해 주세요.'));
         window.open(KAKAO, '_blank', 'noopener');
       });
       wrap.appendChild(btn);
@@ -902,8 +1095,9 @@ const TEASER = [
       toast(ok ? '복사되었습니다. 상담 창에 붙여넣어 주세요.' : '복사에 실패했습니다. 카드를 길게 눌러 복사해 주세요.');
     });
     wrap.appendChild(again);
-    // 쇼핑몰이 열리면 접수 카드에서 바로 상품으로 — SHOP_URL 이 비면 렌더되지 않는다
-    if (SITE_CONFIG.SHOP_URL) wrap.appendChild(ctaHref('상품 보고 바로 예약하기', SITE_CONFIG.SHOP_URL, 'ghost'));
+    // 쇼핑몰이 열리면 접수 카드에서 바로 상품으로 — 어디로 갈지·버튼을 달지는 shopCta(A/S·상품 없는 설치 구성·쇼핑몰 주소가 비면 없음)
+    const shop = shopCta(data);
+    if (shop) wrap.appendChild(ctaHref('상품 보고 바로 예약하기', shop, 'ghost'));
   }
 
   function renderCard() {
@@ -1017,9 +1211,11 @@ const TEASER = [
     }
   }
 
-  function open(startNode = 'home') {
+  /** product = 주소(?chat=…&model=…)로 넘어온 문의 제품. 다른 길로 열면 비운다 — 닫았다 다시 열면 새 문의(2026-12-10 점검) */
+  function open(startNode = 'home', product = '') {
     lastFocus = document.activeElement as HTMLElement;
     data = {};
+    askedProduct = product;
     stack = [];
     renderToken += 1;
     log.innerHTML = '';
@@ -1061,6 +1257,7 @@ const TEASER = [
   // 처음으로 = 챗봇 홈 화면 (트리 직진입으로 연 경우에도 홈으로)
   function reset() {
     data = {};
+    askedProduct = '';   // 처음으로 = 새 문의
     stack = [];
     renderToken += 1;
     log.innerHTML = '';
@@ -1140,8 +1337,7 @@ const TEASER = [
   // 버튼을 살린 위 줄 뒤에 둔다(준비가 끝난 뒤에 연다). 모르는 값이면 아무 일도 하지 않는다
   const link = readChatLink(location.search, [...Object.keys(TREE_START), 'menu']);
   if (link) {
-    askedProduct = link.product;
-    open(TREE_START[link.tree] ?? 'home');
+    open(TREE_START[link.tree] ?? 'home', link.product);
     // 새로고침·뒤로 가기에 다시 열리지 않게 주소에서 지운다
     const url = new URL(location.href);
     ['chat', 'model', 'name'].forEach((k) => url.searchParams.delete(k));
@@ -1474,8 +1670,8 @@ const TEASER = [
   @media (hover: hover) and (pointer: fine) {
     .chat__chip--primary:hover:not(:disabled) { background: var(--copper-deep); border-color: var(--copper-deep); color: #fff; }
   }
-  /* 비활성 보존 — 선택 후에도 문맥으로 남긴다 */
-  .chat__chips.is-settled .chat__chip { opacity: 0.5; cursor: default; }
+  /* 비활성 보존 — 선택 후에도 문맥으로 남긴다. 흐리게 하는 건 막힌 버튼만 — 링크 칩(상품·쿠폰·FAQ·전화)은 그대로 눌리므로 대비를 낮추지 않는다 */
+  .chat__chips.is-settled .chat__chip:disabled { opacity: 0.5; cursor: default; }
   .chat__chips.is-settled .chat__chip.is-chosen { opacity: 1; background: var(--br-teal); border-color: var(--br-teal); color: #fff; }
   .chat__chips.is-settled .chat__chip::after { display: none; } /* 지나간 그룹은 링 정지 */
 

@@ -49,6 +49,35 @@ export const SITE_CONFIG = {
   SHOP_SEARCH_PATH: '/search',
   // 세척 상품(분해세척, 상품 24) — /care/ 에서 쇼핑몰 홈을 거치지 않고 바로 간다. 빈 값이면 '세척 예약하기' 링크가 빠진다(2026-11-20)
   SHOP_CLEAN_PATH: '/shop_view/?idx=24',
+  // 실 수별 설치 상품 — 설치 사례 상세 맨 아래 상품 카드(cases/[id].astro, 상품 번호만 — 금액은 적지 않는다)와 챗봇 설치 흐름의 상품 추천(Chatbot.astro)이 여기서만 읽는다(2026-12-10).
+  // 브랜드 → 실 수(2~6) → { idx: 쇼핑몰 상품 번호(/shop_view/?idx=), price: 판매가(원, VAT·기본 설치 포함) }.
+  // 쇼핑몰 상품과 같은 값이어야 한다 — 상품 번호나 판매가가 바뀌면 여기만 고친다. 고르는 규칙은 src/lib/install-combos.ts.
+  // idx 가 비면 그 카드·추천이 빠진다(죽은 링크 금지). 빈 번호는 npm run test:chat·test:shop 이 실패로 잡는다. 브랜드 순서(삼성 → LG)가 카드 순서다.
+  // 1대·7실 이상은 넣지 않는다 — 견적 문의로 간다.
+  SHOP_INSTALL_COMBOS: {
+    삼성: {
+      2: { idx: 228, price: 3350000 },
+      3: { idx: 229, price: 4360000 },
+      4: { idx: 227, price: 5480000 },
+      5: { idx: 230, price: 6970000 },
+      6: { idx: 232, price: 8330000 },
+    },
+    LG: {
+      2: { idx: 233, price: 3700000 },
+      3: { idx: 235, price: 4710000 },
+      4: { idx: 231, price: 5830000 },
+      5: { idx: 234, price: 7320000 },
+      6: { idx: 236, price: 8680000 },
+    },
+  },
+  // 사례 상세 상품 카드의 구성 평형(쇼핑몰 설치 상품 화면의 '구성'과 같다 — 삼성·LG 같음, 실외기 1대)과 배지(쇼핑몰 홈과 같다) — 2026-12-10 대표(블로그 B안).
+  // 쇼핑몰 상품 구성·배지가 바뀌면 같이 고친다. 평형 개수가 실 수와 다르거나 비면 npm run test:chat 이 실패로 잡는다.
+  SHOP_INSTALL_SIZES: { 2: '18·6', 3: '18·6·5', 4: '18·6·5·5', 5: '18·6·6·5·5', 6: '18·6·6·5·5·5' },
+  SHOP_INSTALL_BADGES: { 3: ['추천'], 4: ['베스트', '추천'], 5: ['추천'] },
+  // 설치 사례 상세 상품 카드 맨 끝의 회원 쿠폰 안내 — 쇼핑몰 '바람대로 시크릿 쿠폰' 페이지(회원으로 받는 쿠폰, 메뉴에 없고 링크로만 간다).
+  // 문구는 그 페이지 맨 위 줄 그대로다(2026-12-10 확인). 쿠폰 금액·조건이 바뀌면 같이 고친다. 경로가 비면 안내째 빠진다(npm run test:chat 이 실패로 잡는다).
+  SECRET_COUPON_PATH: '/secretcoupon',
+  SECRET_COUPON_TEXT: '주문 금액에 따라 최대 30만 원',
   // 쇼핑몰 질문 게시판 경로(아임웹 메뉴 코드) — /faq/ 맨 아래 '질문 게시판' 보조 링크가 간다. 빈 값이면 그 링크가 빠진다.
   // 로그인한 회원만 읽고 쓰는 게시판이고 페이지는 메뉴에서 숨기고 검색엔진에 막아 뒀다. 설정·예시 글·점검 메모는 docs/shop-question-board.md.
   // 챗봇 단일 접수 원칙(DESIGN.md §6)의 예외라 대표 확인 전에는 비워 둘 수 있다.
@@ -61,7 +90,7 @@ export const SITE_CONFIG = {
   // 클릭은 GA 에 coupon_click(cta_location = topbar-번호)으로 남는다.
   COUPON_SLIDES: [
     { label: '회원가입 혜택', text: '1초 회원가입하고 {amount} 받기', amount: '100만원 혜택', icon: 'gift', badge: '100만원' },
-    { label: '설치 고객 혜택', text: '설치하면 {amount} 쿠폰', amount: '세척 50%', icon: 'ticket-percent', badge: '세척 50%' },
+    { label: '설치 고객 혜택 · 최대 10만 원 · 받은 날부터 1년', text: '설치하면 {amount} 쿠폰', amount: '세척 50%', icon: 'ticket-percent', badge: '세척 50%' },
   ],
 
   // 접수 기록 수신 주소 — 챗봇 접수 카드에서 '카톡으로 접수하기'를 누르면 접수 카드를 이 주소로도 보낸다(src/lib/intake.ts).
