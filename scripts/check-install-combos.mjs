@@ -529,7 +529,8 @@ assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사
   assert.equal(r.notes + r.copies + r.toasts.length + r.bubbles.length, 0, '세척+상품: 저장 안내·자동 복사·토스트 없음');
   assert.equal(JSON.stringify(r.events), JSON.stringify([['event', 'chat_intake', { inquiry_type: '세척' }]]), '세척+상품: chat_intake 는 그대로 보낸다');
   const say = ctx.COPY.clean_end(wall2);
-  assert.equal(say, ['이대로 접수하시면 됩니다.', '· 기종: 벽걸이', '· 대수: 2대', '· 지역: 인천 계양구', '사전에 말씀드리지 않은', '추가금은 없습니다.',
+  assert.equal(say.split('\n')[0], '이대로 예약하시면 됩니다.', '세척+상품 끝 말풍선 첫 줄은 예약');
+  assert.equal(say, ['이대로 예약하시면 됩니다.', '· 기종: 벽걸이', '· 대수: 2대', '· 지역: 인천 계양구', '사전에 말씀드리지 않은', '추가금은 없습니다.',
     '아래 「상품 보고 바로 예약하기」에서', '금액을 보고 바로', '예약하실 수 있습니다.'].join('\n'), '세척+상품 끝 말풍선');
   assert.ok(say.split('\n').every((l) => [...l].length <= 25), '말풍선 한 줄 25자 이하');
   // 세척 + 상품 없음(세척 경로·쇼핑몰 주소가 빔): 지금 그대로
@@ -539,6 +540,7 @@ assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사
     ctx.SITE_CONFIG[k] = '';
     r = card(wall2, { intake: 'https://script.google.com/macros/s/x/exec' }); await tick();
     assert.equal(ctx.COPY.clean_end(wall2), before, `세척+${k} 빔: 말풍선 그대로`);
+    assert.equal(ctx.COPY.clean_end(wall2).split('\n')[0], '이대로 접수하시면 됩니다.', `세척+${k} 빔: 첫 줄은 접수 그대로`);
     assert.equal(r.cards, 1, `세척+${k} 빔: 접수 카드 그대로`);
     assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카톡으로 접수하기', 'primary'], ['전화하기 010-0000-0000', 'ghost'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], `세척+${k} 빔: 버튼 그대로(상품 버튼 없음)`);
     assert.equal(r.notes, 1, `세척+${k} 빔: 저장 안내 그대로`);
