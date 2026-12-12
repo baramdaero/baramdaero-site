@@ -499,7 +499,7 @@
     }
   });
 
-  // three.js(CDN)를 못 받으면 ready 가 오지 않는다. 화면이 보이는 동안만 센다(백그라운드 탭에서 열어도 지우지 않게)
+  // three.js(같은 사이트 /3d/vendor/ — 외부 CDN 이 막힌 망에서 이 문구가 뜨던 것, 2026-12-12)를 못 받으면 ready 가 오지 않는다. 화면이 보이는 동안만 센다(백그라운드 탭에서 열어도 지우지 않게)
   function armTimeout(viewer) {
     let waited = 0;
     const step = () => {
