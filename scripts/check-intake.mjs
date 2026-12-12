@@ -132,8 +132,9 @@ assert.match(chat, /const INTAKE = SITE_CONFIG\.INTAKE_ENDPOINT;/);
 // intake.ts 가 config.js 를 불러오면 번들에 설정 전체(법인 정보)가 남는다
 assert.ok(!/config\.js/.test(readFileSync(new URL('../src/lib/intake.ts', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, '')), 'intake.ts 는 config.js 를 불러오지 않는다');
 
-// id 는 주소가 있을 때만 만든다 — newReceiptId 호출은 그 한 곳뿐. 받는 곳이 없으면 카드에 번호를 붙이지 않는다
-assert.match(chat, /const id = INTAKE \? newReceiptId\(\) : undefined;\s*const text = buildCard\(id\);/);
+// id 는 주소가 있을 때만 만든다 — newReceiptId 호출은 그 한 곳뿐. 받는 곳이 없으면 카드에 번호를 붙이지 않는다.
+// 세척 → 상품으로 바로(shopOnly) 끝 화면은 카드·카톡 접수가 없어 번호도 만들지 않는다(화면 검사는 check-install-combos)
+assert.match(chat, /const only = shopOnly\(data\);\s*\/\/[^\n]*\n\s*const id = INTAKE && !only \? newReceiptId\(\) : undefined;\s*const text = buildCard\(id\);/);
 assert.equal(chat.match(/\bnewReceiptId\(/g).length, 1, 'newReceiptId 호출은 renderCard 한 곳');
 assert.equal(chat.match(/\bbuildCard\(/g).length, 2, 'buildCard 는 정의와 renderCard 호출뿐');
 
