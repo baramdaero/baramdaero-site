@@ -577,6 +577,8 @@ const TEASER = [
   const unitValue = (v: string, suffix = '') => (/^(약 )?\d{1,2}$/.test(v) ? `${v}${suffix}` : v);
   /** 접수 카드의 접수 버튼 이름 — 말풍선이 같은 이름을 가리킨다(카카오 주소가 비면 전화 버튼) */
   const SUBMIT = SITE_CONFIG.KAKAO_CHANNEL_URL ? '카톡으로 접수하기' : '전화로 접수하기';
+  /** 접수 화면의 쇼핑몰 버튼 이름 — 세척 끝 말풍선이 같은 이름을 가리킨다 */
+  const SHOP_CTA = '상품 보고 바로 예약하기';
 
   const COPY = {
     /* --- 공통 --- */
@@ -596,16 +598,14 @@ const TEASER = [
     clean_unsure: L('괜찮습니다.', '천장에 매립된 형태인가요,', '벽이나 바닥에 있는 형태인가요?'),
     clean_end: (d: Data) =>
       L(
-        '이대로 접수하시면 됩니다.',
+        shopOnly(d) ? '이대로 예약하시면 됩니다.' : '이대로 접수하시면 됩니다.',
         `· 기종: ${d.기종 ?? ''}`,
         `· 대수: ${d.대수 ?? ''}`,
         `· 지역: ${d.지역 ?? ''}`,
-        '확인 후 금액과 가능한 일정을',
-        '안내드립니다.',
-        '사전에 말씀드리지 않은',
-        '추가금은 없습니다.',
-        `아래 「${SUBMIT}」를`,
-        '눌러야 전달됩니다.',
+        // 세척 상품이 있으면 접수 대신 상품으로 바로(shopOnly) — 금액·일정은 상품 화면에서 본다
+        ...(shopOnly(d)
+          ? ['사전에 말씀드리지 않은', '추가금은 없습니다.', `아래 「${SHOP_CTA}」에서`, '금액을 보고 바로', '예약하실 수 있습니다.']
+          : ['확인 후 금액과 가능한 일정을', '안내드립니다.', '사전에 말씀드리지 않은', '추가금은 없습니다.', `아래 「${SUBMIT}」를`, '눌러야 전달됩니다.']),
       ),
 
     /* --- 트리2 AS --- */
@@ -723,6 +723,9 @@ const TEASER = [
     const [o] = d.브랜드 === '상담 후 결정' || askedProduct ? [] : offersFor(d);
     return o?.href || SITE_CONFIG.SHOP_URL;
   };
+  /** 세척이고 세척 상품이 있으면 끝 화면은 상품 버튼 하나 — 접수 카드·카톡·전화·복사·자동 복사 없음(2026-12-12 대표).
+      설치·A/S·긴급과 상품이 없는 세척(쇼핑몰 주소·세척 경로가 빔)은 그대로 접수 카드 */
+  const shopOnly = (d: Data) => d.분류 === '세척' && !!shopCta(d);
 
   /** 지역 입력 — 시·구까지 자유 입력. 칩 2개(수도권/그 외)였을 때보다 접수 카드에 실지역이 남는다 */
   const regionInput = (next: string): Node['input'] => ({
@@ -1354,22 +1357,26 @@ const TEASER = [
     wrap.appendChild(again);
     // 쇼핑몰이 열리면 접수 카드에서 바로 상품으로 — 어디로 갈지·버튼을 달지는 shopCta(A/S·상품 없는 설치 구성·쇼핑몰 주소가 비면 없음)
     const shop = shopCta(data);
-    if (shop) wrap.appendChild(ctaHref('상품 보고 바로 예약하기', shop, 'ghost'));
+    if (shop) wrap.appendChild(ctaHref(SHOP_CTA, shop, 'ghost'));
   }
 
   function renderCard() {
+    const only = shopOnly(data);
     // 받는 곳(주소)이 있을 때만 접수번호를 만든다 — 없으면 카드는 번호·안내 없이 그대로다
-    const id = INTAKE ? newReceiptId() : undefined;
+    const id = INTAKE && !only ? newReceiptId() : undefined;
     const text = buildCard(id);
-    const card = document.createElement('div');
-    card.className = 'chat__card';
-    const label = document.createElement('p');
-    label.className = 'chat__card-label';
-    label.textContent = '접수 카드';
-    const pre = document.createElement('pre');
-    pre.textContent = text;
-    card.append(label, pre);
-    log.appendChild(card);
+    // 세척 → 상품으로 바로: 고른 값은 바로 위 말풍선에 있어 카드를 그리지 않는다
+    if (!only) {
+      const card = document.createElement('div');
+      card.className = 'chat__card';
+      const label = document.createElement('p');
+      label.className = 'chat__card-label';
+      label.textContent = '접수 카드';
+      const pre = document.createElement('pre');
+      pre.textContent = text;
+      card.append(label, pre);
+      log.appendChild(card);
+    }
     // 전환: 접수 카드까지 온 사람. 분류만 보내고 카드 내용은 보내지 않는다
     (window as any).gtag?.('event', 'chat_intake', { inquiry_type: data.분류 });
 
@@ -1377,7 +1384,8 @@ const TEASER = [
     wrap.className = 'chat__ctas';
     log.appendChild(wrap);
 
-    renderCardCtas(text, id, wrap, !!data.긴급);
+    if (only) wrap.appendChild(ctaHref(SHOP_CTA, shopCta(data), 'primary'));
+    else renderCardCtas(text, id, wrap, !!data.긴급);
 
     const home = ctaButton('처음으로', 'sub');
     home.addEventListener('click', reset);

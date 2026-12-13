@@ -119,7 +119,7 @@ assert.ok(!chat.includes('(?<'), "Chatbot.astro 에 정규식 '(?<' — iOS 16.4
 assert.ok(!/(?:\|\||&&|\?\?)=/.test(chat), 'Chatbot.astro 에 논리 대입 연산자 — iOS 14 전 사파리에서 챗봇이 통째로 멈춘다(x = x || … 로)');
 const ctx = { SITE_CONFIG: { ...SITE_CONFIG, SHOP_INSTALL_COMBOS: C }, shopHref, chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, HOME_SPACE: lib.CHAT_HOME_SPACE, askedProduct: '' };
 vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  const L ='), chat.indexOf('  /* ---------- 렌더 프리미티브')))
-  + '\nObject.assign(globalThis, { nodes: NODES, parseUnits, unitValue, noShopProduct, shopCta, COPY });', ctx);
+  + '\nObject.assign(globalThis, { nodes: NODES, parseUnits, unitValue, noShopProduct, shopCta, shopOnly, COPY, SHOP_CTA });', ctx);
 assert.equal(ctx.nodes['install.space'].options[0].set.공간, home.공간, '챗봇의 주거 공간 값과 추천 규칙(chatOffers)의 값이 같다');
 const go = (d) => ctx.nodes['install.units'].input.next(d);
 assert.equal(go({ ...home, 대수: '4대' }), 'install.offer', '아파트+삼성+4대 → 추천 화면');
@@ -491,12 +491,74 @@ ctx.SITE_CONFIG.SHOP_CLEAN_PATH = SITE_CONFIG.SHOP_CLEAN_PATH;
 ctx.SITE_CONFIG.SHOP_URL = '';
 assert.equal(cta({ ...inst, 대수: '4대' }) + cta({ 분류: '세척' }), '', '쇼핑몰 주소가 비면 버튼 없음');
 ctx.SITE_CONFIG.SHOP_URL = SITE_CONFIG.SHOP_URL;
-assert.match(chat, /const shop = shopCta\(data\);\s*if \(shop\) wrap\.appendChild\(ctaHref\('상품 보고 바로 예약하기', shop, 'ghost'\)\);/, '접수 카드 버튼은 shopCta 가 고른 곳으로');
+assert.equal(ctx.SHOP_CTA, '상품 보고 바로 예약하기');
+assert.match(chat, /const shop = shopCta\(data\);\s*if \(shop\) wrap\.appendChild\(ctaHref\(SHOP_CTA, shop, 'ghost'\)\);/, '접수 카드 버튼은 shopCta 가 고른 곳으로');
 // 말풍선이 가리키는 접수 버튼 이름 = 실제 버튼('카톡으로 접수하기') · 복사에 실패하면 실패라고 알린다
 assert.ok(!chat.includes('이 내용으로 접수하기'), '없는 버튼 이름을 가리킨다');
 assert.ok(ctx.COPY.as_general.includes('「카톡으로 접수하기」') && chat.includes("ctaButton('카톡으로 접수하기'"), '말풍선과 버튼 이름이 같다');
 const kakaoClick = chat.slice(chat.indexOf("ctaButton('카톡으로 접수하기'"), chat.indexOf("window.open(KAKAO, '_blank', 'noopener');\n      });"));
 assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사되었습니다[^']*' : '복사에 실패했습니다[^']*'\)\)/, '카톡 접수: 복사 결과대로 알린다');
+
+// 세척 끝 화면 — 세척 상품이 있으면 접수 카드 대신 상품 버튼 하나(2026-12-12 대표). 접수 카드를 그리는 부분을 가짜 DOM 에서 실제로 돌린다
+// 세척+상품 있음: 카드·카톡·전화·복사·저장 안내·자동 복사 없음, 상품 버튼이 primary · 세척+상품 없음 / 설치 / A/S·긴급: 지금 그대로
+{
+  const el = (tag) => ({ tag, children: [], dataset: {}, style: {}, className: '', textContent: '', href: '',
+    append(...k) { this.children.push(...k); }, appendChild(k) { this.children.push(k); return k; }, addEventListener() {}, remove() {}, select() {} });
+  const card = (d, { kakao = 'https://pf.kakao.com/x/chat', phone = '010-0000-0000', intake = '' } = {}) => {
+    const out = { log: el('log'), copies: 0, toasts: [], bubbles: [], events: [] };
+    const rc = { document: { createElement: el, body: el('body'), execCommand: () => true }, navigator: { clipboard: { writeText: async () => { out.copies++; } } },
+      window: { gtag: (...a) => out.events.push(a), open() {} }, log: out.log, data: d, askedProduct: '', KAKAO: kakao, PHONE: phone, INTAKE: intake,
+      shopCta: ctx.shopCta, shopOnly: ctx.shopOnly, SHOP_CTA: ctx.SHOP_CTA, newReceiptId: () => '261212-TEST', recordIntake() {},
+      toast: (m) => out.toasts.push(m), bubble: (m) => out.bubbles.push(m), scrollDown() {}, reset() {} };
+    vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  /* ---------- 접수카드'), chat.indexOf('  /* ---------- 기타 트리')))
+      + '\nrenderCard();', rc);
+    const flat = (n) => [n, ...n.children.flatMap(flat)];
+    const nodes = flat(out.log);
+    out.cards = nodes.filter((n) => n.className === 'chat__card').length;
+    out.notes = nodes.filter((n) => n.className === 'chat__card-note').length;
+    out.ctas = nodes.filter((n) => /chat__cta /.test(n.className)).map((n) => [n.textContent, n.className.replace('chat__cta chat__cta--', ''), n.href || '']);
+    return out;
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const cleanShop = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
+  const wall2 = { 분류: '세척', 기종: '벽걸이', 대수: '2대', 지역: '인천 계양구' };
+  // 세척 + 상품 있음 (접수 주소가 있어도 번호·안내 없음)
+  let r = card(wall2, { intake: 'https://script.google.com/macros/s/x/exec' }); await tick();
+  assert.equal(r.cards, 0, '세척+상품: 접수 카드를 그리지 않는다');
+  assert.deepEqual(r.ctas, [['상품 보고 바로 예약하기', 'primary', cleanShop], ['처음으로', 'sub', '']], '세척+상품: 상품 버튼(primary) + 처음으로만');
+  assert.equal(r.notes + r.copies + r.toasts.length + r.bubbles.length, 0, '세척+상품: 저장 안내·자동 복사·토스트 없음');
+  assert.equal(JSON.stringify(r.events), JSON.stringify([['event', 'chat_intake', { inquiry_type: '세척' }]]), '세척+상품: chat_intake 는 그대로 보낸다');
+  const say = ctx.COPY.clean_end(wall2);
+  assert.equal(say.split('\n')[0], '이대로 예약하시면 됩니다.', '세척+상품 끝 말풍선 첫 줄은 예약');
+  assert.equal(say, ['이대로 예약하시면 됩니다.', '· 기종: 벽걸이', '· 대수: 2대', '· 지역: 인천 계양구', '사전에 말씀드리지 않은', '추가금은 없습니다.',
+    '아래 「상품 보고 바로 예약하기」에서', '금액을 보고 바로', '예약하실 수 있습니다.'].join('\n'), '세척+상품 끝 말풍선');
+  assert.ok(say.split('\n').every((l) => [...l].length <= 25), '말풍선 한 줄 25자 이하');
+  // 세척 + 상품 없음(세척 경로·쇼핑몰 주소가 빔): 지금 그대로
+  const before = ['이대로 접수하시면 됩니다.', '· 기종: 벽걸이', '· 대수: 2대', '· 지역: 인천 계양구', '확인 후 금액과 가능한 일정을', '안내드립니다.',
+    '사전에 말씀드리지 않은', '추가금은 없습니다.', '아래 「카톡으로 접수하기」를', '눌러야 전달됩니다.'].join('\n');
+  for (const k of ['SHOP_CLEAN_PATH', 'SHOP_URL']) {
+    ctx.SITE_CONFIG[k] = '';
+    r = card(wall2, { intake: 'https://script.google.com/macros/s/x/exec' }); await tick();
+    assert.equal(ctx.COPY.clean_end(wall2), before, `세척+${k} 빔: 말풍선 그대로`);
+    assert.equal(ctx.COPY.clean_end(wall2).split('\n')[0], '이대로 접수하시면 됩니다.', `세척+${k} 빔: 첫 줄은 접수 그대로`);
+    assert.equal(r.cards, 1, `세척+${k} 빔: 접수 카드 그대로`);
+    assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카톡으로 접수하기', 'primary'], ['전화하기 010-0000-0000', 'ghost'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], `세척+${k} 빔: 버튼 그대로(상품 버튼 없음)`);
+    assert.equal(r.notes, 1, `세척+${k} 빔: 저장 안내 그대로`);
+    assert.ok(r.copies === 1 && r.toasts.length === 1, `세척+${k} 빔: 자동 복사·토스트 그대로`);
+    ctx.SITE_CONFIG[k] = SITE_CONFIG[k];
+  }
+  // 설치(상품 있음): 접수 카드 + 카톡·전화·복사 + 상품 버튼 ghost — 그대로
+  r = card({ ...inst, 대수: '4대', 지역: '성남시' }); await tick();
+  assert.equal(r.cards, 1, '설치: 접수 카드 그대로');
+  assert.deepEqual(r.ctas, [['카톡으로 접수하기', 'primary', ''], ['전화하기 010-0000-0000', 'ghost', 'tel:01000000000'], ['카드 다시 복사', 'sub', ''],
+    ['상품 보고 바로 예약하기', 'ghost', shopHref(productPath(104))], ['처음으로', 'sub', '']], '설치: 버튼 그대로');
+  assert.ok(r.copies === 1 && r.toasts.length === 1, '설치: 자동 복사·토스트 그대로');
+  // A/S 긴급: 전화가 먼저, 상품 버튼 없음 — 그대로
+  r = card({ 분류: 'AS', 증상: '누수', 긴급: '예', 지역: '성남시' }); await tick();
+  assert.equal(r.cards, 1, 'A/S: 접수 카드 그대로');
+  assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['전화하기 010-0000-0000', 'primary'], ['카톡으로 접수하기', 'ghost'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], 'A/S 긴급: 버튼 그대로');
+  assert.ok(ctx.COPY.as_general.includes('「카톡으로 접수하기」'), 'A/S 말풍선 그대로');
+}
 
 // ── 화면(--dist): 빌드된 사례 페이지가 규칙대로 그려졌는지 ──────────
 // 카드 목록·순서 · 제목 · 배지·평형·'이 현장 실 수' · 7실 이상 줄 · 금액 0건 · 옛 문구 0건 · 자리(본문·사진·질문 뒤, 관련 안내 앞) · 쿠폰이 맨 끝
