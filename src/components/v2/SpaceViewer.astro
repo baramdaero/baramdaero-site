@@ -16,6 +16,9 @@ interface Props {
 const { id, invite, views, tone = 'base' } = Astro.props;
 // 공간 3D 공통 주석 — 잠금 문구(2026-09-22 대표 확정). 바꾸지 않는다
 const NOTE = '실제 시공사례를 기반으로 제작한 3D 예시입니다.';
+// 준비 전에 보일 정지 그림 — 있는 것은 아파트(홈 히어로와 같은 그림)뿐이다. 건물은 그림 없이 '3D 불러오는 중' 한 줄
+const isHouse = (src: string) => src.startsWith('/3d/house.html');
+const poster = views.some((v) => isHouse(v.src));
 ---
 <section class:list={['bd-section', 'space3d', `space3d--${tone}`]} id={id} data-space3d>
   <div class="bd-container">
@@ -50,8 +53,21 @@ const NOTE = '실제 시공사례를 기반으로 제작한 3D 예시입니다.'
         </div>
         <div class="space3d__spots space3d__spots--all" id={`${id}-all`} role="group" aria-label="공간 목록"></div>
     </div>
-    <div class="space3d__stage br-glass br-glass--medium" data-glow="off">
+    <div class="space3d__stage br-glass br-glass--medium" data-glow="off" data-wait data-house={isHouse(views[0].src) || undefined}>
       <iframe src={views[0].src} title={views[0].title} loading="lazy" tabindex="-1"></iframe>
+      {/* 3D 가 준비(ready)될 때까지 덮는 판 — 빈 칸으로 남지 않게(2026-12-14). 보이는 동안 15초 안에 안 오면 홈 히어로와 같은 문구 + 다시 불러오기 */}
+      <div class="space3d__wait">
+        {poster && (
+          <picture class="space3d__poster" aria-hidden="true">
+            <source media="(max-width: 767px)" srcset="/3d/poster-house-portrait.webp">
+            <img src="/3d/poster-house-wide.webp" alt="" loading="lazy" decoding="async">
+          </picture>
+        )}
+        <div class="space3d__state">
+          <p class="space3d__msg" role="status">3D 불러오는 중</p>
+          <button type="button" class="br-pill space3d__retry">다시 불러오기</button>
+        </div>
+      </div>
       {/* 방·층 안에 들어가면 나올 길 — 히어로와 같은 자리(3D 왼쪽 위)·같은 말·같은 화살표(2026-10-01, 갇힘 제보).
           건물(상업공간·오피스)은 '건물 전체' + 지금 층 이름, 아파트는 '전체 보기' */}
       <div class="space3d__here">
@@ -71,8 +87,26 @@ const NOTE = '실제 시공사례를 기반으로 제작한 3D 예시입니다.'
 <script>
   for (const root of document.querySelectorAll<HTMLElement>('[data-space3d]')) {
     const stage = root.querySelector<HTMLElement>('.space3d__stage')!;
-    let loadT = 0;
-    const frame = stage.querySelector('iframe')!;
+    let frame = stage.querySelector('iframe')!;
+    let src = frame.getAttribute('src')!;   // 지금 탭의 뷰어 — 다시 불러오기가 쓴다
+    // 준비 신호(ready)를 기다린다. 화면에 보이고 탭이 앞에 있는 동안만 15초를 센다(홈 히어로 armTimeout 과 같은 기준·같은 문구).
+    // 못 받으면(three 가 막힘·WebGL 을 잃음) 빈 칸 대신 문구와 '다시 불러오기' — 누르면 iframe 을 새로 만든다
+    const msg = stage.querySelector<HTMLElement>('.space3d__msg')!;
+    const WAIT_MSG = msg.textContent!, FAIL_MSG = '3D 구성도를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.';
+    let inView = !('IntersectionObserver' in window), waitN = 0;
+    if (!inView) new IntersectionObserver(([e]) => { inView = e.isIntersecting; }).observe(stage);
+    const fail = () => { stage.setAttribute('data-wait', ''); stage.setAttribute('data-fail', ''); msg.textContent = FAIL_MSG; };
+    const wait = () => {
+      stage.setAttribute('data-wait', ''); stage.removeAttribute('data-fail'); msg.textContent = WAIT_MSG;
+      const n = ++waitN; let waited = 0;
+      const step = () => {
+        if (n !== waitN || !stage.hasAttribute('data-wait')) return;
+        if (inView && document.visibilityState === 'visible') waited += 500;
+        if (waited >= 15000) return fail();
+        setTimeout(step, 500);
+      };
+      setTimeout(step, 500);
+    };
     // 방(아파트)·층(건물) 안이면 되돌아가기 판을 띄운다. 뷰어가 알려 주는 bd3d 메시지로만 판단한다
     const back = stage.querySelector<HTMLButtonElement>('.space3d__back')!;
     const backT = back.querySelector('span')!, lv = stage.querySelector<HTMLElement>('.space3d__lv')!;
@@ -152,8 +186,11 @@ const NOTE = '실제 시공사례를 기반으로 제작한 3D 예시입니다.'
       const m = e.data;
       if (!m || m.ns !== 'bd3d' || e.source !== frame.contentWindow) return;
       if (m.type === 'ready') {
-        stage.removeAttribute('data-loading');
-        try { frame.contentWindow!.addEventListener('pointerdown', () => openAll(false), true); } catch { /* 다른 출처 */ }
+        stage.removeAttribute('data-wait'); stage.removeAttribute('data-fail');   // 실패 뒤에 늦게 와도 그대로 살아난다
+        try {
+          frame.contentWindow!.addEventListener('pointerdown', () => openAll(false), true);
+          frame.contentWindow!.addEventListener('webglcontextlost', onLost, true);   // 캡처로 받는다 — 캔버스의 이 이벤트는 올라오지 않는다
+        } catch { /* 다른 출처 */ }
         inRoom = false; level = ''; room = ''; top = false; bld = m.viewer !== 'house'; lv.textContent = ''; backT.textContent = bld ? '건물 전체' : '전체 보기';
         // 아파트 = 첫 방(거실), 건물 = 1층(히어로가 건물을 고르면 1층부터 보여 주는 것과 같다)
         const es: { id: string; name: string }[] = m.entries || [];
@@ -177,6 +214,14 @@ const NOTE = '실제 시공사례를 기반으로 제작한 3D 예시입니다.'
       }
       sync();
     });
+    // WebGL 을 잃으면(탭이 많거나 GPU 가 재시작) 캔버스가 빈다 — 실패와 같이 문구와 다시 불러오기를 보인다
+    const reset = () => { inRoom = false; level = ''; first = null; list = []; cur = ''; sync(); };
+    function onLost(e: Event) { if (e.currentTarget === frame.contentWindow) { fail(); reset(); } }
+    stage.querySelector('.space3d__retry')!.addEventListener('click', () => {
+      const f = frame.cloneNode() as HTMLIFrameElement;
+      f.src = src; frame.replaceWith(f); frame = f; wait();
+    });
+    wait();
     if (!seen) {
       const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { seen = true; io.disconnect(); sync(); } }, { rootMargin: '0px 0px -96px 0px' });
       io.observe(stage);
@@ -211,11 +256,11 @@ const NOTE = '실제 시공사례를 기반으로 제작한 3D 예시입니다.'
       tab.addEventListener('click', () => {
         tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
         // 탭 전환이 뒤로가기 기록을 쌓지 않게(뒤로가기 한 번에 iframe 만 바뀌던 것) — Exploded 와 같다
-        // 바뀌는 동안 3D 는 잠깐 걷혔다가 준비 신호(ready)에 돌아온다 — 앞 장면이 멈춘 채 남았다가 툭 바뀌지 않게. 신호가 안 와도 4초 뒤에는 보인다
-        stage.setAttribute('data-loading', ''); clearTimeout(loadT); loadT = window.setTimeout(() => stage.removeAttribute('data-loading'), 4000);
-        try { frame.contentWindow!.location.replace(tab.dataset.src!); } catch { frame.src = tab.dataset.src!; }
+        // 바뀌는 동안 3D 는 걷히고 '불러오는 중'이 덮었다가 준비 신호(ready)에 돌아온다 — 앞 장면이 멈춘 채 남았다가 툭 바뀌지 않게
+        src = tab.dataset.src!; stage.toggleAttribute('data-house', src.startsWith('/3d/house.html')); wait();
+        try { frame.contentWindow!.location.replace(src); } catch { frame.src = src; }
         frame.title = tab.dataset.title!;
-        inRoom = false; level = ''; first = null; list = []; cur = ''; sync();   // 새 뷰어가 준비될 때까지 안내 버튼도 쉰다. 층 이름은 지우지 않는다 — 판이 사라지는 동안 글자가 먼저 비면 판이 줄었다 사라진다. 새 뷰어의 ready 가 비운다
+        reset();   // 새 뷰어가 준비될 때까지 안내 버튼도 쉰다. 층 이름은 지우지 않는다 — 판이 사라지는 동안 글자가 먼저 비면 판이 줄었다 사라진다. 새 뷰어의 ready 가 비운다
       });
     });
   }
@@ -266,7 +311,23 @@ const NOTE = '실제 시공사례를 기반으로 제작한 3D 예시입니다.'
   .space3d__bar + .space3d__stage { margin-top: 12px; }
   @media (min-width: 768px) { .space3d__stage { aspect-ratio: 16 / 10; } }
   .space3d__stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; transition: opacity var(--dur-color) var(--ease-out); }
-  .space3d__stage[data-loading] iframe { opacity: 0; }
+  .space3d__stage[data-wait] iframe { opacity: 0; }
+  /* 준비 전 덮개 — 아파트는 정지 그림, 건물은 지금 배경 + 한 줄. 실패면 흰 판에 문구 + 다시 불러오기 */
+  .space3d__wait {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; pointer-events: none;
+    opacity: 0; visibility: hidden; transition: opacity var(--dur-color) var(--ease-out), visibility 0s linear var(--dur-color);
+  }
+  .space3d__stage[data-wait] .space3d__wait { opacity: 1; visibility: visible; transition: none; }
+  .space3d__poster { position: absolute; inset: 0; }
+  .space3d__stage:not([data-house]) .space3d__poster { display: none; }
+  .space3d__poster img { width: 100%; height: 100%; object-fit: contain; }
+  .space3d__state { position: relative; display: grid; justify-items: center; gap: 12px; text-align: center; }
+  .space3d__msg { margin: 0; font-size: 14px; color: var(--br-ink-sub); }
+  .space3d__retry { display: none; pointer-events: auto; }
+  .space3d__stage[data-house]:not([data-fail]) .space3d__state { display: none; }   /* 그림이 있으면 한 줄은 안 쓴다 */
+  .space3d__stage[data-fail] .space3d__state { max-width: 22em; padding: 16px 20px; border-radius: 10px; background: rgba(255, 255, 255, 0.92); }
+  .space3d__stage[data-fail] .space3d__msg { color: var(--br-ink); }
+  .space3d__stage[data-fail] .space3d__retry { display: inline-flex; }
   .space3d__note { margin-top: 12px; font-size: 13px; color: var(--br-ink-sub); }
   /* 나갈 길 — 흰 판 하나에 버튼 + 지금 층 이름. 들어가는 카메라가 자리 잡을 즈음 내려앉는다(띡 뜨지 않게) */
   .space3d__here {
