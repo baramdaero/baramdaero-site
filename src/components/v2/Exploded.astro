@@ -116,7 +116,11 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
           <iframe tabindex="-1"
             id={`${id}-frame`} {...(afterHero ? { 'data-src': firstUrl } : { src: firstUrl, loading: 'lazy' })}
             title={`분해 3D · ${items[0].label}`}></iframe>
-          <p class="ex-fail" id={`${id}-fail`} role="status">3D 도면을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</p>
+          <div class="ex-fail" id={`${id}-fail`}>
+            <p role="status">3D 도면을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</p>
+            {/* 누르면 iframe 을 새로 만든다 — 15초 안에 못 받았거나 WebGL 을 잃었을 때(2026-12-14) */}
+            <button type="button" class="br-pill ex-retry">다시 불러오기</button>
+          </div>
         </div>
       </div>
 
@@ -131,7 +135,8 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
 
 <script is:inline define:vars={{ id, items }}>
   (() => {
-    const frame = document.getElementById(`${id}-frame`);
+    let frame = document.getElementById(`${id}-frame`);
+    let url = frame?.getAttribute('src') || frame?.dataset.src;   // 지금 기종 — 다시 불러오기가 쓴다
     const cap = document.getElementById(`${id}-cap`);
     const stage = document.getElementById(`${id}-panel`);
     const photos = [...document.querySelectorAll(`[id^="${id}-photo-"]`)];
@@ -160,15 +165,29 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
       if (!m || m.ns !== 'ac3d' || e.source !== frame.contentWindow) return;
       if (m.type !== 'ready') return;
       ready = true;
+      try { frame.contentWindow.addEventListener('webglcontextlost', onLost, true); } catch {}   // 캡처로 받는다 — 캔버스의 이 이벤트는 올라오지 않는다
       clearTimeout(failTimer);
       stage?.removeAttribute('data-fail'); stage?.removeAttribute('data-loading');
       play();
     });
 
+    // WebGL 을 잃으면(탭이 많거나 GPU 가 재시작) 캔버스가 빈다 — 15초 실패와 같이 문구와 다시 불러오기
+    function onLost(e) {
+      if (e.currentTarget !== frame.contentWindow) return;
+      ready = false; clearTimeout(failTimer); stage?.setAttribute('data-fail', '');
+    }
+    stage?.querySelector('.ex-retry')?.addEventListener('click', () => {
+      const f = frame.cloneNode();
+      f.removeAttribute('data-src'); f.src = url;
+      frame.replaceWith(f); frame = f;
+      ready = false; played = false;
+      stage.removeAttribute('data-fail'); armFail();
+    });
+
     const pick = (i) => {
       const it = items[i];
       if (!it) return;
-      const url = `/3d/parts/${it.file}?embed&theme=light&assembled`;
+      url = `/3d/parts/${it.file}?embed&theme=light&assembled`;
       if (frame.dataset.src) frame.dataset.src = url;   // afterHero 로 아직 안 받았다 — 받을 때 고른 기종으로(scripts/after-hero.ts)
       else try { frame.contentWindow.location.replace(url); } catch { frame.src = url; }   // src 재할당은 히스토리를 쌓는다
       if (ready) {   // 보던 기종은 잠깐 걷혔다가 새 기종이 준비되면 돌아온다 — 준비 신호가 안 와도 4초 뒤에는 보인다
@@ -318,8 +337,9 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
   .ex-switch:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 3px; }
   @media (forced-colors: active) { .ex-switch[aria-checked='true'] { outline: 3px solid Highlight; outline-offset: -3px; } } /* 고대비에선 box-shadow 가 지워진다 */
 
-  .ex-fail { display: none; position: absolute; inset: 0; margin: 0; place-content: center;
+  .ex-fail { display: none; position: absolute; inset: 0; margin: 0; place-content: center; justify-items: center; gap: 12px;
     padding: 24px; text-align: center; font-size: 14px; color: var(--br-ink-sub); }
+  .ex-fail p { margin: 0; }
   .ex-stage[data-fail] .ex-fail { display: grid; }
   .ex-stage[data-fail] iframe { visibility: hidden; }
   .ex-stage { position: relative; border-radius: 16px; overflow: hidden;
