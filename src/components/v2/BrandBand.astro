@@ -9,7 +9,7 @@ interface Props { label?: string; heading: string; lead?: string }
 const { label = '', heading, lead = '' } = Astro.props;
 ---
 {brands.length > 0 && (
-  <section class="bd-section bb" aria-labelledby="bb-h">
+  <section class="bd-section bb" aria-labelledby="bb-h" data-after-hero>
     <div class="bd-container bb__head">
       <div>
         {label && <p class="br-sec-label">{label}</p>}
@@ -23,16 +23,21 @@ const { label = '', heading, lead = '' } = Astro.props;
         {[0, 1].map((dup) => (
           <ul class="bb__set" aria-hidden={dup === 1 ? 'true' : undefined} role="list">
             {brands.map((b) => (
-              <li><img src={b.src} width={b.w} height={b.h} alt={dup === 1 ? '' : b.name} loading="eager" fetchpriority="low" decoding="async" /></li>
+              <li><img data-src={b.src} width={b.w} height={b.h} alt={dup === 1 ? '' : b.name} decoding="async" /></li>
             ))}
           </ul>
         ))}
       </div>
     </div>
+    {/* 스크립트가 없으면 흐르는 줄(src 를 스크립트가 넣는다) 대신 멈춘 격자로 */}
+    <noscript><style is:inline>.bb__row, .bb__pause { display: none; }</style><ul class="bb__set bb__set--still" role="list">{brands.map((b) => <li><img src={b.src} width={b.w} height={b.h} alt={b.name} loading="lazy" /></li>)}</ul></noscript>
   </section>
 )}
 
 <script>
+  // 로고는 흐르는 줄이라 loading=lazy 로는 화면에 들어온 몇 장만 받고 나머지가 하나씩 튀어나온다 — 띠째 한꺼번에, 첫 화면 집 3D 가 뜬 뒤에 받는다(data-after-hero)
+  import '../../scripts/after-hero';
+
   // 흐름 멈춤/다시 — hover 가 없는 키보드·터치 사용자용
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-bb-pause]')) {
     const sec = b.closest('.bb');
@@ -67,6 +72,7 @@ const { label = '', heading, lead = '' } = Astro.props;
   .bb__set { display: flex; align-items: center; gap: 64px; padding-right: 64px; margin: 0; list-style: none; }
   .bb__set li { flex: none; display: grid; place-items: center; height: 64px; }
   .bb__set img { display: block; max-width: none; }
+  .bb__set.bb__set--still { flex-wrap: wrap; justify-content: center; column-gap: 28px; row-gap: 24px; padding: 0 20px; max-width: var(--maxw, 1200px); margin-inline: auto; }
   @media (max-width: 760px) {
     .bb__set { gap: 40px; padding-right: 40px; }
     .bb__set img { zoom: .8; } /* 휴대폰은 로고를 80%로 */

@@ -11,17 +11,22 @@ interface Props {
   alt?: string;
   label?: string;
   ratio?: 'wide' | 'card' | 'square';
+  /** 홈: 첫 화면 집 3D 가 뜬 뒤에 받는다(scripts/after-hero.ts) */
+  afterHero?: boolean;
 }
 
-const { id, src = '', alt = '', label = id, ratio = 'wide' } = Astro.props;
+const { id, src = '', alt = '', label = id, ratio = 'wide', afterHero = false } = Astro.props;
 const resolved = resolveImageSlot(id, src, alt);
 ---
 <figure
   class:list={['br-image-slot', `br-image-slot--${ratio}`]}
   data-slot={id}
   data-slot-state={resolved.src ? 'filled' : 'empty'}
+  data-after-hero={(afterHero && !!resolved.src) || undefined}
 >
-  {resolved.src ? (
+  {resolved.src && afterHero ? (
+    <Fragment><img data-src={resolved.src} alt={resolved.alt} decoding="async" /><noscript><img src={resolved.src} alt={resolved.alt} loading="lazy" /></noscript></Fragment>
+  ) : resolved.src ? (
     <img src={resolved.src} alt={resolved.alt} loading="lazy" decoding="async" />
   ) : (
     <div class="br-image-slot__empty">
@@ -37,6 +42,8 @@ const resolved = resolveImageSlot(id, src, alt);
     </div>
   )}
 </figure>
+
+<script>import '../../scripts/after-hero';</script>
 
 <style>
   .br-image-slot {
