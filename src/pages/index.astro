@@ -61,6 +61,7 @@ const cta = home.ctaBand;
       startSide="left"
       startTone="base"
       itemPhotos
+      afterHero
     >
       {/* 제목 묶음 아래 실적 숫자(2026-10-01 대표) — 보일 때 한 번 세고(2026-10-05, motion.ts) 최종값에 멎는다. 기준 한 줄 */}
       {stats.length >= 2 && (
@@ -109,6 +110,7 @@ const cta = home.ctaBand;
           photoNote="제품 사진: 삼성전자·LG전자 공식 제품 이미지"
           photoSwitch
           card
+          afterHero
           items={[
             // 2026-10-01 대표: 삼성·LG 사진을 눌러 각 제품의 분해도로 바꾼다(사진 각도·배치는 그대로)
             { label: '삼성 1Way', file: 'samsung-1way-AJ072BN1PBC1.html',

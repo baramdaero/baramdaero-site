@@ -34,9 +34,12 @@ interface Props2 {
   photoSwitch?: boolean;
   /** 머리부터 3D 까지를 흰 유리 판 하나에 담는다 — 홈 회사소개 판과 같은 모양(2026-10-06 대표: '하얀 섹션 네모로 넣자 이것도') */
   card?: boolean;
+  /** 홈: 첫 화면 집 3D(Hero3D)가 뜬 뒤에, 이 칸이 화면 근처에 오면 받는다(같이 받으면 집 3D 가 느린 망에서 늦었다, 2026-12-14). 칸이 보이면 바로 받는다 */
+  afterHero?: boolean;
 }
 const { eyebrow, title, body, items, tone = 'base', id = 'exploded' } = Astro.props;
-const { photoNote, photoSwitch = false, card = false } = Astro.props as Props2;
+const { photoNote, photoSwitch = false, card = false, afterHero = false } = Astro.props as Props2;
+const firstUrl = `/3d/parts/${items[0]?.file}?embed&theme=light&assembled`;
 // 판을 안 쓰는 페이지의 마크업은 그대로 두려고, 감싸는 요소 자체를 조건으로 둔다.
 // 글로우는 끈다(DESIGN.md §5 '3D 무대') — 포인터가 3D(iframe) 안에 있는 동안은 움직임이 전달되지 않아 빛이 멈춘 채 남는다
 const Card = card ? 'div' : Fragment;
@@ -105,13 +108,13 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
           </div>
         )}
         <div
-          class="ex-stage" id={`${id}-panel`}
+          class="ex-stage" id={`${id}-panel`} data-after-hero={afterHero || undefined}
           role={tabMode ? 'tabpanel' : 'group'}
           aria-labelledby={tabMode ? `${id}-tab-0` : undefined}
           aria-label={tabMode ? undefined : `분해 3D · ${items[0].label}`}
         >
           <iframe tabindex="-1"
-            id={`${id}-frame`} src={`/3d/parts/${items[0].file}?embed&theme=light&assembled`} loading="lazy"
+            id={`${id}-frame`} {...(afterHero ? { 'data-src': firstUrl } : { src: firstUrl, loading: 'lazy' })}
             title={`분해 3D · ${items[0].label}`}></iframe>
           <p class="ex-fail" id={`${id}-fail`} role="status">3D 도면을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</p>
         </div>
@@ -166,7 +169,8 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
       const it = items[i];
       if (!it) return;
       const url = `/3d/parts/${it.file}?embed&theme=light&assembled`;
-      try { frame.contentWindow.location.replace(url); } catch { frame.src = url; }   // src 재할당은 히스토리를 쌓는다
+      if (frame.dataset.src) frame.dataset.src = url;   // afterHero 로 아직 안 받았다 — 받을 때 고른 기종으로(scripts/after-hero.ts)
+      else try { frame.contentWindow.location.replace(url); } catch { frame.src = url; }   // src 재할당은 히스토리를 쌓는다
       if (ready) {   // 보던 기종은 잠깐 걷혔다가 새 기종이 준비되면 돌아온다 — 준비 신호가 안 와도 4초 뒤에는 보인다
         stage?.setAttribute('data-loading', '');
         clearTimeout(loadTimer); loadTimer = setTimeout(() => stage?.removeAttribute('data-loading'), 4000);
@@ -225,6 +229,7 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
     });
   })();
 </script>
+<script>import '../../scripts/after-hero';</script>
 
 <style>
   .ex-sec { background: var(--br-base); }
