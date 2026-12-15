@@ -430,10 +430,7 @@
   // 뷰어가 세로 스와이프는 페이지로, 가로 드래그만 회전으로 받는다(house·office·commercial.html embed, touch-action: pan-y)
 
   let posterShown = false;
-  const showPoster = () => { posterShown = true; hero.dataset.poster = ''; hero.querySelector('.h3-poster').classList.add('is-moving'); };
-  // 집 그림은 열고 0.8초 안에 3D 가 안 오면 바로 띄운다(전에는 2.5초 — 그 사이 빈 화면, 2026-12-14). 그림은 천천히 거실 에어컨 쪽으로 다가가다가(CSS h3-push)
-  // ready 때 인트로(그 에어컨 앞에서 출발해 전체로 물러남)로 넘어간다. 0.8초 안에 오면 그림 없이 바로 인트로
-  setTimeout(() => { if (!st.ready.house && !st.failed.house) showPoster(); }, Math.max(0, 800 - performance.now()));
+  const showPoster = () => { posterShown = true; hero.dataset.poster = ''; };
   // 집 3D 가 뜨면(인트로가 끝날 3초 뒤) 또는 못 뜨면 알린다 — 홈 아래쪽 무거운 것(분해 3D·회사소개 사진·로고 띠)은 그때부터 받는다(scripts/after-hero.ts).
   // 같이 받으면 집 3D 와 대역을 나눠 1.6Mbps 에서 ready 가 8.2초 → 미루면 4.9초(2026-12-14 390폭 실측)
   let settled = false, poked = false;
@@ -526,6 +523,7 @@
     const step = () => {
       if (st.ready[viewer] || !frames[viewer] || st.failed[viewer]) return;
       if (document.visibilityState === 'visible') waited += 500;
+      if (viewer === 'house' && waited >= 2500 && !posterShown) showPoster(); // 느린 망: 집 그림부터
       if (waited >= 15000) return fail(viewer);
       setTimeout(step, 500);
     };
@@ -627,17 +625,9 @@
 /* 대체 이미지: 3D 가 늦거나 못 뜰 때. 위치는 JS 가 빈 영역(--free-*)으로 맞춘다 */
 .h3-poster {
   position: absolute; left: var(--free-l, 0); top: var(--free-t, 0); right: var(--free-r, 0); bottom: var(--free-b, 0);
-  overflow: hidden; /* 다가가며 커진 그림이 문구 쪽으로 넘치지 않게 — 화면 틀 안에서만 */
   transition: opacity var(--dur-reveal) var(--ease-out);
 }
-/* 기준점 = 거실 대형 1Way 자리(그림마다 다르다). 인트로가 그 에어컨 앞에서 출발하므로 그쪽으로 다가가다 넘긴다 */
-.h3-poster img { width: 100%; height: 100%; object-fit: contain; transform-origin: 56% 60%; }
-@media (max-width: 600px) { .h3-poster img { transform-origin: 36% 54%; } }
-/* 느린 카메라: 그림이 뜨는 순간부터 다가간다. 뜬 뒤에는 클래스를 떼지 않는다 — 떼면 흐려지는 동안 제자리로 튄다. 모션 줄이기는 멈춘 그림 */
-@media (prefers-reduced-motion: no-preference) {
-  .h3-poster.is-moving img { animation: h3-push 9s cubic-bezier(.2, .6, .4, 1) both; } /* 처음부터 움직임이 보이게 빨리 출발해 천천히 멎는다(느리게 출발하면 첫 1초가 멈춘 그림으로 보였다) */
-}
-@keyframes h3-push { to { transform: scale(1.25); } }
+.h3-poster img { width: 100%; height: 100%; object-fit: contain; }
 .h3js .h3-poster { opacity: 0; }
 .h3js .h3-hero[data-poster] .h3-poster { opacity: 1; }
 /* 새 공간을 불러오는 동안 남겨 둔 이전 화면은 누르지 못하게 (거기서 방에 들어가면 도크와 어긋난다) */
