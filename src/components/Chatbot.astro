@@ -1,6 +1,7 @@
 ---
 // 문의 챗봇 — 메신저 대화형 UI. 4트리(세척/AS/설치/기타) 로직·분기·문구·접수카드 스펙은 v1 그대로 유지,
-// 표현 계층(말풍선·칩·입력바)과 종점 동작(접수 카드 복사 + 카카오톡 채널 채팅 열기, 전화)만 교체.
+// 표현 계층(말풍선·칩·입력바)과 종점 동작(접수 카드 복사 + 카카오톡 채널 채팅 열기)만 교체.
+// 회사 전화 버튼은 없다 — 전화는 푸터 사업자 정보와 처리방침에만(2026-12-17 대표). 제조사 서비스센터 번호(A/S 비고객)만 남는다.
 // 진입점 3개: 플로팅 런처(전 페이지) + [data-chat-tree] 요소(홈 히어로 로우, /care/ CTA 등) + 주소(?chat=install — lib/chat-link.ts).
 // 연락처·채널 값은 config.js 플레이스홀더 — 빈 값 폴백은 스크립트가 처리 (CLAUDE.md 절대 규칙 2).
 import { SITE_CONFIG } from '../config.js';
@@ -115,7 +116,6 @@ const TEASER = [
   const toastEl = root.querySelector('[data-chat-toast]') as HTMLElement;
 
   const KAKAO = SITE_CONFIG.KAKAO_CHANNEL_URL;
-  const PHONE = SITE_CONFIG.PHONE;
   const INTAKE = SITE_CONFIG.INTAKE_ENDPOINT;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -575,8 +575,9 @@ const TEASER = [
   /** 접수 카드·분기에 남기는 값 — 숫자로 읽은 값('4'·'약 4')에만 입력칸 단위('대')를 붙인다. '6대 이상'·'모름'·손님 말 그대로 둔 값은 그대로.
       세 자리 넘는 숫자만 적은 답('01012345678' — 99보다 큰 수는 대수로 읽지 않는다)도 손님 말 그대로 */
   const unitValue = (v: string, suffix = '') => (/^(약 )?\d{1,2}$/.test(v) ? `${v}${suffix}` : v);
-  /** 접수 카드의 접수 버튼 이름 — 말풍선이 같은 이름을 가리킨다(카카오 주소가 비면 전화 버튼) */
-  const SUBMIT = SITE_CONFIG.KAKAO_CHANNEL_URL ? '카톡으로 접수하기' : '전화로 접수하기';
+  /** 접수 카드의 접수 버튼 이름 — 말풍선이 같은 이름을 가리킨다(카카오 주소가 비면 복사 버튼 — 전화로 돌아가지 않는다, 2026-12-17) */
+  const pipeBasis = (n: number) => (n >= 6 ? '단배관 기준' : '다배관 기준');
+  const SUBMIT = SITE_CONFIG.KAKAO_CHANNEL_URL ? '카톡으로 접수하기' : '카드 다시 복사';
   /** 접수 화면의 쇼핑몰 버튼 이름 — 세척 끝 말풍선이 같은 이름을 가리킨다 */
   const SHOP_CTA = '상품 보고 바로 예약하기';
 
@@ -686,10 +687,11 @@ const TEASER = [
     install_end: L('견적을 정리해', '알려드리겠습니다.'),
     // 상품 추천(대수 다음, 주거 HOME_SPACE + 삼성·LG + 2~6대) — 한 브랜드면 그 구성, '상담 후 결정'이면 삼성·LG 두 줄.
     // 가격 뒤 안내는 쇼핑몰 상품 화면(판매가 아래 'VAT 포함', 배송·방문 안내의 추가 작업 문장)·사례 가격표와 같은 말
+    // 기준 배관은 쇼핑몰 기본가와 같다 — 2~5실 다배관, 6실 단배관(6실은 다배관 상품이 없다). 2026-12-17 대표: 처음 보는 가격은 다배관 기준
     install_offer: (os: Offer[]) =>
       os.length === 1
-        ? L(`${os[0].brand} ${os[0].n}실 · ${won(os[0].price)}`, `실내기 ${os[0].n}대 + 실외기 1대`, '단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내', '실외기 2대 이상이면 상담으로')
-        : L(`${os[0].n}실 · 실내기 ${os[0].n}대 + 실외기 1대`, ...os.map((o) => `· ${o.brand} ${won(o.price)}`), '단배관 기준 · VAT·기본 설치 포함', '추가 작업·비용은 작업 전에 안내', '실외기 2대 이상이면 상담으로'),
+        ? L(`${os[0].brand} ${os[0].n}실 · ${won(os[0].price)}`, `실내기 ${os[0].n}대 + 실외기 1대`, `${pipeBasis(os[0].n)} · VAT·기본 설치 포함`, '추가 작업·비용은 작업 전에 안내', '실외기 2대 이상이면 상담으로')
+        : L(`${os[0].n}실 · 실내기 ${os[0].n}대 + 실외기 1대`, ...os.map((o) => `· ${o.brand} ${won(o.price)}`), `${pipeBasis(os[0].n)} · VAT·기본 설치 포함`, '추가 작업·비용은 작업 전에 안내', '실외기 2대 이상이면 상담으로'),
     install_offer_go: '상품 보러 가기',
     install_offer_brand: (brand: string) => `${brand} 상품 보기`,
     install_offer_consult: '상담으로 계속',
@@ -698,7 +700,7 @@ const TEASER = [
     install_offer_coupon_go: '회원가입하고 쿠폰 받기',
 
     /* --- 트리4 기타 --- */
-    etc: '상담으로 연결해 드리겠습니다.', // 전화·카카오가 열리면 원문 복귀 — '원하시는 채널로 문의해 주세요.',
+    etc: '상담으로 연결해 드리겠습니다.',
   };
 
   /* 설치 흐름의 상품 추천 — 고르는 규칙은 lib/install-combos.ts, 값은 config.js SHOP_INSTALL_COMBOS(사례 가격표와 같은 곳).
@@ -811,7 +813,7 @@ const TEASER = [
         { label: '기타', next: 'as.card', set: { 증상: '기타' } },
       ],
     },
-    // 긴급 플래그는 옵션에서 붙는다 — renderCard가 전화 우선 CTA로 받는다
+    // 긴급 플래그는 옵션에서 붙는다 — 접수 카드 분류에 '(긴급)'으로 남는다. 버튼은 다른 접수와 같다(카톡 접수가 주 버튼, 2026-12-17 전화 우선 뺌)
     'as.leak': {
       text: COPY.as_leak,
       card: true,
@@ -823,7 +825,6 @@ const TEASER = [
     },
     'as.card': {
       text: COPY.as_general,
-      // 누수는 전화가 주 CTA (기존 긴급 우선순위 유지)
       card: true,
     },
 
@@ -1288,7 +1289,7 @@ const TEASER = [
     }
   }
 
-  /** 접수 버튼 바로 아래 한 줄 — 그 버튼이 카드를 기록할 때만 단다(주소가 있어 id 가 있을 때). 전화·복사 버튼 아래에는 달지 않는다 */
+  /** 접수 버튼 바로 아래 한 줄 — 그 버튼이 카드를 기록할 때만 단다(주소가 있어 id 가 있을 때). 복사 버튼 아래에는 달지 않는다 */
   function intakeNote(): HTMLParagraphElement {
     const p = document.createElement('p');
     p.className = 'chat__card-note';
@@ -1314,25 +1315,15 @@ const TEASER = [
     return a;
   }
 
-  function ctaTel(label: string, kind: 'primary' | 'ghost' = 'ghost'): HTMLAnchorElement {
-    const a = document.createElement('a');
-    a.className = `chat__cta chat__cta--${kind}`;
-    a.href = `tel:${PHONE.replace(/[^0-9]/g, '')}`;
-    a.textContent = label;
-    return a;
-  }
-
-  /** 접수 카드 CTA: 자동복사 + 토스트 + 카카오/전화/복사 안내.
-      누수 긴급은 전화가 주 CTA — 전화가 비었으면 카카오가 주 CTA.
+  /** 접수 카드 CTA: 자동복사 + 토스트 + 카카오/복사 안내. 누수 긴급도 같다 — 카톡 접수가 주 버튼(2026-12-17 전화 버튼 뺌).
+      카카오 주소가 비면 복사 안내만(전화로 돌아가지 않는다).
       id 가 있으면(접수 주소가 있을 때) '카톡으로 접수하기'가 카드를 기록하고 바로 아래 저장 안내를 단다 */
-  function renderCardCtas(text: string, id: string | undefined, wrap: HTMLElement, urgent: boolean) {
+  function renderCardCtas(text: string, id: string | undefined, wrap: HTMLElement) {
     copyText(text).then((ok) => {
       if (ok) toast('복사되었습니다. 상담 창에 붙여넣어 주세요.');
     });
-    const telFirst = urgent && !!PHONE;
-    if (telFirst) wrap.appendChild(ctaTel(`전화하기 ${PHONE}`, 'primary'));
     if (KAKAO) {
-      const btn = ctaButton('카톡으로 접수하기', telFirst ? 'ghost' : 'primary');
+      const btn = ctaButton('카톡으로 접수하기', 'primary');
       btn.dataset.kakao = '';
       // 창은 클릭 안에서 바로 연다 — 복사를 기다린 뒤 열면 iOS Safari 가 팝업으로 막는다
       btn.addEventListener('click', () => {
@@ -1343,9 +1334,6 @@ const TEASER = [
       });
       wrap.appendChild(btn);
       if (id) wrap.appendChild(intakeNote());
-      if (PHONE && !telFirst) wrap.appendChild(ctaTel(`전화하기 ${PHONE}`, 'ghost'));
-    } else if (PHONE) {
-      if (!telFirst) wrap.appendChild(ctaTel(`전화로 접수하기 ${PHONE}`, 'primary'));
     } else {
       bubble('접수 채널 준비 중입니다. 카드 내용이 복사되어 있으니 채널 오픈 후 붙여넣어 주세요.');
     }
@@ -1385,7 +1373,7 @@ const TEASER = [
     log.appendChild(wrap);
 
     if (only) wrap.appendChild(ctaHref(SHOP_CTA, shopCta(data), 'primary'));
-    else renderCardCtas(text, id, wrap, !!data.긴급);
+    else renderCardCtas(text, id, wrap);
 
     const home = ctaButton('처음으로', 'sub');
     home.addEventListener('click', reset);
@@ -1393,7 +1381,7 @@ const TEASER = [
     scrollDown();
   }
 
-  /* ---------- 기타 트리 — FAQ 전체 목록 + 카카오톡 채널 + 전화 ---------- */
+  /* ---------- 기타 트리 — FAQ 전체 목록 + 카카오톡 채널(전화 칩은 2026-12-17 뺌) ---------- */
   function renderEtc() {
     renderFaqChips(FAQ, FAQ.length ? '자주 묻는 질문' : undefined);
 
@@ -1407,8 +1395,7 @@ const TEASER = [
       btn.addEventListener('click', () => window.open(KAKAO, '_blank', 'noopener'));
       wrap.appendChild(btn);
     }
-    if (PHONE) wrap.appendChild(ctaTel(`전화 ${PHONE}`, KAKAO ? 'ghost' : 'primary'));
-    if (!KAKAO && !PHONE) {
+    if (!KAKAO) {
       bubble('문의 채널 준비 중입니다. 세척·설치 견적은 아래 메뉴에서 바로 접수할 수 있습니다.');
     }
 

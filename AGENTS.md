@@ -17,6 +17,7 @@
 0. **공개 레포 — 커밋 메시지·주석에 내부 정보(가격 전략·거래처·협의 내용) 기재 금지**
 1. **배포 워크플로(.github/workflows/)·DNS 관련 변경은 파일 출력 후 수동 승인.** 임의로 main 반영·Pages 설정 변경하지 않는다
 2. **src/config.js의 연락처·채널 값(KAKAO_CHANNEL_URL, PHONE)은 임의 기입 금지** — 실값 확정 전까지 플레이스홀더("") 유지. 코드가 빈 값 폴백을 처리한다
+   - 전화 CTA는 두지 않는다(2026-12-17 대표): `PHONE` 은 푸터 사업자 정보·`/privacy/` 연락처·`Base.astro` phone_click 집계에만 쓴다. 버튼·칩·`tel:` 링크(CTA 밴드·사례·FAQ·/links/·챗봇)는 없다 — 챗봇의 제조사 서비스센터 번호 둘만 예외. 카카오 주소가 비면 복사 안내로 떨어진다. 검사 `npm run test:shop`(dist 'tel:' 전수·사례 견적 문의 CtaBand 하나)
 3. **DESIGN.md 위반 스타일 금지.** 모든 UI 작업 전에 DESIGN.md를 먼저 읽고, 커밋 전 셀프 체크한다
 4. **기준 문서가 원본이다.** 카피·콘텐츠 작업 전에 `docs/standards/`를 먼저 읽는다
    (0-원칙 / 1-작업기준 / 2-발화기준 / 3-데이터기준). 이 AGENTS.md와 충돌하면 기준 문서를 따른다
@@ -47,7 +48,7 @@
 - `src/lib/chat-link.ts` — 주소로 챗봇 열기: `?chat=install|clean|as|etc|menu`, 보던 상품은 `&model=…&name=…` → 접수 카드 '문의 제품' 한 줄 (쇼핑몰 견적 문의가 넘어오는 길). 검사 `npm run test:chat`
 - `src/lib/install-combos.ts` — 실 수별 설치 상품 고르기: 설치 사례(주거 공간, 삼성·LG) 상세 맨 아래 상품 카드(`cases/[id].astro` — 실 수마다 삼성·LG 두 장, 금액 없음)·요약 표 아래 당부 한 줄과 챗봇 설치 흐름의 상품 추천이 같이 쓴다. 상품 번호·판매가는 `config.SHOP_INSTALL_COMBOS`, 카드의 평형·배지는 `config.SHOP_INSTALL_SIZES`·`SHOP_INSTALL_BADGES` 한 곳, 이 파일은 아무것도 불러오지 않는다. 검사 `npm run test:chat`(규칙·값)·`npm run test:shop`(사례 화면 전수 — 카드 목록·자리·금액 0건·쿠폰 맨 끝·당부 한 줄)
 - `src/pages/stats.json.ts` — 숫자만 담은 `/stats.json`(`photoCases` = /cases/ 사진 사례 수, `recentYearUnits` = `trust.json` 최근 1년 시공 대수). 쇼핑몰 홈이 이 파일을 읽어 '최근 1년 N대 · 사진 사례 N건'을 채운다(못 읽으면 위젯에 적어 둔 숫자). 칸 이름을 바꾸면 쇼핑몰 위젯의 `data-bdx-stat` 도 같이. 검사 `npm run test:stats`(빌드 뒤)
-- `src/lib/intake.ts` — 접수 기록: 주소는 `Chatbot.astro` 가 `config.INTAKE_ENDPOINT` 를 읽어 넘긴다(이 파일이 config 를 불러오면 번들에 설정 전체가 남는다), `newReceiptId`(접수번호 'YYMMDD-XXXX' — 한국시간 날짜 + 난수 4자), `recordIntake`('카톡으로 접수하기'에서 카드를 그 주소로 보낸다. 응답을 읽지 않고 오류는 삼킨다 — 접수 흐름을 막지 않는다). **주소가 있을 때만** 접수 카드 마지막 줄에 접수번호를 붙이고 기록하는 버튼('카톡으로 접수하기') 바로 아래에 한 줄 안내 '접수하신 내용은 확인용으로 저장됩니다.' 를 그린다(전화·복사 버튼 아래에는 그리지 않는다). 주소가 빈 값이면 번호도 안내도 없고 카드는 변경 전과 같다. 이름·전화·이메일 주소·동호수(동·호 모두)·상세주소는 저장하지 않는다(`docs/standards/3-데이터기준.md` §1). 주소는 배포 뒤 별도 승인으로 기입 — 임의 기입 금지, 형식은 `https://script.google.com/macros/s/<id>/exec` 만 통과한다(검사가 막는다). 검사 `npm run test:intake`
+- `src/lib/intake.ts` — 접수 기록: 주소는 `Chatbot.astro` 가 `config.INTAKE_ENDPOINT` 를 읽어 넘긴다(이 파일이 config 를 불러오면 번들에 설정 전체가 남는다), `newReceiptId`(접수번호 'YYMMDD-XXXX' — 한국시간 날짜 + 난수 4자), `recordIntake`('카톡으로 접수하기'에서 카드를 그 주소로 보낸다. 응답을 읽지 않고 오류는 삼킨다 — 접수 흐름을 막지 않는다). **주소가 있을 때만** 접수 카드 마지막 줄에 접수번호를 붙이고 기록하는 버튼('카톡으로 접수하기') 바로 아래에 한 줄 안내 '접수하신 내용은 확인용으로 저장됩니다.' 를 그린다(복사 버튼 아래에는 그리지 않는다). 주소가 빈 값이면 번호도 안내도 없고 카드는 변경 전과 같다. 이름·전화·이메일 주소·동호수(동·호 모두)·상세주소는 저장하지 않는다(`docs/standards/3-데이터기준.md` §1). 주소는 배포 뒤 별도 승인으로 기입 — 임의 기입 금지, 형식은 `https://script.google.com/macros/s/<id>/exec` 만 통과한다(검사가 막는다). 검사 `npm run test:intake`
 - 히어로: 사전 렌더 왕복 루프 mp4 (`config.HERO_VIDEO`). canvas 프레임 캡처 방식 구현 금지
 - `docs/standards/` — 기준 체계 4문서 (렌더 대상 아님, Astro는 `src/pages/`만 라우팅).
   추적분은 0·2·3, 1은 미추적 (절대 규칙 6)

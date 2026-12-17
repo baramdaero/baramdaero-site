@@ -1,12 +1,12 @@
 ---
 // 공식 채널 모음 — 블로그·인스타 프로필 링크가 가리키는 한 장. 채널은 아래 배열 한 곳에서만 고친다.
-// 주소(href)가 빈 칸은 그리지 않는다(죽은 링크 금지). 카카오·전화·쇼핑몰은 config 값을 그대로 읽는다(절대 규칙 2).
+// 주소(href)가 빈 칸은 그리지 않는다(죽은 링크 금지). 카카오·쇼핑몰은 config 값을 그대로 읽는다(절대 규칙 2).
+// 전화 문의 칸은 뺐다 — 전화는 푸터 사업자 정보와 처리방침에만(2026-12-17 대표).
 import Base from '../../layouts/Base.astro';
 import lockupSvg from '../../assets/logo/baramdaero-lockup-anim.svg?raw';
 import { SITE_CONFIG } from '../../config.js';
 import instagramSvg from '../../assets/icons/instagram.svg?raw';
 
-const phone = SITE_CONFIG.PHONE;
 // 헤더와 같은 락업. 꼬불 모션(<animate id=…>)은 헤더 것과 id 가 겹치니 빼고 정지 그림으로 쓴다
 const logo = lockupSvg.replace(/<animate[^>]*\/>/g, '');
 
@@ -19,7 +19,6 @@ const ICON = {
   images: lucide('<path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/>'),
   building: lucide('<path d="M10 12h4"/><path d="M10 8h4"/><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/>'),
   bag: lucide('<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>'),
-  phone: lucide('<path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>'),
   instagram: instagramSvg.replace(/<svg[^>]*>/, '<svg viewBox="0 0 24 24" fill="currentColor">'),
 };
 
@@ -29,7 +28,6 @@ const LINKS = [
   { label: '시공 사례', sub: '현장 기록 모아 보기', href: '/cases/', icon: ICON.images },
   { label: '상업용', sub: '사무실·매장·건물', href: '/commercial/', icon: ICON.building },
   { label: '스토어', sub: '예약·구매', href: SITE_CONFIG.SHOP_URL, icon: ICON.bag },
-  { label: '전화 문의', sub: phone, href: phone ? `tel:${phone.replace(/\D/g, '')}` : '', icon: ICON.phone },
   { label: '카카오톡 채널', sub: '', href: SITE_CONFIG.KAKAO_CHANNEL_URL, icon: '' },
   { label: '네이버 블로그', sub: '', href: '', icon: '' },
   { label: '인스타그램', sub: '', href: '', icon: ICON.instagram },
@@ -40,7 +38,7 @@ const LINKS = [
 
 const isExternal = (href: string) => /^https?:/.test(href);
 ---
-<Base title="공식 채널" description="바람대로 홈페이지·스토어·전화·블로그 등 공식 채널을 한곳에 모았습니다.">
+<Base title="공식 채널" description="바람대로 홈페이지·스토어·블로그 등 공식 채널을 한곳에 모았습니다.">
   <section class="lk">
     <div class="bd-container lk__wrap">
       <h1 class="lk__head">

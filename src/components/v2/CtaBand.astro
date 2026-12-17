@@ -1,6 +1,6 @@
 ---
 // S10 CTA 밴드 (teal 풀폭) — CTA는 챗봇 호출 단일 (문의 폼 신설 금지).
-// PHONE이 비어 있으면 전화 보조 CTA는 렌더하지 않는다 (임의 기입 금지).
+// 전화번호 줄은 뺐다 — 전화는 푸터 사업자 정보와 처리방침에만(2026-12-17 대표).
 import { SITE_CONFIG, shopHref } from '../../config.js';
 
 interface Props {
@@ -25,7 +25,7 @@ const hasSub = Astro.slots.has('sub');
     {label && <p class="br-sec-label v2-cta__label">{label}</p>}
     {hasTitle && <h2 class="br-h v2-cta__title br-reveal"><slot /></h2>}
     {hasSub && <p class="v2-cta__sub br-reveal"><slot name="sub" /></p>}
-    {/* 버튼 두 개는 같은 높이로 한 줄, 전화번호는 그 아래 한 줄(2026-10-05 대표: 셋의 크기가 제각각이라 어색) */}
+    {/* 버튼 두 개는 같은 높이로 한 줄(2026-10-05 대표). 밑 전화번호 줄은 2026-12-17 뺐다 */}
     <div class="v2-cta__row br-reveal">
       <div class="v2-cta__btns">
       <button disabled aria-describedby="chat-unavailable"
@@ -36,9 +36,6 @@ const hasSub = Astro.slots.has('sub');
       {cleanHref && <a class="br-pill" href={cleanHref}>세척 예약하기 <span aria-hidden="true">→</span></a>}
       {priceLink && !cleanHref && <a class="br-pill" href="/faq/#cat-비용">가격 안내 보기 <span aria-hidden="true">→</span></a>}
       </div>
-      {SITE_CONFIG.PHONE && (
-        <a class="v2-cta__phone" href={`tel:${SITE_CONFIG.PHONE}`}><span class="v2-cta__phone-label">전화</span>{SITE_CONFIG.PHONE}</a>
-      )}
     </div>
   </div>
 </section>
@@ -74,13 +71,6 @@ const hasSub = Astro.slots.has('sub');
     min-height: 56px; padding: 0 28px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em;
     border-radius: var(--radius-btn); justify-content: center;
   }
-  /* 전화 — 버튼 아래 한 줄. 누르는 자리는 44px */
-  .v2-cta__phone {
-    display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px;
-    font-size: 22px; font-weight: 700; letter-spacing: 0.01em; color: var(--br-ice);
-  }
-  .v2-cta__phone-label { font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--br-base); }
-  .v2-cta__phone:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
   /* 좁은 화면 — 두 버튼을 같은 폭으로 세로로 */
   @media (max-width: 479px) {
     .v2-cta__btns { flex-direction: column; width: min(100%, 320px); }
