@@ -131,7 +131,8 @@ const offerNode = ctx.nodes['install.offer'];
 const say = (d) => Array.from(offerNode.text, (t) => (typeof t === 'function' ? t(d) : t)).join('\n');
 const chips = (d) => Array.from(offerNode.options(d), (o) => [o.label, o.href ?? o.next, o.coupon ?? '']);
 const one = { ...home, 대수: '4대' }, both = { ...home, 브랜드: '상담 후 결정', 대수: '5대' };
-assert.match(say(one), /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n단배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n실외기 2대 이상이면 상담으로\n/);
+assert.match(say(one), /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n다배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n실외기 2대 이상이면 상담으로\n/);
+assert.match(say({ ...home, 대수: '6대' }), /^삼성 6실 · 6,000,000원\n실내기 6대 \+ 실외기 1대\n단배관 기준 · /, '6실은 다배관 상품이 없어 단배관 기준');
 assert.ok(say(one).endsWith(`바람대로 시크릿 쿠폰\n${SITE_CONFIG.SECRET_COUPON_TEXT}`), '추천 화면의 쿠폰 안내(쇼핑몰 시크릿 쿠폰 문구)');
 assert.deepEqual(chips(one), [
   ['상품 보러 가기', shopHref(productPath(104)), ''],
