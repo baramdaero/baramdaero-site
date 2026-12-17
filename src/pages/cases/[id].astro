@@ -39,8 +39,9 @@ const cards = priced.rows
   .map((r) => ({ ...r, b: BRAND[r.brand], href: shopHref(productPath(r.idx)), sizes: SITE_CONFIG.SHOP_INSTALL_SIZES[r.n], badges: SITE_CONFIG.SHOP_INSTALL_BADGES[r.n] ?? [] }))
   .filter((r) => r.b && r.href);
 const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);
-// 요약 표 아래 당부 한 줄 — 카드가 붙는 사례에만, 링크 없이(2026-12-10 대표). 쿠폰 말을 넣을지(2실 사례는 없이)도 caseNote 가 정한다
-const caseAsk = cards.length ? caseNote(cards.find((r) => r.same)?.n, !!couponHref) : '';
+// 요약 표 아래 당부 — 카드가 붙는 사례에만(2026-12-10 대표). 쿠폰 말을 넣을지(2실 사례는 없이)도 caseNote 가 정한다.
+// 2026-12-17 대표: 두 줄로 끊고 쿠폰은 돋보이게, '맨 아래로 가기' 링크(상품 카드 제목으로)
+const caseAsk = cards.length ? caseNote(cards.find((r) => r.same)?.n, !!couponHref) : null;
 const dateLabel = date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 
 const siteUrl = Astro.site?.href.replace(/\/$/, '') ?? '';
@@ -123,14 +124,19 @@ const specs = [
         ))}
       </dl>
 
-      {caseAsk && <p class="case-detail__ask">{caseAsk}</p>}
+      {caseAsk && (
+        <div class="case-detail__ask">
+          <p>{caseAsk.lines[0]}<br />{caseAsk.lines[1]}</p>
+          <p class="case-detail__ask-coupon">{caseAsk.coupon && <Fragment><strong>시크릿 쿠폰</strong>도 있습니다. </Fragment>}<a class="case-detail__ask-go" href="#case-price-title">맨 아래로 가기<span aria-hidden="true"> ↓</span></a></p>
+        </div>
+      )}
 
-      {/* 견적 문의 — 사례를 본 자리에서 바로(2026-10-06 대표: 견적 문의 유도) */}
-      <div class="case-detail__cta">
-        <button disabled aria-describedby="chat-unavailable" type="button" class="bd-cta" data-chat-tree={type === '세척' ? 'clean' : 'install'}>{complex ? '이 단지 견적 문의' : '비슷한 조건 견적 문의'}</button>
-        {SITE_CONFIG.PHONE && <a class="br-pill" href={`tel:${SITE_CONFIG.PHONE.replace(/[^0-9]/g, '')}`}>전화 {SITE_CONFIG.PHONE}</a>}
-        {complex && <a class="br-pill" href={`/cases/apt/${complex.slug}/`}>{complex.name} 기록 {complex.records.length}건 <span aria-hidden="true">→</span></a>}
-      </div>
+      {/* 단지 기록 칩만 — 견적 문의는 맨 아래 CtaBand 하나, 전화 칩은 뺐다(2026-12-17 대표: 회원가입·쇼핑몰 구매 먼저, 견적 문의는 끝에서). 칩이 없으면 줄을 그리지 않는다 */}
+      {complex && (
+        <div class="case-detail__cta">
+          <a class="br-pill" href={`/cases/apt/${complex.slug}/`}>{complex.name} 기록 {complex.records.length}건 <span aria-hidden="true">→</span></a>
+        </div>
+      )}
 
 
       <div class="case-detail__body">
@@ -229,6 +235,30 @@ const specs = [
   </CtaBand>
 </Base>
 
+<script>
+  // '맨 아래로 가기' — 부드러운 스크롤은 지나가는 사진(loading=lazy)이 뜨며 불어나 목표를 밀어내 중간에서 멈춘다(2026-12-17 실측).
+  // 사진을 건너뛰게 바로 뛰고, 목표 근처에서 늦게 뜬 사진만큼 한 번 더 맞춘다. 초점은 상품 카드 제목으로(링크가 하던 일)
+  const go = document.querySelector('.case-detail__ask-go');
+  const target = document.getElementById('case-price-title');
+  if (go && target) {
+    go.addEventListener('click', (e) => {
+      e.preventDefault();
+      const root = document.documentElement;
+      const jump = () => {
+        const prev = root.style.scrollBehavior;
+        root.style.scrollBehavior = 'auto';
+        window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - 84);
+        root.style.scrollBehavior = prev;
+      };
+      jump();
+      setTimeout(jump, 400);
+      target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+      history.replaceState(null, '', '#case-price-title');
+    });
+  }
+</script>
+
 <style>
   .case-detail { background: transparent; } /* 유리 카드 호스트 */
   .case-detail .bd-container { max-width: 760px; }
@@ -264,13 +294,17 @@ const specs = [
   }
   .case-detail__spec dt { font-size: 12px; color: var(--ink-soft); margin-bottom: 2px; }
   .case-detail__spec dd { font-size: 15px; font-weight: 600; }
-  .case-detail__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 22px 0 6px; }
+  .case-detail__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 14px 0 22px; }
   /* 당부 한 줄 — 요약 표 바로 아래(카드가 붙는 사례만) */
   .case-detail__ask { margin: -14px 0 0; font-size: 15px; line-height: 1.65; color: var(--br-ink-sub); text-wrap: pretty; word-break: keep-all; }
+  /* 쿠폰 줄 — 당부 안에서 따로 돋보이게(ice 면 · teal 굵은 글자 7.10:1) */
+  .case-detail__ask-coupon { margin-top: 4px; font-size: 16px; color: var(--br-ink); }
+  .case-detail__ask-coupon strong { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--br-ice); color: var(--br-teal); font-weight: 700; }
+  .case-detail__ask-go { display: inline-block; padding: 8px 0; color: var(--br-teal); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
   /* 상품 카드 묶음 — 본문·사진·'이 현장 질문' 다음, 관련 안내 앞(DESIGN.md §3). 한 줄에 한 장, 카드 전체가 쇼핑몰 상품 링크.
      배치는 블로그 B안 카드 그림과 같고 색·모양은 사이트 토큰: 평면 틴트(§6 장식 그라디언트 금지), '이 현장 실 수'는 teal 선 + 흰 꼬리표·teal 글자(§5 — teal 채움은 문의 버튼만),
      이동 표시는 흰 사각 + teal 화살표(보조 버튼 모양) */
-  .case-price { margin-top: 40px; }
+  .case-price { margin-top: 40px; scroll-margin-top: 84px; } /* '맨 아래로 가기'로 왔을 때 고정 헤더에 제목이 가리지 않게 */
   .case-price__title { font-size: 20px; margin-bottom: 14px; }
   .case-price__cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; container-type: inline-size; }
   .case-price__card {
@@ -340,6 +374,8 @@ const specs = [
   .case-price__coupon { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--br-line); }
   .case-price__coupon p { font-size: 15px; color: var(--br-ink-sub); }
   .case-price__coupon strong { display: block; font-size: 16px; color: var(--br-ink); }
+  /* 기록 칩 줄이 없는 사례 — 그 줄이 주던 위 간격(22px)을 본문이 받는다 */
+  .case-detail__specs + .case-detail__body, .case-detail__ask + .case-detail__body { margin-top: 22px; }
   .case-detail__body { font-size: 16px; color: var(--ink); max-width: 36em; text-wrap: pretty; word-break: keep-all; }
   /* 본문 사진 — 아주 긴 세로 사진이 한 화면을 넘게 차지하지 않게 */
   .case-detail__body :global(img) { max-height: min(80vh, 760px); width: auto; margin-inline: auto; border-radius: calc(var(--radius) - 4px); }

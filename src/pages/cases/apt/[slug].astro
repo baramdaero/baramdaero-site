@@ -8,7 +8,6 @@ import CtaBand from '../../../components/v2/CtaBand.astro';
 import CaseCard from '../../../components/CaseCard.astro';
 import LogTable from '../../../components/cases/LogTable.astro';
 import { COMPLEXES, REGIONS, aptSlug, complexLine, stats, brandLine, fmtDate, fmtYm, ymOf, regionSlug, LOG_UPDATED } from '../../../lib/caselog';
-import { SITE_CONFIG } from '../../../config.js';
 import faq from '../../../content/site/faq.json';
 
 export function getStaticPaths() {
@@ -116,7 +115,6 @@ const jsonLd = [
 
         <div class="apt__cta">
           <button disabled aria-describedby="chat-unavailable" type="button" class="bd-cta" data-chat-tree="install">이 단지 견적 문의</button>
-          {SITE_CONFIG.PHONE && <a class="br-pill" href={`tel:${SITE_CONFIG.PHONE.replace(/[^0-9]/g, '')}`}>전화 {SITE_CONFIG.PHONE}</a>}
         </div>
 
         <h2 class="apt__h">날짜별 기록</h2>

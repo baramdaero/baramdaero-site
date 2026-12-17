@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { sep } from 'node:path';
 import { SITE_CONFIG, shopHref } from '../src/config.js';
 
 const lib = await import('data:text/javascript,' + encodeURIComponent(
@@ -45,13 +46,14 @@ assert.deepEqual(rows('삼성', 4, '아파트', '세척').cards, [], '세척 사
 const holes = { 삼성: { ...full(100), 4: { idx: null, price: 5_480_000 }, 5: { idx: 105, price: 0 } }, LG: full(200) };
 assert.deepEqual(rows('삼성', 4, '아파트', '설치', holes), { cards: ['삼성3', 'LG3', 'LG4', 'LG5'], here: ['LG4'], more: false, idx: [103, 203, 204, 205] }, '번호·값이 빈 카드가 그려진다');
 assert.deepEqual(rows('삼성', 4, '아파트', '설치', { 삼성: { 4: { idx: 1.5, price: 1 } } }).cards, [], '정수가 아닌 번호가 통과한다');
-// 요약 표 아래 당부 한 줄(지시문 4-5) — '이 현장 실 수'가 있으면 그 실 수, 쿠폰이 없으면 쿠폰 말을 뺀다. '실 수별'은 줄바꿈 없는 공백( )
-assert.equal(caseNote(4, true), '맨 아래에서 이 현장과 같은 4실을 비롯해 실 수별 상품 가격을 바로 볼 수 있고, 시크릿 쿠폰도 있습니다. 끝까지 봐 주세요.');
-assert.equal(caseNote(undefined, true), '맨 아래에서 실 수별 상품 가격을 바로 볼 수 있고, 시크릿 쿠폰도 있습니다. 끝까지 봐 주세요.');
+// 요약 표 아래 당부(지시문 4-5) — '이 현장 실 수'가 있으면 그 실 수, 쿠폰이 없으면 쿠폰 줄을 뺀다. '실 수별'은 줄바꿈 없는 공백( )
+// 2026-12-17 대표: 모바일 기준 두 줄로 끊고, 쿠폰은 따로 돋보이는 줄, '끝까지 봐 주세요' 대신 '맨 아래로 가기' 링크
+assert.deepEqual(caseNote(4, true), { lines: ['맨 아래에서 이 현장과 같은 4실을 비롯해', '실 수별 상품 가격을 바로 볼 수 있습니다.'], coupon: true });
+assert.deepEqual(caseNote(undefined, true), { lines: ['맨 아래에서 실 수별 상품 가격을', '바로 볼 수 있습니다.'], coupon: true });
 // 2실 사례는 쿠폰이 있어도 당부에 쿠폰 말 없이 — 2실 판매가가 시크릿 쿠폰 최소 주문 금액보다 낮다(2026-12-10 대표). 맨 끝 쿠폰 줄은 그대로 둔다
-for (const coupon of [true, false]) assert.equal(caseNote(2, coupon), '맨 아래에서 이 현장과 같은 2실을 비롯해 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.', `2실 당부(쿠폰 ${coupon ? '있음' : '없음'})`);
-for (const n of [3, 4, 5, 6]) assert.ok(caseNote(n, true).includes('있고, 시크릿 쿠폰도 있습니다'), `${n}실 당부는 쿠폰 말 그대로`);
-assert.equal(caseNote(undefined, false), '맨 아래에서 실 수별 상품 가격을 바로 볼 수 있습니다. 끝까지 봐 주세요.');
+for (const coupon of [true, false]) assert.deepEqual(caseNote(2, coupon), { lines: ['맨 아래에서 이 현장과 같은 2실을 비롯해', '실 수별 상품 가격을 바로 볼 수 있습니다.'], coupon: false }, `2실 당부(쿠폰 ${coupon ? '있음' : '없음'})`);
+for (const n of [3, 4, 5, 6]) assert.equal(caseNote(n, true).coupon, true, `${n}실 당부는 쿠폰 줄 그대로`);
+assert.deepEqual(caseNote(undefined, false), { lines: ['맨 아래에서 실 수별 상품 가격을', '바로 볼 수 있습니다.'], coupon: false });
 
 // 챗봇 분기: 아파트·빌라·주택 + 삼성·LG(상담 후 결정이면 둘 다) + 정확히 2~6대일 때만 추천, 나머지는 빈 배열(= 상담으로)
 const offer = (d, combos = C) => chatOffers(combos, d).map((o) => `${o.brand}${o.n}:${o.idx}:${o.price}`);
@@ -500,7 +502,8 @@ const kakaoClick = chat.slice(chat.indexOf("ctaButton('카톡으로 접수하기
 assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사되었습니다[^']*' : '복사에 실패했습니다[^']*'\)\)/, '카톡 접수: 복사 결과대로 알린다');
 
 // 세척 끝 화면 — 세척 상품이 있으면 접수 카드 대신 상품 버튼 하나(2026-12-12 대표). 접수 카드를 그리는 부분을 가짜 DOM 에서 실제로 돌린다
-// 세척+상품 있음: 카드·카톡·전화·복사·저장 안내·자동 복사 없음, 상품 버튼이 primary · 세척+상품 없음 / 설치 / A/S·긴급: 지금 그대로
+// 세척+상품 있음: 카드·카톡·복사·저장 안내·자동 복사 없음, 상품 버튼이 primary · 세척+상품 없음 / 설치 / A/S·긴급: 카톡 접수가 주 버튼
+// 회사 전화 버튼은 어디에도 없다 — config.PHONE 이 있어도(2026-12-17 대표: 전화는 푸터·처리방침에만)
 {
   const el = (tag) => ({ tag, children: [], dataset: {}, style: {}, className: '', textContent: '', href: '',
     append(...k) { this.children.push(...k); }, appendChild(k) { this.children.push(k); return k; }, addEventListener() {}, remove() {}, select() {} });
@@ -542,28 +545,35 @@ assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사
     assert.equal(ctx.COPY.clean_end(wall2), before, `세척+${k} 빔: 말풍선 그대로`);
     assert.equal(ctx.COPY.clean_end(wall2).split('\n')[0], '이대로 접수하시면 됩니다.', `세척+${k} 빔: 첫 줄은 접수 그대로`);
     assert.equal(r.cards, 1, `세척+${k} 빔: 접수 카드 그대로`);
-    assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카톡으로 접수하기', 'primary'], ['전화하기 010-0000-0000', 'ghost'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], `세척+${k} 빔: 버튼 그대로(상품 버튼 없음)`);
+    assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카톡으로 접수하기', 'primary'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], `세척+${k} 빔: 카톡·복사(상품·전화 버튼 없음)`);
     assert.equal(r.notes, 1, `세척+${k} 빔: 저장 안내 그대로`);
     assert.ok(r.copies === 1 && r.toasts.length === 1, `세척+${k} 빔: 자동 복사·토스트 그대로`);
     ctx.SITE_CONFIG[k] = SITE_CONFIG[k];
   }
-  // 설치(상품 있음): 접수 카드 + 카톡·전화·복사 + 상품 버튼 ghost — 그대로
+  // 설치(상품 있음): 접수 카드 + 카톡·복사 + 상품 버튼 ghost — 전화 없음
   r = card({ ...inst, 대수: '4대', 지역: '성남시' }); await tick();
   assert.equal(r.cards, 1, '설치: 접수 카드 그대로');
-  assert.deepEqual(r.ctas, [['카톡으로 접수하기', 'primary', ''], ['전화하기 010-0000-0000', 'ghost', 'tel:01000000000'], ['카드 다시 복사', 'sub', ''],
-    ['상품 보고 바로 예약하기', 'ghost', shopHref(productPath(104))], ['처음으로', 'sub', '']], '설치: 버튼 그대로');
+  assert.deepEqual(r.ctas, [['카톡으로 접수하기', 'primary', ''], ['카드 다시 복사', 'sub', ''],
+    ['상품 보고 바로 예약하기', 'ghost', shopHref(productPath(104))], ['처음으로', 'sub', '']], '설치: 카톡·복사·상품(전화 없음)');
   assert.ok(r.copies === 1 && r.toasts.length === 1, '설치: 자동 복사·토스트 그대로');
-  // A/S 긴급: 전화가 먼저, 상품 버튼 없음 — 그대로
+  // A/S 긴급(누수): 카톡 접수가 주 버튼, 전화 우선 버튼 없음, 상품 버튼 없음
   r = card({ 분류: 'AS', 증상: '누수', 긴급: '예', 지역: '성남시' }); await tick();
   assert.equal(r.cards, 1, 'A/S: 접수 카드 그대로');
-  assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['전화하기 010-0000-0000', 'primary'], ['카톡으로 접수하기', 'ghost'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], 'A/S 긴급: 버튼 그대로');
+  assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카톡으로 접수하기', 'primary'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], 'A/S 긴급: 카톡 접수가 주 버튼(전화 없음)');
+  // 카카오 주소가 빔: 전화로 돌아가지 않고 복사 안내만
+  r = card({ 분류: 'AS', 증상: '누수', 긴급: '예', 지역: '성남시' }, { kakao: '' }); await tick();
+  assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카드 다시 복사', 'sub'], ['처음으로', 'sub']], '카카오 빔: 복사·처음으로만(전화 없음)');
+  assert.ok(r.bubbles.length === 1 && /복사/.test(r.bubbles[0]) && !/전화/.test(r.bubbles[0]), '카카오 빔: 복사 안내 말풍선');
+  assert.ok(!/ctaTel|chat__cta[^\n]*tel:|PHONE/.test(chat), '챗봇에 회사 전화 버튼·PHONE 참조가 없다');
   assert.ok(ctx.COPY.as_general.includes('「카톡으로 접수하기」'), 'A/S 말풍선 그대로');
 }
 
 // ── 화면(--dist): 빌드된 사례 페이지가 규칙대로 그려졌는지 ──────────
 // 카드 목록·순서 · 제목 · 배지·평형·'이 현장 실 수' · 7실 이상 줄 · 금액 0건 · 옛 문구 0건 · 자리(본문·사진·질문 뒤, 관련 안내 앞) · 쿠폰이 맨 끝
-// · 당부 한 줄(견적 문의 줄 앞 1개, 카드 없으면 0개) · 브랜드·공간 표기가 규칙 값과 조금 다른 사례
-let pages = 0, priced = 0, couponLast = 0;
+// · 당부 한 줄(본문·기록 칩 줄 앞 1개, 카드 없으면 0개) · 브랜드·공간 표기가 규칙 값과 조금 다른 사례
+// · 견적 문의는 맨 아래 CtaBand 하나(사례 글 안에는 7실 이상 줄만) · 위쪽 줄은 단지 기록 칩만, 칩이 없으면 줄도 없다(2026-12-17 대표)
+// · 사이트 전체 'tel:' — 회사 번호는 푸터·처리방침에만, 챗봇은 제조사 서비스센터 두 번호만(2026-12-17 대표)
+let pages = 0, priced = 0, couponLast = 0, chipPages = 0, telPages = 0;
 const notes = { two: 0, rest: 0 };   // 당부 쿠폰 말 — 2실 사례(없음) · 나머지(있음)
 if (process.argv.includes('--dist')) {
   const dir = new URL('../dist/cases/', import.meta.url);
@@ -588,8 +598,28 @@ if (process.argv.includes('--dist')) {
     const here = (block.match(/class="case-price__here"[^>]*>이 현장 실 수</g) ?? []).length;
     const wantHere = wantCards.filter((r) => r.same).length;
     const more = /data-chat-tree="install"[^>]*>\s*<span[^>]*>7실 이상/.test(block);
-    const asks = [...html.matchAll(/<p class="case-detail__ask"[^>]*>([^<]*)<\/p>/g)];
+    const asks = [...html.matchAll(/<div class="case-detail__ask"[^>]*>([\s\S]*?)<\/div>/g)];
     const where = `cases/${id}`;
+    // 견적 문의 — 맨 아래 CtaBand 버튼 하나. 사례 글(<article>) 안에는 상품 카드 묶음의 '7실 이상' 줄만 남는다. 전화 칩·위쪽 견적 문의 버튼 없음
+    const iArt = at('<article class="bd-section case-detail'), iBand = at('<section class="bd-section v2-cta');
+    const art = iArt < 0 ? '' : html.slice(iArt, html.indexOf('</article>', iArt));
+    const band = iBand < 0 ? '' : html.slice(iBand, html.indexOf('</section>', iBand));
+    if (!art) fails.push(`${where}: 사례 글(<article class="bd-section case-detail">)을 못 찾았다`);
+    const artAsk = art.replace(/<button[^>]*class="case-price__row"[\s\S]*?<\/button>/g, '');
+    const artBtns = artAsk.match(/<[a-z]+[^>]*data-chat-tree[^>]*>/g) ?? [];
+    if (artBtns.length) fails.push(`${where}: 사례 글 안에 문의 버튼 ${artBtns.length}개 — 견적 문의는 맨 아래 CtaBand 하나뿐 (${artBtns[0].slice(0, 80)})`);
+    if (/견적 문의/.test(artAsk.replace(/<[^>]+>/g, ' '))) fails.push(`${where}: 사례 글 안에 '견적 문의' 글자가 있다(7실 이상 줄 밖)`);
+    if (art.includes('tel:')) fails.push(`${where}: 사례 글 안에 전화(tel:) 링크가 있다`);
+    if (iBand < 0 || iBand < iArt || (band.match(/data-chat-tree=/g) ?? []).length !== 1 || !/>견적 문의</.test(band)) fails.push(`${where}: 사례 글 뒤 CtaBand 의 '견적 문의' 버튼이 하나가 아니다`);
+    if (band.includes('tel:') || band.includes('v2-cta__phone')) fails.push(`${where}: CtaBand 에 전화번호 줄이 있다`);
+    // 위쪽 줄 — 단지 기록 칩 하나만. 칩이 없으면 줄(div)을 그리지 않는다
+    const iChip = art.indexOf('class="case-detail__cta"');
+    if (iChip >= 0) {
+      const row = art.slice(iChip, art.indexOf('</div>', iChip));
+      const links = row.match(/<a\b[^>]*>/g) ?? [];
+      if (links.length !== 1 || !/href="\/cases\/apt\/[^"]+\/"/.test(links[0]) || !/기록 \d+건/.test(row) || /<button/.test(row)) fails.push(`${where}: 위쪽 줄에 단지 기록 칩 말고 다른 것이 있다 (${row.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)})`);
+      else chipPages++;
+    }
     // 표기가 조금 다른 값('LG전자'·'아파트 ' 등) — 카드 규칙은 글자가 같아야 붙어서, 다르면 카드가 조용히 빠진다
     const near = (v, exact, re) => !!v && !exact.includes(v) && re.test(v);
     if (job === '설치' && (near(brand, Object.keys(SITE_CONFIG.SHOP_INSTALL_COMBOS), /삼성|samsung|lg|엘지/i) || near(space, [...HOME_SPACES], /아파트|주택|빌라|오피스텔/))) fails.push(`${where}: 브랜드·공간 표기 '${brand}'·'${space}' 가 카드 규칙 값(삼성·LG / ${[...HOME_SPACES].join('·')})과 조금 다르다 — 표기를 맞추거나 규칙을 고친다`);
@@ -631,15 +661,21 @@ if (process.argv.includes('--dist')) {
     if (!coupon || !block.includes(`href="${coupon}" data-coupon="case"`)) fails.push(`${where}: 쿠폰 받기 링크(${coupon}, data-coupon="case")가 없다`);
     else if (!(iCoupon > iLast)) fails.push(`${where}: 쿠폰이 마지막 카드 뒤(맨 끝)에 있지 않다`);
     else couponLast++;
-    // 당부 한 줄 — 요약 표 아래, 견적 문의 줄·본문 앞에 하나
-    const wantAsk = caseNote(wantCards.find((r) => r.same)?.n, !!coupon);
-    if (asks.length !== 1) fails.push(`${where}: 당부 한 줄 ${asks.length}개 (기대 1)`);
-    else if (asks[0][1] !== wantAsk) fails.push(`${where}: 당부 한 줄이 다르다 — '${asks[0][1]}' (기대 '${wantAsk}')`);
-    else if (!(asks[0].index > at('class="case-detail__specs') && at('class="case-detail__cta') > asks[0].index && at('class="case-detail__body') > asks[0].index)) fails.push(`${where}: 당부 한 줄이 요약 표 아래·견적 문의 줄 앞에 있지 않다`);
+    // 당부 한 줄 — 요약 표 아래, 단지 기록 칩 줄(있을 때)·본문 앞에 하나
+    // 화면 글자를 줄 단위로 읽는다 — <br>·</p> 에서 끊고 태그를 뗀다. 기대: 두 줄 + 쿠폰 줄(있을 때 '시크릿 쿠폰'은 <strong>) 끝에 '맨 아래로 가기 ↓'
+    const note = caseNote(wantCards.find((r) => r.same)?.n, !!coupon);
+    const wantAsk = [...note.lines, `${note.coupon ? '시크릿 쿠폰도 있습니다. ' : ''}맨 아래로 가기 ↓`].join(' / ');
+    const askHtml = asks[0]?.[1] ?? '';
+    const gotAsk = askHtml.replace(/<br[^>]*>|<\/p>/g, '\n').replace(/<[^>]+>/g, '').split('\n').map((l) => l.trim()).filter(Boolean).join(' / ');
+    if (asks.length !== 1) fails.push(`${where}: 당부 ${asks.length}개 (기대 1)`);
+    else if (gotAsk !== wantAsk) fails.push(`${where}: 당부가 다르다 — '${gotAsk}' (기대 '${wantAsk}')`);
+    else if (note.coupon !== /<strong[^>]*>시크릿 쿠폰<\/strong>/.test(askHtml)) fails.push(`${where}: 당부 쿠폰 줄의 '시크릿 쿠폰' 강조(<strong>)가 ${note.coupon ? '없다' : '2실 사례에 있다'}`);
+    else if (!/<a[^>]*class="case-detail__ask-go"[^>]*href="#case-price-title"/.test(askHtml) || !block.includes('id="case-price-title"')) fails.push(`${where}: '맨 아래로 가기'가 상품 카드 제목(#case-price-title)으로 가지 않는다`);
+    else if (!(asks[0].index > at('class="case-detail__specs') && (at('class="case-detail__cta') < 0 || at('class="case-detail__cta') > asks[0].index) && at('class="case-detail__body') > asks[0].index)) fails.push(`${where}: 당부 한 줄이 요약 표 아래·기록 칩 줄·본문 앞에 있지 않다`);
     // 당부의 쿠폰 말은 따로 한 번 더 — '이 현장 실 수'가 2실인 사례는 없이(2실 판매가가 시크릿 쿠폰 최소 주문 금액보다 낮다, 2026-12-10 대표),
     // 나머지는 그대로. 위 기대 문장도 caseNote 로 만들어서, 그 규칙이 틀어지면 여기서 잡는다. 맨 끝 쿠폰 줄은 2실 사례에도 그대로 있다(위)
-    const two = wantCards.find((r) => r.same)?.n === MIN_ROOMS, ask = asks[0]?.[1] ?? '';
-    if (two ? ask.includes('쿠폰') : !ask.includes('있고, 시크릿 쿠폰도 있습니다')) fails.push(`${where}: 당부 — ${two ? '2실 사례에 쿠폰 말이 있다' : "'시크릿 쿠폰도 있습니다'가 없다"} ('${ask}')`);
+    const two = wantCards.find((r) => r.same)?.n === MIN_ROOMS, ask = gotAsk;
+    if (two ? ask.includes('쿠폰') : !ask.includes('시크릿 쿠폰도 있습니다')) fails.push(`${where}: 당부 — ${two ? '2실 사례에 쿠폰 말이 있다' : "'시크릿 쿠폰도 있습니다'가 없다"} ('${ask}')`);
     else notes[two ? 'two' : 'rest']++;
   }
   assert.ok(pages > 0, 'dist 에 사례 상세 화면이 없다');
@@ -654,9 +690,39 @@ if (process.argv.includes('--dist')) {
     }
   }
   if (inline.length) fails.push(`dist HTML ${inline.length}개의 인라인 <script>에 정규식 '(?<' (예: ${inline.slice(0, 3).join(', ')}) — iOS 16.4 전 사파리에서 그 스크립트가 멈춘다`);
+  // 'tel:' — 회사 번호 링크는 푸터(<footer>)·처리방침(/privacy/)에만. 그 밖에 남는 건 Base 의 phone_click 집계 한 줄(indexOf('tel:'))뿐
+  const company = SITE_CONFIG.PHONE.replace(/\D/g, '');
+  for (const f of readdirSync(dist, { recursive: true }).filter((f) => f.endsWith('.html'))) {
+    const html = readFileSync(new URL(f, dist), 'utf8');
+    if (!html.includes('tel:')) continue;
+    const foot = [...html.matchAll(/<footer\b[\s\S]*?<\/footer>/g)].map((m) => [m.index, m.index + m[0].length]);
+    const privacy = f.split(sep).join('/') === 'privacy/index.html';
+    let bad = '';
+    for (const m of html.matchAll(/tel:/g)) {
+      const near = html.slice(Math.max(0, m.index - 30), m.index + 30);
+      if (html.startsWith("indexOf('tel:')", m.index - 9)) continue;   // phone_click 집계(Base.astro) — 링크가 아니다
+      const link = html.startsWith(`href="tel:${company}"`, m.index - 6);
+      if (link && (privacy || foot.some(([a, b]) => m.index > a && m.index < b))) { telPages++; continue; }
+      bad = near.replace(/\s+/g, ' ');
+      break;
+    }
+    if (bad) fails.push(`dist/${f}: 'tel:' 이 푸터·처리방침 밖에 있다 (…${bad}…) — 전화는 푸터 사업자 정보와 처리방침에만`);
+  }
+  // 브라우저 스크립트(dist/_astro) — 'tel:' 은 챗봇의 제조사 서비스센터 두 번호(tel:"…")와 그 칩을 만드는 한 줄(`tel:${…}`)만. 회사 번호는 어디에도 없다
+  const centers = [];
+  for (const f of readdirSync(js).filter((f) => f.endsWith('.js'))) {
+    const src = readFileSync(new URL(f, js), 'utf8');
+    if (company && src.includes(company)) fails.push(`dist/_astro/${f}: 회사 전화번호(${SITE_CONFIG.PHONE})가 스크립트에 있다 — 챗봇·버튼에 전화를 다시 넣었다`);
+    for (const m of src.matchAll(/tel:/g)) {
+      const q = src.slice(m.index + 4).match(/^"(\d+)"/);
+      if (q) centers.push(q[1]);
+      else if (!(f.startsWith('Chatbot') && src.startsWith('`tel:${', m.index - 1))) fails.push(`dist/_astro/${f}: 'tel:' (…${src.slice(Math.max(0, m.index - 40), m.index + 30)}…) — 챗봇 서비스센터 번호 말고 전화 링크가 있다`);
+    }
+  }
+  if (centers.sort().join() !== '15447777,15883366') fails.push(`dist/_astro: 챗봇 'tel:' 번호가 서비스센터 두 개(삼성 1588-3366·LG 1544-7777)가 아니다 — ${centers.join(', ') || '없음'}`);
 }
 
-const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 상품 카드 ${priced}개(당부 쿠폰 말: 2실 ${notes.two}개 없음 · 나머지 ${notes.rest}개 있음, 쿠폰 줄 맨 끝 ${couponLast}개)` : ''}`;
+const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 상품 카드 ${priced}개(당부 쿠폰 말: 2실 ${notes.two}개 없음 · 나머지 ${notes.rest}개 있음, 쿠폰 줄 맨 끝 ${couponLast}개), 견적 문의는 CtaBand 하나(기록 칩 줄 ${chipPages}개 · 없음 ${pages - chipPages}개), 회사 전화 링크는 푸터·처리방침 ${telPages}곳만` : ''}`;
 if (fails.length) {
   console.error(fails.slice(0, 30).map((f) => `  FAIL ${f}`).join('\n') + (fails.length > 30 ? `\n  … 외 ${fails.length - 30}건` : '') + `\n  (검사한 범위: ${scope})`);
   process.exit(1);
