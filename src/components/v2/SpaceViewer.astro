@@ -5,6 +5,8 @@
 // 휴대폰 '직접 둘러보기' 잠금은 걷었다(2026-10-02 대표: 첫 탭이 안 먹고 켜지면 스크롤이 갇힘). 뷰어가 세로 스와이프는 페이지로,
 // 가로 드래그만 회전으로 받는다(house·office·commercial.html embed 의 touch-action: pan-y).
 // 탭이 둘 이상이면 같은 iframe 의 src 만 바꾼다 — 뷰어를 여러 개 동시에 띄우지 않는다(WebGL 컨텍스트).
+// WebGL 이 없으면(lib/webgl.ts) 섹션째 숨긴다(data-gl) — 숨은 칸의 lazy iframe 은 받지 않는다(2026-12-17)
+import { GL_PROBE } from '../../lib/webgl';
 interface View { label: string; src: string; title: string }
 interface Props {
   id: string;
@@ -20,7 +22,8 @@ const NOTE = '실제 시공사례를 기반으로 제작한 3D 예시입니다.'
 const isHouse = (src: string) => src.startsWith('/3d/house.html');
 const poster = views.some((v) => isHouse(v.src));
 ---
-<section class:list={['bd-section', 'space3d', `space3d--${tone}`]} id={id} data-space3d>
+<script is:inline set:html={GL_PROBE}></script>
+<section class:list={['bd-section', 'space3d', `space3d--${tone}`]} id={id} data-space3d data-gl>
   <div class="bd-container">
     <div class="space3d__bar">
         {views.length > 1 && (
@@ -86,6 +89,7 @@ const poster = views.some((v) => isHouse(v.src));
 
 <script>
   for (const root of document.querySelectorAll<HTMLElement>('[data-space3d]')) {
+    if (!(window as any).__gl) break;   // WebGL 이 없다 — 섹션째 숨어 있다. 기다리기·실패 문구를 돌리지 않는다
     const stage = root.querySelector<HTMLElement>('.space3d__stage')!;
     let frame = stage.querySelector('iframe')!;
     let src = frame.getAttribute('src')!;   // 지금 탭의 뷰어 — 다시 불러오기가 쓴다

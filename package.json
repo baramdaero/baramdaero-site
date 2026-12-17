@@ -13,6 +13,7 @@
     "test:seo": "node scripts/check-seo.mjs",
     "test:press": "node scripts/check-press.mjs",
     "test:commercial": "node scripts/check-commercial.mjs",
+    "test:nogl": "node scripts/check-3d-nogl.mjs",
     "case:new": "node scripts/new-case.mjs",
     "test:case": "node scripts/new-case.mjs --selfcheck",
     "test:rhythm": "astro build && node scripts/check-design-rhythm.mjs",
