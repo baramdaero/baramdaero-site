@@ -3,6 +3,7 @@
 // 뷰어는 public/3d/parts/ 의 공개 사본(내부 근거·출처 문구를 비운 빌드)이다.
 // 한 화면에 한 대만 두는 이유: 두 대를 나란히 놓으면 부품 이름표가 겹쳐 읽히지 않는다.
 // 클래스는 ex- 접두사로 다른 섹션과 분리한다.
+import { GL_PROBE } from '../../lib/webgl';
 interface Item {
   /** 탭에 쓰는 짧은 이름 (예: "삼성 1Way") */
   label: string;
@@ -49,9 +50,12 @@ const titleLines = Array.isArray(title) ? title : [title];
 const bodyLines = (Array.isArray(body) ? body : [body]).filter(Boolean);
 const hasPhoto = items.some((it) => (it.photos?.length ?? 0) > 0);
 const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
+// WebGL 이 없으면(lib/webgl.ts) 3D 와 거기 딸린 탭·사진 토글·캡션·사진 출처를 숨긴다(data-gl, 2026-12-17). 한 줄 설명이 없는 섹션은 제목만 남으니 섹션째
+const glAll = bodyLines.length === 0 || undefined;
 ---
+<script is:inline set:html={GL_PROBE}></script>
 {items.length > 0 && (
-  <section class:list={['bd-section', 'ex-sec', tone === 'mist' && 'ex-sec--mist', tone === 'clear' && 'ex-sec--clear']} id={id}>
+  <section class:list={['bd-section', 'ex-sec', tone === 'mist' && 'ex-sec--mist', tone === 'clear' && 'ex-sec--clear']} id={id} data-gl={glAll}>
     <div class="bd-container">
       <Card {...cardProps}>
       {/* 머리 — 라벨 · 제목 · 한 줄(홈 회사소개와 같은 .br-sec-* , 2026-10-01) */}
@@ -67,7 +71,7 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
       })}</p>}
 
       {tabMode && (
-      <div class="ex-tabs br-reveal" role="tablist" aria-label="기종 선택">
+      <div class="ex-tabs br-reveal" role="tablist" aria-label="기종 선택" data-gl>
         {items.map((it, i) => (
           <button
             type="button" role="tab" class="ex-tab"
@@ -78,7 +82,7 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
       </div>
       )}
 
-      <div class:list={['ex-row', 'br-reveal', hasPhoto && 'ex-row--split']}>
+      <div class:list={['ex-row', 'br-reveal', hasPhoto && 'ex-row--split']} data-gl>
         {hasPhoto && photoSwitch && (
           <div class="ex-photos" role="radiogroup" aria-label="제조사 선택">
             {/* 토글은 photos[0] 이 있는 항목만 — 버튼의 data-ex-pick 이 items 순번이다 */}
@@ -125,9 +129,9 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
       </div>
 
       {/* 토글 모드에선 뷰어 머리글이 같은 모델·용량을 이미 보여 준다 — 캡션은 화면에서 숨기고 값만 갱신한다 */}
-      <p class:list={['ex-cap', photoSwitch && 'ex-cap--hidden']} id={`${id}-cap`}>{items[0].caption ?? ''}</p>
+      <p class:list={['ex-cap', photoSwitch && 'ex-cap--hidden']} id={`${id}-cap`} data-gl>{items[0].caption ?? ''}</p>
       {/* 제품 사진 출처만 — 3D 를 어떻게 그렸는지·어디가 추정인지 같은 변명 투 안내는 두지 않는다(2026-10-12 대표) */}
-      {photoNote && <p class="ex-note">{photoNote}</p>}
+      {photoNote && <p class="ex-note" data-gl>{photoNote}</p>}
       </Card>
     </div>
   </section>
@@ -147,6 +151,7 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
     // 여기서 반환하면 자동 재생(IntersectionObserver)·로드 실패 안내(armFail)까지 같이 죽는다.
     // tabs.forEach 는 빈 배열에서 no-op 이고 pick() 은 탭 핸들러에서만 불린다.
     if (!frame) return;
+    if (!window.__gl) { frame.remove(); return; }   // WebGL 이 없다 — 칸이 숨어 있다. iframe 을 받지도, 실패 문구를 내지도 않는다
     const FAIL_MS = 15000;                 // three.js CDN 이 막히면 뷰어 스크립트 자체가 실행되지 않는다
     let ready = false, seen = false, played = false, failTimer = 0, loadTimer = 0;
 

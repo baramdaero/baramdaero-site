@@ -2,16 +2,17 @@
 // S1 히어로(3D) — 아파트·상업공간·오피스 3D 구성도(탭 이름 2026-10-01 대표). 2026-09-18 영상 히어로(Hero.astro)에서 교체.
 // 뷰어는 public/3d/ 의 공개 사본(근거·가정 문구를 비운 것)이다.
 // 클래스는 h3- 접두사로 다른 섹션과 분리한다(도크 목록을 JS 가 만들어서 전역 스타일로 둔다).
+// 집 3D iframe 은 스크립트가 만든다 — WebGL 이 없으면 만들지 않고 집 그림만 둔다(2026-12-17, lib/webgl.ts). 스크립트가 없을 때도 그림만 보인다
+import { GL_PROBE } from '../../lib/webgl';
 ---
 <script is:inline>document.documentElement.classList.add('h3js');</script>
-<noscript><style>.h3-stage iframe { display: none !important; }</style></noscript>
+<script is:inline set:html={GL_PROBE}></script>
   <section class="h3-hero" id="hero" aria-labelledby="hero-title">
     <div class="h3-stage" id="stage">
       <picture class="h3-poster" aria-hidden="true">
         <source media="(max-width: 600px)" srcset="/3d/poster-house-portrait.webp">
         <img src="/3d/poster-house-wide.webp" alt="아파트 시스템에어컨과 천장 배관을 보여주는 3D 구성도" decoding="async">
       </picture>
-      <iframe id="f-house" src="/3d/house.html?embed" title="3D 구성도 · 아파트" tabindex="-1"></iframe>
     </div>
 
     <p class="h3-kicker h3-wrap"><span class="nb">시스템에어컨 설치</span> · <span class="nb">분해세척</span> · <span class="nb">관리</span></p>
@@ -35,7 +36,7 @@
       <button class="h3-spot h3-topbtn" id="topBtn" type="button" aria-pressed="false" hidden>배관 보기</button>
     </div>
 
-    <button class="h3-invite h3-glass" id="invite" type="button">
+    <button class="h3-invite h3-glass" id="invite" type="button" data-gl>
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M5 3l14 8-6.2 1.8L10.4 19 5 3z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
       </svg>
@@ -55,10 +56,10 @@
 
       <div class="h3-dock h3-glass" id="dock">
         <div class="h3-dock__row h3-dock__row--top">
-          <div class="h3-spaces" role="group" aria-label="공간 선택" id="spaces"></div>
+          <div class="h3-spaces" role="group" aria-label="공간 선택" id="spaces" data-gl></div>
           <p class="h3-disclaimer">실제 시공사례를 기반으로 제작한 3D 예시입니다.</p>
         </div>
-        <div class="h3-dock__row h3-dock__row--go">
+        <div class="h3-dock__row h3-dock__row--go" data-gl>
           <div class="h3-here" id="here" hidden>
             <button class="h3-back" id="back" type="button">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -69,7 +70,7 @@
           <div class="h3-spots" id="spots" role="group" aria-label="공간 목록"></div>
         </div>
       </div>
-      <p class="h3-note" id="hint" role="status">구성도에서 공간이나 에어컨을 누르면 그 시점으로 이동합니다</p>
+      <p class="h3-note" id="hint" role="status" data-gl>구성도에서 공간이나 에어컨을 누르면 그 시점으로 이동합니다</p>
     </div>
     <p class="h3-sr-only" id="live" aria-live="polite"></p>
   </section>
@@ -81,7 +82,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const hero = $('hero'), headIn = $('headIn'), dock = $('dock'), stage = $('stage');
   const wide = matchMedia('(min-width: 1024px)'), reduced = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width: 760px)'), coarse = matchMedia('(pointer: coarse)');
-  const frames = { house: $('f-house') };
+  const frames = {};
   const VIEWERS = [...new Set(SPACES.map(s => s.viewer))];   // house · commercial(상가) · office(오피스)
   const st = { space: 'house', viewer: 'house', ready: {}, failed: {}, entries: {}, bldKey: {}, pendingKey: null, dipTimer: 0, room: null, notice: '', pick: {}, floor: {}, going: {}, level: {}, roofSub: {}, zoom: {}, top: {}, houseAt: 0, leaving: false }; // top: 그 건물의 층(아파트는 그 방)을 위에서 보는 중인가(뷰어가 알려 준다) · leaving: '전체 보기'를 눌러 방에서 나가는 중(도크는 바로 칩 줄로)
   const FAIL_MSG = '3D 구성도를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.';
@@ -554,10 +555,12 @@
     renderDock();
   }
 
+  // WebGL 이 없으면(lib/webgl.ts) 3D 는 다시 불러와도 안 뜬다 — 집 그림 한 장만. iframe·기다리는 타이머·실패 문구·탭·칩·안내 판 없이(누를 것은 [data-gl] 로 CSS 가 숨긴다)
+  if (!window.__gl) { showPoster(); return; }
   phone.addEventListener?.('change', () => renderDock()); // 가로·세로를 돌리면 막대/도크 모양이 바뀐다
   renderSpaces();
   renderDock();
-  armTimeout('house');
+  ensureFrame('house');
 })();
 </script>
 
