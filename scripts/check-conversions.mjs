@@ -2,13 +2,14 @@
 // 실행: npm run test:conv
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { SITE_CONFIG } from '../src/config.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const base = read('src/layouts/Base.astro');
 const body = base.match(/<script is:inline define:vars=\{\{ gaId:[^\n]*>\n([\s\S]*?)<\/script>/)?.[1];
 assert.ok(body, 'Base.astro 의 GA 스크립트를 찾지 못했다');
 
-const PHONE = '01054215338';
+const PHONE = SITE_CONFIG.PHONE.replace(/\D/g, ''); // 번호는 config.js 한 곳에서만 읽는다
 const KAKAO = 'https://pf.kakao.com/_TEST';
 function boot(hostname) {
   const events = [];
@@ -53,8 +54,8 @@ const one = (opts, name, where) => {
   assert.equal(got.length, 1, JSON.stringify(opts));
   assert.deepEqual(got[0], ['event', name, { cta_location: where, transport_type: 'beacon' }]);
 };
-one({ href: 'tel:010-5421-5338' }, 'phone_click', 'page');
-one({ href: 'tel:01054215338', chat: true }, 'phone_click', 'chatbot');
+one({ href: `tel:${SITE_CONFIG.PHONE}` }, 'phone_click', 'page');
+one({ href: `tel:${PHONE}`, chat: true }, 'phone_click', 'chatbot');
 one({ href: `${KAKAO}/chat` }, 'kakao_open', 'page');
 one({ href: KAKAO }, 'kakao_open', 'page');
 one({ kakao: true, chat: true }, 'kakao_open', 'chatbot');
