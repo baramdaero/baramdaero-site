@@ -4,6 +4,19 @@
 // 클래스는 h3- 접두사로 다른 섹션과 분리한다(도크 목록을 JS 가 만들어서 전역 스타일로 둔다).
 // 집 3D iframe 은 스크립트가 만든다 — WebGL 이 없으면 만들지 않고 집 그림만 둔다(2026-12-17, lib/webgl.ts). 스크립트가 없을 때도 그림만 보인다
 import { GL_PROBE } from '../../lib/webgl';
+
+// WebGL 이 없는 손님에게만 — '3D로 보는 방법' 팝업의 절차(2026-12-21 대표). 메뉴 이름은 확인한 것만 적는다:
+//   크롬 = 크롬 159 한국어 설정 화면(chrome://settings/system), 엣지 = learn.microsoft.com 한국어 문서의 이름·주소.
+//   웨일·사파리·휴대폰·앱 안 브라우저는 확인하지 못했거나 켜는 곳이 없어 other(다른 브라우저로 열기)로 간다
+const site = new URL(Astro.site!).origin;
+const GL_GUIDES = [
+  { key: 'chrome', lead: '크롬 설정에서 그래픽 가속을 켭니다.', copy: 'chrome://settings/system',
+    steps: ['아래 주소를 복사해 새 탭 주소창에 붙여 넣습니다.', '‘가능한 경우 그래픽 가속 사용’을 켭니다.', '옆에 나오는 ‘다시 시작’을 누릅니다.'] },
+  { key: 'edge', lead: '엣지 설정에서 그래픽 가속을 켭니다.', copy: 'edge://settings/system',
+    steps: ['아래 주소를 복사해 새 탭 주소창에 붙여 넣습니다.', '‘사용 가능한 경우 그래픽 가속 사용’을 켭니다.', '엣지를 모두 닫고 다시 엽니다.'] },
+  { key: 'other', lead: '다른 브라우저로 열어 봅니다.', copy: site,
+    steps: ['아래 주소를 복사합니다.', '크롬 · 엣지 · 사파리 중 지금과 다른 브라우저를 엽니다.', '주소창에 붙여 넣고 엽니다.'] },
+];
 ---
 <script is:inline>document.documentElement.classList.add('h3js');</script>
 <script is:inline set:html={GL_PROBE}></script>
@@ -50,6 +63,33 @@ import { GL_PROBE } from '../../lib/webgl';
       <button class="br-pill" id="retry" type="button">다시 불러오기</button>
     </div>
 
+    {/* WebGL 이 없을 때만 스크립트가 보인다(맨 아래 __gl 분기) — 실패 판과 같은 자리·재질. 팝업은 누를 때만 연다 */}
+    <div class="h3-failbox h3-glass h3-glbox" id="glBox" data-nosnippet hidden>
+      <p>3D 도면이 <span class="nb">나오지 않으신가요?</span></p>
+      <button class="br-pill" id="glBtn" type="button" aria-haspopup="dialog">3D로 보는 방법</button>
+    </div>
+    <dialog class="h3-gldlg" id="glDlg" aria-labelledby="glDlgT">
+      <div class="h3-gldlg__in" data-nosnippet>
+        <form class="h3-gldlg__top" method="dialog">
+          <h2 id="glDlgT">3D로 보는 방법</h2>
+          <button class="br-pill">닫기</button>
+        </form>
+        {GL_GUIDES.map(g => (
+          <div id={`gl-${g.key}`} hidden>
+            <p>{g.lead}</p>
+            <ol>
+              {g.steps.map((t, i) => (
+                <li>{t}{i === 0 && <span class="h3-gldlg__copy"><code>{g.copy}</code><button class="br-pill" type="button" data-copy>주소 복사</button></span>}</li>
+              ))}
+            </ol>
+          </div>
+        ))}
+        <p class="h3-gldlg__end">그래도 나오지 않으면 3D를 지원하지 않는 기기일 수 있습니다.</p>
+        <label class="h3-gldlg__today"><input type="checkbox" id="glToday"> 오늘 하루 보지 않기</label>
+        <p class="h3-sr-only" id="glCopied" role="status"></p>
+      </div>
+    </dialog>
+
     <div class="h3-spacer" aria-hidden="true"></div>
 
     <div class="h3-dock-wrap h3-wrap" id="dockWrap">
@@ -83,6 +123,7 @@ import { GL_PROBE } from '../../lib/webgl';
   const hero = $('hero'), headIn = $('headIn'), dock = $('dock'), stage = $('stage');
   const wide = matchMedia('(min-width: 1024px)'), reduced = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width: 760px)'), coarse = matchMedia('(pointer: coarse)');
   const frames = {};
+  const tip = window.__gl ? $('invite') : $('glBox'); // 도면(그림) 위에 놓이는 판 — 이 아래부터 그린다
   const VIEWERS = [...new Set(SPACES.map(s => s.viewer))];   // house · commercial(상가) · office(오피스)
   const st = { space: 'house', viewer: 'house', ready: {}, failed: {}, entries: {}, bldKey: {}, pendingKey: null, dipTimer: 0, room: null, notice: '', pick: {}, floor: {}, going: {}, level: {}, roofSub: {}, zoom: {}, top: {}, houseAt: 0, leaving: false }; // top: 그 건물의 층(아파트는 그 방)을 위에서 보는 중인가(뷰어가 알려 준다) · leaving: '전체 보기'를 눌러 방에서 나가는 중(도크는 바로 칩 줄로)
   const FAIL_MSG = '3D 구성도를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.';
@@ -108,8 +149,8 @@ import { GL_PROBE } from '../../lib/webgl';
     const m = viewer !== 'house'
       ? { l: 0, r: 0, t: Math.max(hdr + 8, upB), b }       // 건물 — 문구·안내 판이 없으니 헤더 아래 전부
       : wide.matches
-      ? { l: Math.round(hi.right - hr.left + 32), r: 0, t: Math.max(hdr, Math.round($('invite').getBoundingClientRect().bottom - hr.top + 16) || TIP_BAND), b } // 오른쪽은 뷰어가 빈 영역 폭의 8%를 여백으로 둔다
-      : { l: 0, r: 0, t: Math.round(Math.max(hi.bottom, $('invite').getBoundingClientRect().bottom) - hr.top + 12), b }; // 좁은 화면: 안내 버튼 아래부터
+      ? { l: Math.round(hi.right - hr.left + 32), r: 0, t: Math.max(hdr, Math.round(tip.getBoundingClientRect().bottom - hr.top + 16) || TIP_BAND), b } // 오른쪽은 뷰어가 빈 영역 폭의 8%를 여백으로 둔다
+      : { l: 0, r: 0, t: Math.round(Math.max(hi.bottom, tip.getBoundingClientRect().bottom) - hr.top + 12), b }; // 좁은 화면: 안내 버튼 아래부터
     return { type: 'inset', ...m, rt: hdr, rb: b };
   }
   const lastInset = {};
@@ -124,7 +165,7 @@ import { GL_PROBE } from '../../lib/webgl';
     }
   }
   const ro = new ResizeObserver(() => sendInset());
-  for (const el of [hero, headIn, dock, $('invite'), document.querySelector('.h3-kicker')].filter(Boolean)) ro.observe(el);
+  for (const el of [hero, headIn, dock, tip, document.querySelector('.h3-kicker')].filter(Boolean)) ro.observe(el);
 
   function ensureFrame(viewer, key = st.space) {
     if (frames[viewer]) return frames[viewer];
@@ -556,7 +597,42 @@ import { GL_PROBE } from '../../lib/webgl';
   }
 
   // WebGL 이 없으면(lib/webgl.ts) 3D 는 다시 불러와도 안 뜬다 — 집 그림 한 장만. iframe·기다리는 타이머·실패 문구·탭·칩·안내 판 없이(누를 것은 [data-gl] 로 CSS 가 숨긴다)
-  if (!window.__gl) { showPoster(); return; }
+  // 대신 '3D 도면이 나오지 않으신가요?' 한 줄과 '3D로 보는 방법' 팝업(2026-12-21 대표). <dialog> 를 모르는 옛 브라우저에는 그림만
+  if (!window.__gl) {
+    showPoster();
+    const dlg = $('glDlg'), ua = navigator.userAgent;
+    if (!dlg.showModal) return;
+    const kind = /Mobi|Android|Whale\/|OPR\/|SamsungBrowser/.test(ua) ? 'other' : /Edg\//.test(ua) ? 'edge' : /Chrome\//.test(ua) ? 'chrome' : 'other';
+    $('gl-' + kind).hidden = false;
+    // '오늘 하루 보지 않기' — 손님 기기의 날짜 하나만 적는다(상단 띠 닫기 bd_coupon_closed 와 같은 방식). 저장소가 막혀도 안내는 나온다
+    const KEY = 'bd_3dguide_closed', today = () => new Date().toDateString();
+    try { if (localStorage.getItem(KEY) === today()) return; } catch (err) {}
+    $('glBox').hidden = false;
+    $('glBtn').addEventListener('click', () => dlg.showModal());
+    dlg.addEventListener('close', () => { // 닫기 버튼 · ESC · 바깥 누르기가 모두 여기로 온다
+      let to = $('glBtn'); // 사파리는 누른 버튼에 초점을 주지 않아 직접 돌려준다
+      if ($('glToday').checked) {
+        $('glBox').hidden = true;
+        try { localStorage.setItem(KEY, today()); } catch (err) {}
+        to = $('hero-title'); to.tabIndex = -1; // 버튼이 사라졌으니 바로 앞의 제목으로 — 초점이 문서 처음으로 튀지 않게
+      }
+      to.focus({ preventScroll: true });
+    });
+    let down = null; // 안에서 글자를 끌어 고르다 밖에서 뗀 것은 닫지 않는다
+    dlg.addEventListener('pointerdown', e => { down = e.target; });
+    dlg.addEventListener('click', async e => {
+      if (e.target === dlg && down === dlg) return dlg.close(); // 안쪽은 __in 이 꽉 채운다 — dialog 자신이 눌리면 바깥
+      const b = e.target.closest('[data-copy]');
+      if (!b) return;
+      const addr = b.previousElementSibling;
+      let ok = true;
+      try { await navigator.clipboard.writeText(addr.textContent); }
+      catch (err) { getSelection().selectAllChildren(addr); ok = document.execCommand('copy'); } // 막힌 곳(앱 안 브라우저 등): 주소를 골라 둔다
+      b.textContent = ok ? '복사됨' : '직접 복사';
+      $('glCopied').textContent = ok ? '주소를 복사했습니다' : '주소를 선택했습니다. 직접 복사해 주세요.';
+    });
+    return;
+  }
   phone.addEventListener?.('change', () => renderDock()); // 가로·세로를 돌리면 막대/도크 모양이 바뀐다
   renderSpaces();
   renderDock();
@@ -697,6 +773,34 @@ import { GL_PROBE } from '../../lib/webgl';
 .h3-failbox p { margin: 0; }
 .h3-hero[data-fail] .h3-invite { display: none; }
 @media (min-width: 1024px) { .h3-failbox { position: absolute; z-index: 2; top: var(--kick-c, 103px); right: var(--h3-gutter); margin: 0; max-width: 26em; translate: 0 -24px; } }
+/* WebGL 이 없을 때의 안내 한 줄 — 실패 판 모양에 버튼을 옆에 */
+.h3-glbox { grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.h3-glbox p { text-wrap: balance; }
+.h3-glbox .br-pill { padding-inline: 14px; white-space: nowrap; }
+@media (max-width: 480px) { .h3-glbox { width: auto; margin-left: var(--h3-gutter); } } /* 휴대폰: 제목과 왼쪽 선을 맞춘다 */
+@media (min-width: 1024px) { .h3-glbox { max-width: none; translate: 0 -50%; } }
+/* 팝업 — 누를 때만 열린다. 스프링으로 떠오르고(DESIGN.md §4), allow-discrete 를 모르는 브라우저는 바로 여닫힌다 */
+.h3-gldlg {
+  width: min(440px, 100% - 32px); max-height: calc(100% - 32px); margin: auto; padding: 0; border: 0; border-radius: var(--radius);
+  background: var(--br-base); color: var(--br-ink); overscroll-behavior: contain;
+  opacity: 0; transform: translateY(12px);
+  transition: transform var(--dur-spring-out) var(--ease-spring-out), opacity var(--dur-ui) ease, display var(--dur-spring-out) allow-discrete, overlay var(--dur-spring-out) allow-discrete;
+}
+.h3-gldlg:not([open]) { display: none; }
+.h3-gldlg[open] { opacity: 1; transform: none; transition: transform var(--dur-spring) var(--ease-spring), opacity var(--dur-ui) ease; }
+@starting-style { .h3-gldlg[open] { opacity: 0; transform: translateY(12px); } }
+.h3-gldlg::backdrop { background: color-mix(in srgb, var(--br-teal-deep) 56%, transparent); }
+.h3-gldlg__in { padding: 20px; font-size: 15px; line-height: 1.6; }
+.h3-gldlg__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.h3-gldlg__top h2 { font-size: 22px; line-height: 1.3; }
+.h3-gldlg ol { display: grid; gap: 12px; margin: 16px 0; padding-left: 1.4em; }
+.h3-gldlg li::marker { color: var(--br-ink-sub); font-weight: 700; }
+.h3-gldlg__copy { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 4px 4px 4px 12px; border: 1px solid var(--br-line); border-radius: 10px; }
+.h3-gldlg__copy code { min-width: 0; overflow-wrap: anywhere; font: inherit; font-size: 14px; user-select: all; }
+.h3-gldlg__copy .br-pill { flex: none; min-width: 88px; justify-content: center; padding-inline: 12px; }
+.h3-gldlg__end { text-wrap: balance; font-size: 14px; color: var(--br-ink-sub); }
+.h3-gldlg__today { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 16px 0 -12px; border-top: 1px solid var(--br-line); padding-top: 4px; font-size: 14px; cursor: pointer; }
+.h3-gldlg__today input { width: 18px; height: 18px; margin: 0; accent-color: var(--br-teal); cursor: inherit; }
 /* 업종 한 줄 — 헤더 바로 아래. 제목 위 빈 띠가 첫 화면에서 가장 먼저 눈이 가는 자리다. */
 .h3-kicker {
   position: relative; z-index: 1;
