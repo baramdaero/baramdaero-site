@@ -3,6 +3,7 @@
 //   ① lib/webgl.ts 의 측정: 없으면 __gl=false + <html class="nogl">, 있으면 잰 컨텍스트를 바로 놓는다, 한 페이지에서 한 번만
 //   ② 홈 Hero3D: 없으면 iframe 을 만들지 않고 집 그림만 — 20초가 지나도 실패 문구·'불러오는 중'이 없다. 있으면 예전 그대로(iframe → 2.5초 그림 → 15초 문구)
 //   ②-2 '3D로 보는 방법' 안내: 없을 때만 보이고, 팝업은 눌러야 열리며, 브라우저에 맞는 절차 하나만 나온다
+//   ②-3 '오늘 하루 보지 않기': 체크하고 닫으면 그날만 숨는다. 저장소가 막혀도 안내는 나온다
 //   ③ 분해 3D(Exploded): 없으면 iframe 을 떼어 받지 않는다
 //   ④ 3D 칸에 data-gl 이 붙고, 전역 CSS 가 .nogl [data-gl] 을 숨긴다(/commercial/·/install/ 은 섹션째)
 import { readFileSync, readdirSync } from 'node:fs';
@@ -23,7 +24,8 @@ const EXPLODED = scriptWith(home, 'const id = "home-exploded"');
 
 const GUIDES = ['gl-chrome', 'gl-edge', 'gl-other'];
 
-function makeEnv({ gl, ua = '' }) {
+// store: localStorage 대신 쓰는 Map(null 이면 막힌 저장소 — 읽기만 해도 던진다) · day: 손님 기기 날짜
+function makeEnv({ gl, ua = '', store = new Map(), day = '2026-12-21' }) {
   let now = 0, seq = 0; const timers = [];
   const el = (tag = 'div', id = '') => {
     const attrs = new Map(), cls = new Set(), on = {};
@@ -63,6 +65,11 @@ function makeEnv({ gl, ua = '' }) {
     clearTimeout: (id) => { const k = timers.findIndex((t) => t.id === id); if (k >= 0) timers.splice(k, 1); },
     requestAnimationFrame: (fn) => ctx.setTimeout(() => fn(now), 16),
   };
+  Object.defineProperty(ctx, 'localStorage', { get() {
+    if (!store) throw new Error('SecurityError');
+    return { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); } };
+  } });
+  ctx.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [`${day}T12:00:00`])); } };
   ctx.window = ctx;
   vm.createContext(ctx);
   const run = (code) => vm.runInContext(code, ctx);
@@ -145,6 +152,25 @@ for (const [ua, want] of [
   assert.ok(btn.focused, '닫히면 초점이 버튼으로 돌아온다');
 }
 
+// ②-3 '오늘 하루 보지 않기'
+{
+  const visit = (o) => { const e = makeEnv({ gl: null, ...o }); e.run(PROBE); e.run(HERO); e.advance(20000); return e; };
+  const shut = (e, check) => { e.$('glBtn').fire('click'); e.$('glToday').checked = check; e.$('glDlg').close(); };
+  const store = new Map();
+  let e = visit({ store });
+  shut(e, false);
+  assert.ok(!e.$('glBox').hidden && store.size === 0, '체크하지 않고 닫으면 안내가 남고 아무것도 적지 않는다');
+  shut(e, true);
+  assert.ok(e.$('glBox').hidden, '체크하고 닫으면 안내가 바로 사라진다');
+  assert.ok('poster' in e.$('hero').dataset, '집 그림은 그대로');
+  assert.ok(e.$('hero-title').focused && e.$('hero-title').tabIndex === -1, '버튼이 사라지면 초점은 제목으로');
+  assert.deepEqual([...store], [['bd_3dguide_closed', new Date('2026-12-21T12:00:00').toDateString()]], '날짜 하나만 적는다');
+  e = visit({ store }); assert.ok(e.$('glBox').hidden && 'poster' in e.$('hero').dataset, '같은 날 다시 오면 그림만');
+  e = visit({ store, day: '2026-12-22' }); assert.ok(!e.$('glBox').hidden, '다음 날이면 다시 나온다');
+  e = visit({ store: null }); assert.ok(!e.$('glBox').hidden, '저장소가 막혀도 안내가 나온다');
+  shut(e, true); assert.ok(e.$('glBox').hidden, '저장소가 막혀도 오류 없이 그 화면에서는 사라진다');
+}
+
 // ③ 분해 3D
 for (const [gl, kept] of [[null, false], ['webgl', true]]) {
   const e = makeEnv({ gl });
@@ -170,6 +196,8 @@ assert.doesNotMatch(home, /<iframe[^>]*f-house/, '홈 집 3D iframe 은 마크�
 for (const id of ['invite', 'spaces', 'hint']) assert.match(home, new RegExp(`id="${id}"[^>]*data-gl`), `홈 #${id} 숨김 표시`);
 assert.match(home, /h3-dock__row--go" data-gl/);
 for (const id of ['glBox', ...GUIDES]) assert.match(home, new RegExp(`id="${id}"[^>]* hidden`), `홈 #${id} 는 숨긴 채 나간다`);
+assert.match(home, /<label[^>]*>\s*<input type="checkbox" id="glToday">\s*오늘 하루 보지 않기/, '체크박스는 풀린 채 나간다');
+assert.ok(home.indexOf('지원하지 않는 기기일 수 있습니다') < home.indexOf('id="glToday"'), '체크박스가 팝업 맨 아래');
 assert.doesNotMatch(home, /<dialog[^>]* open/, '팝업은 닫힌 채 나간다');
 assert.match(home, /id="home-exploded"(?![^>]*data-gl)/, '홈 분해 3D: 설명이 있어 섹션은 남긴다');
 assert.match(home, /class="ex-row[^"]*" data-gl/, '홈 분해 3D: 3D·사진 칸은 숨긴다');
