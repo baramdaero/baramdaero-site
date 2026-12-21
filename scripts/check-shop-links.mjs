@@ -13,6 +13,8 @@
  *     마이페이지 경로가 비면 위 셋(표시·스크립트·숨김)이 모두 없어야 한다 — 로그인한 방문자에게 로그인이 사라지지 않게.
  *   장바구니·검색 경로(SHOP_CART_PATH·SHOP_SEARCH_PATH)까지 있으면(2026-11-10): 로그인한 방문자용 도구가 마이페이지 옆에 — 장바구니는 쇼핑몰 장바구니로 가는 아이콘 링크 하나(기본 숨김 클래스·이름표),
  *     돋보기는 단추 하나(hidden 으로 시작) + 헤더 아래 검색 줄이 쇼핑몰 검색 폼(GET {쇼핑몰}/search, 입력 이름 keyword) 하나. 경로가 비거나 마이페이지가 없으면 둘 다 없어야 한다.
+ *   SHOP_INSTALL_PATH 까지 있으면(2026-12-21): 홈·/install/ 끝 밴드(CtaBand)의 첫 버튼이 쇼핑몰 설치 상품 링크 '설치 상품·가격 보기', 그다음이 문의 버튼 — 둘뿐.
+ *     다른 화면의 밴드에는 없다. 경로가 비면 홈·/install/ 에도 없고 문의 버튼이 주 버튼이다.
  *   스크립트 동작은 check-shop-session.mjs, 쇼핑몰 쪽 초안은 check-shop-bridge.mjs.
  */
 import { readFile, readdir } from 'node:fs/promises';
@@ -97,6 +99,22 @@ function check(file, html, cfg) {
     if (!/\bhidden\b/.test(sbtn[0]) || !/\bbd-header__tool\b/.test(sbtn[0])) fails.push(`${file}: 돋보기가 기본 숨김(hidden·bd-header__tool)이 아니다 — 스크립트가 안 돌 때 눌러도 안 열리는 단추가 보인다`);
     if (!/aria-controls="site-search"/.test(sbtn[0]) || !/\bid="site-search"/.test(header)) fails.push(`${file}: 돋보기와 검색 줄(site-search)이 이어지지 않는다`);
   }
+  return fails;
+}
+
+/** 끝 밴드(CtaBand) — 홈·/install/ 만 주 버튼이 쇼핑몰 설치 상품, 문의는 보조(DESIGN.md §5 예외). 다른 화면은 문의가 주 버튼 */
+function checkBand(file, html, cfg) {
+  const band = (html.match(/<section class="bd-section v2-cta[\s\S]*?<\/section>/) ?? [''])[0];
+  const here = /^dist[\\/](install[\\/])?index\.html$/.test(file);
+  if (!band) return here ? [`${file}: 끝 밴드(CtaBand)가 없다`] : [];
+  const want = here && cfg.SHOP_URL && cfg.SHOP_INSTALL_PATH ? cfg.SHOP_URL.replace(/\/+$/, '') + cfg.SHOP_INSTALL_PATH : '';
+  const btns = Array.from(band.matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g), (m) => ({
+    href: (m[2].match(/\bhref="([^"]*)"/) ?? [])[1], chat: /\bdata-chat-tree=/.test(m[2]), main: /\bbd-cta\b/.test(m[2]), text: m[3].replace(/<[^>]+>/g, '').trim(),
+  }));
+  const fails = [];
+  const [first, second] = btns;
+  if (btns.length > 2 || btns.filter((b) => b.main).length !== 1 || btns.filter((b) => b.chat).length !== 1) fails.push(`${file}: 끝 밴드 버튼 ${btns.length}개(주 ${btns.filter((b) => b.main).length} · 문의 ${btns.filter((b) => b.chat).length}) — 둘까지, 주 버튼 하나, 문의 하나`);
+  else if (want ? !(first.main && first.href === want && first.text === '설치 상품·가격 보기' && second?.chat) : !(first.main && first.chat)) fails.push(`${file}: 끝 밴드 주 버튼 '${first.text}' ${first.href ?? ''} (기대 ${want || '문의 버튼'})`);
   return fails;
 }
 
@@ -226,9 +244,30 @@ function checkCss(css, tools = false) {
   assert.equal(checkCss('.bd-header__mypage[a]{display:none}.bd-header__login[a]{display:inline-flex}' + CSS.slice(CSS.indexOf('html.bd-member .bd-header__mypage'))).length, 1, '순서가 뒤집힌 CSS 를 못 잡는다');
 }
 
+{ // 끝 밴드
+  const cfg = { SHOP_URL: 'https://s.example/', SHOP_INSTALL_PATH: '/28' }, none = { ...cfg, SHOP_INSTALL_PATH: '' };
+  const B = (s) => `<section class="bd-section v2-cta" x>${s}</section>`;
+  const shopBtn = '<a class="bd-cta" href="https://s.example/28">설치 상품·가격 보기<svg></svg></a>', ask2 = '<button class="br-pill" data-chat-tree="install">설치 상담 시작</button>';
+  const ask1 = '<button class="bd-cta" data-chat-tree="menu">견적 문의</button>', faq = '<a class="br-pill" href="/faq/">가격 안내 보기</a>';
+  const n = (file, s, c = cfg) => checkBand(file, B(s), c).length;
+  for (const f of ['dist/index.html', 'dist/install/index.html']) {
+    assert.equal(n(f, shopBtn + ask2), 0);
+    assert.equal(n(f, ask1 + faq), 1, '설치 상품 버튼이 빠진 밴드를 못 잡는다');
+    assert.equal(n(f, ask2 + shopBtn), 1, '문의가 먼저 온 밴드를 못 잡는다');
+    assert.equal(n(f, shopBtn.replace('/28', '/29') + ask2), 1, '주소가 다른 버튼을 못 잡는다');
+    assert.equal(n(f, shopBtn + ask2 + faq), 1, '버튼 셋을 못 잡는다');
+    assert.equal(n(f, shopBtn + ask1), 1, '주 버튼 둘을 못 잡는다');
+    assert.equal(n(f, ask1 + faq, none), 0);
+    assert.equal(n(f, shopBtn + ask2, none), 1, '경로가 빈데 남은 버튼을 못 잡는다');
+    assert.equal(checkBand(f, '<p>', cfg).length, 1, '밴드가 사라진 화면을 못 잡는다');
+  }
+  assert.equal(n('dist/care/index.html', ask1 + faq), 0);
+  assert.equal(n('dist/care/index.html', shopBtn + ask2), 1, '다른 화면에 붙은 설치 상품 버튼을 못 잡는다');
+}
+
 const pages = await walk(path.join(ROOT, 'dist'));
 assert.ok(pages.length > 0, 'dist 에 html 이 없다 — 먼저 npm run build');
-const fails = pages.flatMap(([f, html]) => check(f, html, SITE_CONFIG));
+const fails = pages.flatMap(([f, html]) => [...check(f, html, SITE_CONFIG), ...checkBand(f, html, SITE_CONFIG)]);
 if (SITE_CONFIG.SHOP_URL && SITE_CONFIG.SHOP_LOGIN_PATH && SITE_CONFIG.SHOP_MYPAGE_PATH) {
   const cssDir = path.join(ROOT, 'dist/_astro');
   const css = (await Promise.all((await readdir(cssDir)).filter((f) => f.endsWith('.css')).map((f) => readFile(path.join(cssDir, f), 'utf8')))).join('\n');
