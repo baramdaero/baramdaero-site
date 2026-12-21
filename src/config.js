@@ -91,7 +91,7 @@ export const SITE_CONFIG = {
   // text 의 {amount} 자리에 amount 가 강조색(teal)·굵게 들어간다. icon 은 CouponBar.astro 의 ICONS 이름(koboyo 의 Lucide 선 아이콘), badge 는 왼쪽 쿠폰 그림에 크게 들어가는 혜택(PC 만). 둘 다 빈 값이면 그림 없이.
   // 클릭은 GA 에 coupon_click(cta_location = topbar-번호)으로 남는다.
   COUPON_SLIDES: [
-    { label: '회원가입 혜택', text: '1초 회원가입하고 {amount} 받기', amount: '100만원 혜택', icon: 'gift', badge: '100만원' },
+    { label: '회원가입 혜택', text: '1초 회원가입하고 {amount} 혜택 받기', amount: '최대 50만 원', icon: 'gift', badge: '50만 원' },
     { label: '설치 고객 혜택 · 최대 10만 원 · 받은 날부터 1년', text: '설치하면 {amount} 쿠폰', amount: '세척 50%', icon: 'ticket-percent', badge: '세척 50%' },
   ],
 

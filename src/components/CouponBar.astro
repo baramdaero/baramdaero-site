@@ -236,7 +236,7 @@ const many = slides.length > 1;
     .bd-coupon__badge { display: none; }
     .bd-coupon__words { gap: 0; }
     .bd-coupon__label { font-size: 12px; line-height: 16px; }
-    .bd-coupon__text { font-size: 15.5px; line-height: 24px; }
+    .bd-coupon__text { font-size: clamp(14px, 6.667vw - 11px, 15.5px); line-height: 24px; } /* 375~397px 에서만 줄어든다(375 → 14 · 390 → 15) — 첫 슬라이드가 쿠폰 그림 옆 한 줄에 들어가게 */
     .bd-coupon__dots { position: absolute; left: 16px; bottom: 10px; display: flex; gap: 4px; }
     .bd-coupon__dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); transition: background-color var(--dur-reveal) var(--ease-in-out); }
     .bd-coupon__dots i.is-on { background: var(--br-ice); }
@@ -246,6 +246,7 @@ const many = slides.length > 1;
   @media (max-width: 374px) {
     .bd-coupon__pic { display: none; }
     .bd-coupon__card { padding-right: 48px; }
+    .bd-coupon__text { font-size: min(15.5px, 4.6vw); } /* 그림이 없어 337px 부터는 15.5 그대로, 320 만 14.7 */
   }
   /* 헤더는 sticky(solid) 라 띠를 지나 내리면 맨 위에 붙는다. 오버레이 헤더(fixed)는 띠를 덮으니 다시 쓰게 되면 그때 맞춘다 */
 </style>
