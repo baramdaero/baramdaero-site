@@ -222,8 +222,9 @@ const many = slides.length > 1;
     .bd-coupon__nav:hover { background: rgba(255, 255, 255, 0.24); }
     .bd-coupon__close:hover { color: #fff; }
   }
-  /* 휴대폰 — 아임웹 휴대폰 띠와 같은 치수. 화살표 대신 스와이프·점 표시, 쿠폰 그림은 오른쪽에 아이콘만 */
-  @media (max-width: 560px) {
+  /* 휴대폰 — 아임웹 휴대폰 띠와 같은 치수. 화살표 대신 스와이프·점 표시, 쿠폰 그림은 오른쪽에 아이콘만.
+     767px 까지 — 그 아래에서는 PC 배치의 그림·글이 화살표와 겹친다 */
+  @media (max-width: 767px) {
     .bd-coupon { padding: 8px 8px 0; }
     .bd-coupon__card { height: 74px; padding: 10px 52px 10px 16px; border-radius: 8px; justify-content: flex-start; }
     .bd-coupon__nav { display: none; }
@@ -246,6 +247,7 @@ const many = slides.length > 1;
   @media (max-width: 374px) {
     .bd-coupon__pic { display: none; }
     .bd-coupon__card { padding-right: 48px; }
+    .bd-coupon__slide { justify-content: flex-end; } /* row-reverse 라 flex-end 가 왼쪽 — 그림이 빠지면 글이 오른쪽으로 밀린다 */
     .bd-coupon__text { font-size: min(15.5px, 4.6vw); } /* 그림이 없어 337px 부터는 15.5 그대로, 320 만 14.7 */
   }
   /* 헤더는 sticky(solid) 라 띠를 지나 내리면 맨 위에 붙는다. 오버레이 헤더(fixed)는 띠를 덮으니 다시 쓰게 되면 그때 맞춘다 */
