@@ -6,6 +6,7 @@
 //     (샘플이 화면에 새는 경로를 이 한 곳으로 좁힌다 — 플래그를 지우면 자동 노출)
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { RECORDS } from './caselog';
 
 // 빌드 번들 위치와 무관하게 프로젝트 루트 기준으로 고정 (astro는 항상 루트에서 실행)
 const TRUST_PATH = join(process.cwd(), 'src/content/site/trust.json');
@@ -15,13 +16,10 @@ export interface TrustCredential { title: string; image: string; note: string }
 export interface TrustPromise { number: string; label: string }
 export interface TrustPrinciple { no: number; title: string; body: string }
 export interface TrustData {
-  stats: TrustStat[];
-  /** 숫자 아래 기준 한 줄(예: 2026년 9월 기준) — 비면 안 나온다 */
-  statsNote: string;
-  /** 숫자 위 굵은 한 줄(누적, 2026-10-02) */
-  statsLead: string;
-  /** 맨 위 큰 누적 숫자(2026-10-05) — 값이 없거나 틀리면 null(그 줄만 빠진다) */
+  /** 총 시공 대수 — 바탕값(until 까지) + 그 뒤 시공 기록의 설치 대수, 100 단위 내림. 값이 없거나 틀리면 null(그 줄만 빠진다) */
   statsTotal: TrustStat | null;
+  /** 최근 1년 시공 대수 — /stats.json(쇼핑몰 위젯) 전용. 화면에는 쓰지 않는다 */
+  recentYearUnits: number | null;
   credentials: TrustCredential[];
   as_promises: TrustPromise[];
   principles: TrustPrinciple[];
@@ -29,7 +27,7 @@ export interface TrustData {
   videoId: string | null;
 }
 
-const EMPTY: TrustData = { stats: [], statsNote: '', statsLead: '', statsTotal: null, credentials: [], as_promises: [], principles: [], videoId: null };
+const EMPTY: TrustData = { statsTotal: null, recentYearUnits: null, credentials: [], as_promises: [], principles: [], videoId: null };
 
 const warn = (msg: string) => console.warn(`[trust.json 경고] ${msg}`);
 
@@ -91,20 +89,6 @@ export function loadTrust(): TrustData {
     );
   }
 
-  const stats = pickArray<TrustStat>(raw.stats, 'stats', (it, i) => {
-    if (isSample(it)) return null;
-    if (!isNonEmptyString(it?.label) || typeof it?.value !== 'number' || !isFinite(it.value)) {
-      if (it?.label || it?.value) warn(`stats[${i}] — label(문자)과 value(숫자)가 모두 필요합니다. 항목을 건너뜁니다.`);
-      return null;
-    }
-    return {
-      label: it.label.trim(),
-      value: it.value,
-      suffix: isNonEmptyString(it.suffix) ? it.suffix.trim() : '',
-      prefix: isNonEmptyString(it.prefix) ? it.prefix.trim() : '',
-    };
-  });
-
   const credentials = pickArray<TrustCredential>(raw.credentials, 'credentials', (it, i) => {
     if (isSample(it)) return null;
     if (!isNonEmptyString(it?.title)) {
@@ -142,22 +126,20 @@ export function loadTrust(): TrustData {
     if (!videoId) warn(`video_embed — 유튜브 주소를 인식하지 못했습니다("${raw.video_embed}"). 영상 섹션을 건너뜁니다.`);
   }
 
-  const statsNote = isNonEmptyString(raw.stats_note) ? raw.stats_note.trim() : '';
-  const statsLead = isNonEmptyString(raw.stats_lead) ? raw.stats_lead.trim() : '';
-
   const t = raw.stats_total;
   let statsTotal: TrustData['statsTotal'] = null;
   if (t != null && !isSample(t)) {
     const prefix = isNonEmptyString(t.prefix) ? t.prefix.trim() : '';
-    if (typeof t.value !== 'number' || !isFinite(t.value) || !isNonEmptyString(t.label)) {
-      warn('stats_total — value(숫자)와 label이 필요합니다. 누적 숫자 줄을 건너뜁니다.');
-    } else if (t.estimate === true && (!prefix || !statsNote)) {
-      // 추정이 섞인 누적은 '약'(prefix)과 기준 줄(stats_note — 2026-10-06 부터 기준일만) 없이 내보내지 않는다 — '약'이 없으면 기록 숫자로 읽힌다(2-발화기준 §2 예외)
-      warn('stats_total — "estimate": true 인데 prefix(예: 약) 또는 stats_note 가 비었습니다. 누적 숫자 줄을 건너뜁니다.');
+    // 추정이 섞인 누적이라 '약'(prefix) 없이 내보내지 않는다 — 없으면 기록 숫자로 읽힌다(2-발화기준 §2 예외)
+    if (typeof t.value !== 'number' || !isFinite(t.value) || !isNonEmptyString(t.label) || !prefix || !/^\d{4}-\d{2}-\d{2}$/.test(t.until)) {
+      warn('stats_total — value(숫자)·until(YYYY-MM-DD)·label·prefix(예: 약)가 모두 필요합니다. 누적 숫자 줄을 건너뜁니다.');
     } else {
-      statsTotal = { label: t.label.trim(), value: t.value, suffix: typeof t.suffix === 'string' ? t.suffix : '', prefix };
+      const after = RECORDS.filter((r) => r.t === '설치' && r.d > t.until).reduce((sum, r) => sum + (r.u ?? 0), 0);
+      statsTotal = { label: t.label.trim(), value: Math.floor((t.value + after) / 100) * 100, suffix: typeof t.suffix === 'string' ? t.suffix : '', prefix };
     }
   }
 
-  return { stats, statsNote, statsLead, statsTotal, credentials, as_promises, principles, videoId };
+  const recentYearUnits = typeof raw.recent_year_units === 'number' ? raw.recent_year_units : null;
+
+  return { statsTotal, recentYearUnits, credentials, as_promises, principles, videoId };
 }

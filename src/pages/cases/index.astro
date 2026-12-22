@@ -32,8 +32,13 @@ const PAGE = 12;
 const LATEST = 20;
 /** 첫 화면에 싣는 단지 수 — 나머지는 /cases/apt-index.json 에서 받아 그린다 */
 const APT_FIRST = 12;
-// 구분별 기록 — 구분 단추의 숫자와 날짜별 기록 표가 같은 값을 쓴다
+const n = (v: number) => v.toLocaleString('ko-KR');
 const recordsOf = (k: string) => RECORDS.filter((r) => kindOf(r.sp) === k);
+// 단추의 숫자는 모두 사진 사례 수다 — 누르면 거르기 아래 한 줄이 '사진 사례 N건 · 전체 기록 M건'으로 둘 다 말한다(2026-12-22 대표)
+const photosOf = (k: string) => entries.filter((e) => kindOf(e.data.space) === k).length;
+/** 전체 기록 수 — '구분|시·도 시·구' 마다. 브라우저가 고른 조건만큼 더한다 */
+const recordTally: Record<string, number> = {};
+for (const r of RECORDS) { const key = `${kindOf(r.sp) ?? ''}|${r.r}`; recordTally[key] = (recordTally[key] ?? 0) + 1; }
 // 거주 중 설치(2026-11-16 대표: '거주 중 설치한 사례도 따로 모아서 볼 수 있게') — 사진 사례의 live 로 거른다. 주소 ?live=1
 const liveCount = entries.filter((e) => e.data.live).length;
 const haystack = (e: (typeof entries)[number]) => normFaq([
@@ -65,7 +70,7 @@ const jsonLd = [
   {/* 제목은 '시공사례' 그대로(2026-10-06 대표: '기록을 쌓는 중입니다' 폐기) — 제목이 분류를 말하므로 라벨 행은 뺀다 */}
   <PageHero>
     시공사례
-    <Fragment slot="sub">바람대로가 직접 마친 실제 시공기록 · 단지 {COMPLEXES.length.toLocaleString('ko-KR')}곳</Fragment>
+    <Fragment slot="sub">시공 기록 {n(RECORDS.length)}건 · 단지 {n(COMPLEXES.length)}곳 · <span class="nb">사진 사례 {n(entries.length)}건</span></Fragment>
   </PageHero>
 
   {/* 사진 사례도 기록도 없으면 섹션째 그리지 않는다 */}
@@ -78,7 +83,7 @@ const jsonLd = [
         <div class="case-find__row">
           <div class="case-seg" role="radiogroup" aria-label="구분" data-kind-group>
             <button type="button" role="radio" aria-checked="true" data-kind="">전체</button>
-            {KINDS.map((k) => <button type="button" role="radio" aria-checked="false" data-kind={k.key}>{k.label}<span class="case-seg__n">{recordsOf(k.key).length.toLocaleString('ko-KR')}</span></button>)}
+            {KINDS.map((k) => <button type="button" role="radio" aria-checked="false" data-kind={k.key}>{k.label}<span class="case-seg__n">{n(photosOf(k.key))}</span></button>)}
           </div>
         </div>
         <div class="case-find__row">
@@ -102,6 +107,7 @@ const jsonLd = [
           </div>
         </div>
         )}
+        <p class="case-find__sum" data-case-sum data-records={JSON.stringify(recordTally)} aria-live="polite">사진 사례 {n(entries.length)}건 · 전체 기록 {n(RECORDS.length)}건</p>
       </form>
 
       {/* 단지 — 기록이 많은 순. 검색·지역을 고르면 그 안에서 다시 추린다 */}
@@ -126,7 +132,7 @@ const jsonLd = [
 
       {entries.length > 0 && (
       <section class="case-sec" data-list>
-      <h2 class="case-sec__h">사진 사례 <span class="case-sec__n" data-list-count aria-live="polite">{entries.length}건</span></h2>
+      <h2 class="case-sec__h">사진 사례 <span class="case-sec__n" data-list-count>{n(entries.length)}건</span></h2>
 
       <div class="case-grid" data-case-grid>
         {entries.map((entry, k) => (
@@ -172,8 +178,8 @@ const jsonLd = [
   )}
 
   <CtaBand>
-    다음 현장이<br /><em>우리 집</em>이어도 됩니다
-    <Fragment slot="sub">기종과 대수, 설치 위치. 이 정도면 됩니다.</Fragment>
+    우리 집 실 수에 맞는<br /><em>가격</em>을 확인해 보세요
+    <Fragment slot="sub">상품마다 기본 설치비와 부가세가 포함된 가격이 있습니다.</Fragment>
   </CtaBand>
 </Base>
 
@@ -204,6 +210,8 @@ const jsonLd = [
     const kindBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-kind-group] [data-kind]')];
     const aptSec = document.querySelector<HTMLElement>('[data-apts]');
     const logBoxes = [...document.querySelectorAll<HTMLElement>('[data-log]')];
+    const sum = document.querySelector<HTMLElement>('[data-case-sum]');
+    const records = Object.entries(JSON.parse(sum?.dataset.records ?? '{}') as Record<string, number>);
     const findLabel = document.querySelector<HTMLElement>('.case-find__label');
     // 구분 — 단지 목록은 아파트에만, 기록 표는 구분마다, 찾기 안내 문구도 구분에 맞춘다
     const setKind = (k: string) => {
@@ -278,6 +286,14 @@ const jsonLd = [
         l.more.textContent = `더 보기 (${left.toLocaleString('ko-KR')}${l.unit})`;
         if (l.count) l.count.textContent = `${hits.length.toLocaleString('ko-KR')}${l.unit}`;
         if (l.empty) l.empty.hidden = hits.length > 0;
+        // 전체 기록에는 검색할 글과 거주 중 표시가 없다 — 그 조건이 걸리면 사진 사례 수만 말한다
+        if (sum) {
+          const all = records.reduce((a, [key, c]) => {
+            const [k, r] = key.split('|');
+            return (!kind || k === kind) && (!prov || r.split(' ')[0] === prov) && (!city || r === city) ? a + c : a;
+          }, 0);
+          sum.textContent = `사진 사례 ${hits.length.toLocaleString('ko-KR')}건${terms.length || live ? '' : ` · 전체 기록 ${all.toLocaleString('ko-KR')}건`}`;
+        }
       }
       const u = new URL(location.href);
       input.value.trim() ? u.searchParams.set('q', input.value.trim()) : u.searchParams.delete('q');
