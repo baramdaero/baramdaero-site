@@ -3,6 +3,7 @@
 // 뷰어는 public/3d/parts/ 의 공개 사본(내부 근거·출처 문구를 비운 빌드)이다.
 // 한 화면에 한 대만 두는 이유: 두 대를 나란히 놓으면 부품 이름표가 겹쳐 읽히지 않는다.
 // 클래스는 ex- 접두사로 다른 섹션과 분리한다.
+import { GL_PROBE } from '../../lib/webgl';
 interface Item {
   /** 탭에 쓰는 짧은 이름 (예: "삼성 1Way") */
   label: string;
@@ -34,9 +35,12 @@ interface Props2 {
   photoSwitch?: boolean;
   /** 머리부터 3D 까지를 흰 유리 판 하나에 담는다 — 홈 회사소개 판과 같은 모양(2026-10-06 대표: '하얀 섹션 네모로 넣자 이것도') */
   card?: boolean;
+  /** 홈: 첫 화면 집 3D(Hero3D)가 뜬 뒤에, 이 칸이 화면 근처에 오면 받는다(같이 받으면 집 3D 가 느린 망에서 늦었다, 2026-12-14). 칸이 보이면 바로 받는다 */
+  afterHero?: boolean;
 }
 const { eyebrow, title, body, items, tone = 'base', id = 'exploded' } = Astro.props;
-const { photoNote, photoSwitch = false, card = false } = Astro.props as Props2;
+const { photoNote, photoSwitch = false, card = false, afterHero = false } = Astro.props as Props2;
+const firstUrl = `/3d/parts/${items[0]?.file}?embed&theme=light&assembled`;
 // 판을 안 쓰는 페이지의 마크업은 그대로 두려고, 감싸는 요소 자체를 조건으로 둔다.
 // 글로우는 끈다(DESIGN.md §5 '3D 무대') — 포인터가 3D(iframe) 안에 있는 동안은 움직임이 전달되지 않아 빛이 멈춘 채 남는다
 const Card = card ? 'div' : Fragment;
@@ -46,7 +50,14 @@ const titleLines = Array.isArray(title) ? title : [title];
 const bodyLines = (Array.isArray(body) ? body : [body]).filter(Boolean);
 const hasPhoto = items.some((it) => (it.photos?.length ?? 0) > 0);
 const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
+// 고정 그림(2026-12-22 대표) — WebGL 이 없거나(lib/webgl.ts) 3D 를 못 받았을 때 그 자리에 뜨는 분해한 모습. 필요할 때만 스크립트가 받는다.
+// 찍는 법은 scripts/shoot-3d-stills.mjs. 뷰어를 고치거나 기종을 더하면 다시 찍는다. PC 그림은 칸 모양이 둘이다(사진 옆 card / 한 줄 전체 wide)
+const stills = items.map((it) => {
+  const brand = it.file.startsWith('lg-') ? 'LG' : '삼성', src = `/3d/parts/still/${it.file.replace('.html', '')}`;
+  return { phone: `${src}-phone.webp`, pc: `${src}-${hasPhoto ? 'card' : 'wide'}.webp`, alt: `${it.label.startsWith(brand) ? '' : `${brand} `}${it.label} 에어컨을 분해한 모습` };
+});
 ---
+<script is:inline set:html={GL_PROBE}></script>
 {items.length > 0 && (
   <section class:list={['bd-section', 'ex-sec', tone === 'mist' && 'ex-sec--mist', tone === 'clear' && 'ex-sec--clear']} id={id}>
     <div class="bd-container">
@@ -105,15 +116,20 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
           </div>
         )}
         <div
-          class="ex-stage" id={`${id}-panel`}
+          class="ex-stage" id={`${id}-panel`} data-after-hero={afterHero || undefined}
           role={tabMode ? 'tabpanel' : 'group'}
           aria-labelledby={tabMode ? `${id}-tab-0` : undefined}
           aria-label={tabMode ? undefined : `분해 3D · ${items[0].label}`}
         >
           <iframe tabindex="-1"
-            id={`${id}-frame`} src={`/3d/parts/${items[0].file}?embed&theme=light&assembled`} loading="lazy"
+            id={`${id}-frame`} {...(afterHero ? { 'data-src': firstUrl } : { src: firstUrl, loading: 'lazy' })}
             title={`분해 3D · ${items[0].label}`}></iframe>
-          <p class="ex-fail" id={`${id}-fail`} role="status">3D 도면을 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.</p>
+          <div class="ex-still"></div>
+          <div class="ex-fail" id={`${id}-fail`}>
+            <p role="status"><span class="ex-phrase">3D 도면을 불러오지 못했습니다.</span> <span class="ex-phrase">잠시 뒤 새로고침해 주세요.</span></p>
+            {/* 누르면 iframe 을 새로 만든다 — 15초 안에 못 받았거나 WebGL 을 잃었을 때(2026-12-14) */}
+            <button type="button" class="br-pill ex-retry">다시 불러오기</button>
+          </div>
         </div>
       </div>
 
@@ -126,9 +142,10 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
   </section>
 )}
 
-<script is:inline define:vars={{ id, items }}>
+<script is:inline define:vars={{ id, items, stills }}>
   (() => {
-    const frame = document.getElementById(`${id}-frame`);
+    let frame = document.getElementById(`${id}-frame`);
+    let url = frame?.getAttribute('src') || frame?.dataset.src;   // 지금 기종 — 다시 불러오기가 쓴다
     const cap = document.getElementById(`${id}-cap`);
     const stage = document.getElementById(`${id}-panel`);
     const photos = [...document.querySelectorAll(`[id^="${id}-photo-"]`)];
@@ -139,6 +156,22 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
     // 여기서 반환하면 자동 재생(IntersectionObserver)·로드 실패 안내(armFail)까지 같이 죽는다.
     // tabs.forEach 는 빈 배열에서 no-op 이고 pick() 은 탭 핸들러에서만 불린다.
     if (!frame) return;
+    // 고정 그림 — 부를 때 처음 받는다(3D 가 되는 손님은 받지 않는다). 걷는 것은 뷰어의 ready
+    let cur = 0, img, pc;
+    const showStill = () => {
+      const s = stills[cur], box = stage?.querySelector('.ex-still');
+      if (!box) return;
+      if (!img) {
+        const pic = document.createElement('picture');
+        pc = document.createElement('source'); img = document.createElement('img');
+        img.loading = 'lazy'; img.decoding = 'async';
+        pc.media = '(min-width: 1024px)'; pic.append(pc, img); box.append(pic);
+      }
+      img.alt = s.alt; pc.srcset = s.pc; img.src = s.phone;
+      stage.setAttribute('data-still', '');
+    };
+    const gl = window.__gl;
+    if (!gl) { frame.remove(); showStill(); }   // WebGL 이 없다 — iframe 을 받지도, 실패 문구를 내지도 않는다. 탭·토글은 그림을 바꾼다
     const FAIL_MS = 15000;                 // three.js CDN 이 막히면 뷰어 스크립트 자체가 실행되지 않는다
     let ready = false, seen = false, played = false, failTimer = 0, loadTimer = 0;
 
@@ -148,25 +181,45 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
       played = true;
       frame.contentWindow.postMessage({ ns: 'ac3d', type: 'play' }, '*');
     };
+    const fail = () => { stage?.setAttribute('data-fail', ''); showStill(); };
     const armFail = () => {
       clearTimeout(failTimer);
-      failTimer = setTimeout(() => { if (!ready) stage?.setAttribute('data-fail', ''); }, FAIL_MS);
+      if (gl) failTimer = setTimeout(() => { if (!ready) fail(); }, FAIL_MS);
     };
     addEventListener('message', (e) => {
       const m = e.data;
       if (!m || m.ns !== 'ac3d' || e.source !== frame.contentWindow) return;
       if (m.type !== 'ready') return;
       ready = true;
+      try { frame.contentWindow.addEventListener('webglcontextlost', onLost, true); } catch {}   // 캡처로 받는다 — 캔버스의 이 이벤트는 올라오지 않는다
       clearTimeout(failTimer);
-      stage?.removeAttribute('data-fail'); stage?.removeAttribute('data-loading');
+      for (const a of ['data-fail', 'data-still', 'data-loading']) stage?.removeAttribute(a);
       play();
+    });
+
+    // WebGL 을 잃으면(탭이 많거나 GPU 가 재시작) 캔버스가 빈다 — 15초 실패와 같이 그림 위에 문구와 다시 불러오기
+    function onLost(e) {
+      if (e.currentTarget !== frame.contentWindow) return;
+      ready = false; clearTimeout(failTimer); fail();
+    }
+    stage?.querySelector('.ex-retry')?.addEventListener('click', () => {
+      const f = frame.cloneNode();
+      f.removeAttribute('data-src'); f.src = url;
+      frame.replaceWith(f); frame = f;
+      ready = false; played = false;
+      stage.removeAttribute('data-fail'); armFail();   // 그림은 새 뷰어가 준비될 때까지 둔다
     });
 
     const pick = (i) => {
       const it = items[i];
       if (!it) return;
-      const url = `/3d/parts/${it.file}?embed&theme=light&assembled`;
-      try { frame.contentWindow.location.replace(url); } catch { frame.src = url; }   // src 재할당은 히스토리를 쌓는다
+      cur = i;
+      if (stage?.hasAttribute('data-still')) showStill();
+      url = `/3d/parts/${it.file}?embed&theme=light&assembled`;
+      if (gl) {
+        if (frame.dataset.src) frame.dataset.src = url;   // afterHero 로 아직 안 받았다 — 받을 때 고른 기종으로(scripts/after-hero.ts)
+        else try { frame.contentWindow.location.replace(url); } catch { frame.src = url; }   // src 재할당은 히스토리를 쌓는다
+      }
       if (ready) {   // 보던 기종은 잠깐 걷혔다가 새 기종이 준비되면 돌아온다 — 준비 신호가 안 와도 4초 뒤에는 보인다
         stage?.setAttribute('data-loading', '');
         clearTimeout(loadTimer); loadTimer = setTimeout(() => stage?.removeAttribute('data-loading'), 4000);
@@ -225,6 +278,7 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
     });
   })();
 </script>
+<script>import '../../scripts/after-hero';</script>
 
 <style>
   .ex-sec { background: var(--br-base); }
@@ -313,8 +367,15 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
   .ex-switch:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 3px; }
   @media (forced-colors: active) { .ex-switch[aria-checked='true'] { outline: 3px solid Highlight; outline-offset: -3px; } } /* 고대비에선 box-shadow 가 지워진다 */
 
-  .ex-fail { display: none; position: absolute; inset: 0; margin: 0; place-content: center;
-    padding: 24px; text-align: center; font-size: 14px; color: var(--br-ink-sub); }
+  /* 고정 그림 — 배경을 비워 찍은 그림이라 뷰어 무대와 같은 바탕(--studio2 → --studio)을 깐다. 칸 비율이 달라도 이음매가 안 보인다 */
+  .ex-still { display: none; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 38%, #d3dce1, #c5d3d9); }
+  .ex-stage[data-still] .ex-still { display: block; }
+  .ex-still :global(img) { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 0; }
+  /* 실패 문구는 그림 위의 흰 판(이름표가 비치지 않게 불투명) — 그림의 머리글과 부품을 덜 가리게 아래쪽에 */
+  .ex-fail { display: none; position: absolute; left: 50%; bottom: 16px; translate: -50% 0; width: max-content; max-width: min(22em, calc(100% - 32px));
+    justify-items: center; gap: 12px; padding: 16px 20px; border-radius: 10px; background: #fff;
+    text-align: center; font-size: 14px; color: var(--br-ink); }
+  .ex-fail p { margin: 0; }
   .ex-stage[data-fail] .ex-fail { display: grid; }
   .ex-stage[data-fail] iframe { visibility: hidden; }
   .ex-stage { position: relative; border-radius: 16px; overflow: hidden;
@@ -338,4 +399,6 @@ const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
     .ex-tabs { gap: 0; }
     .ex-tab { padding: 0 11px; font-size: 14px; } /* 390px 에서 6개가 한 줄에 든다(더 좁으면 가로로 민다) */
   }
+  /* 3D 가 없는 기기: 이름표 없는 그림(1024px 아래)에 칸을 맞춘다 — 3D 용 세로로 긴 칸은 아래가 빈다 */
+  @media (max-width: 1023px) { :global(.nogl) .ex-stage { aspect-ratio: 308 / 350; max-height: 560px; } }
 </style>

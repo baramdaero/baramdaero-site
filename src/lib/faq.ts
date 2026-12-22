@@ -9,6 +9,7 @@
 //   loadFaqPage() — /faq/ 페이지용 전체 필드.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { SITE_CONFIG, shopHref } from '../config.js';
 
 const FAQ_PATH = join(process.cwd(), 'src/content/site/faq.json');
 
@@ -41,6 +42,21 @@ export interface FaqPageItem {
   /** 챗봇용 짧은 답 — shortA 가 비면 /faq/ 에서도 이걸 먼저 보인다(없으면 본문 첫 문단) */
   chatA: string;
 }
+
+// 본문·링크의 {{이름}} — 금액과 쇼핑몰 주소는 config.js 한 곳에서만 읽는다(2026-12-22)
+const won = (n: number) => (n ? `${n.toLocaleString('ko-KR')}원` : '무료');
+const table = (head: string, rows: { label: string; price: number; unit?: string }[]) =>
+  [head, '|---|---|', ...rows.map((r) => `|${r.label}${r.unit ? `(${r.unit})` : ''}|${won(r.price)}|`)].join('\n');
+const FILL: Record<string, string> = {
+  세척가격표: table('|기종|1대 가격|', SITE_CONFIG.CLEAN_PRICES),
+  추가공사비표: table('|항목|금액|', SITE_CONFIG.EXTRA_PRICES),
+  설치상품: shopHref(SITE_CONFIG.SHOP_INSTALL_PATH),
+  세척상품: shopHref(SITE_CONFIG.SHOP_CLEAN_PATH),
+};
+const fill = (s: string) => s.replace(/\{\{(.+?)\}\}/g, (all, k) => {
+  if (!(k in FILL)) throw new Error(`[faq.json 오류] ${all} 은(는) 쓸 수 없는 이름입니다. 쓸 수 있는 이름: ${Object.keys(FILL).join(', ')}`);
+  return FILL[k];
+});
 
 const warn = (msg: string) => console.warn(`[faq.json 경고] ${msg}`);
 const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
@@ -122,7 +138,8 @@ export function loadFaqPage(): FaqPageItem[] {
     const related: { label: string; href: string }[] = [];
     if (Array.isArray(it.related)) {
       it.related.forEach((r: any) => {
-        if (isNonEmptyString(r?.label) && isNonEmptyString(r?.href)) related.push({ label: r.label.trim(), href: r.href.trim() });
+        const href = isNonEmptyString(r?.href) ? fill(r.href.trim()) : '';
+        if (isNonEmptyString(r?.label) && href) related.push({ label: r.label.trim(), href });
       });
     }
     out.push({
@@ -130,7 +147,7 @@ export function loadFaqPage(): FaqPageItem[] {
       category: cat,
       q: it.q.trim(),
       hook: isNonEmptyString(it.hook) ? it.hook.trim() : '',
-      a: it.a.trim(),
+      a: fill(it.a.trim()),
       priceNote: isNonEmptyString(it.price_note) ? it.price_note.trim() : '',
       related,
       updated: isNonEmptyString(it.updated) ? it.updated.trim() : '',

@@ -13,6 +13,8 @@ interface Props {
   /** 기준 항목마다 사진 한 장(슬롯 `${slotPrefix}-standards-01` …). 끄면 큰 사진 한 장 + 목록.
    *  /install/ 이 켠다 — 사진 한 장으로는 세 기준이 무슨 뜻인지 안 읽혔다(2026-09-23 대표 지적) */
   itemPhotos?: boolean;
+  /** 홈: 사진을 첫 화면 집 3D 가 뜬 뒤에 받는다(ImageSlot afterHero) */
+  afterHero?: boolean;
 }
 
 const {
@@ -21,6 +23,7 @@ const {
   startSide = 'left',
   startTone = 'base',
   itemPhotos = false,
+  afterHero = false,
 } = Astro.props;
 // 회사소개 설명 — 문자열이든 배열이든 한 칸 = 한 줄, 빈 칸은 버린다(home.ts 서비스 리드와 같은 규칙)
 const lead = ([] as string[]).concat(promise?.lead ?? []).map((l) => String(l).trim()).filter(Boolean);
@@ -49,7 +52,7 @@ const lead = ([] as string[]).concat(promise?.lead ?? []).map((l) => String(l).t
             <ol class="v2-standards-story__steps br-reveal">
               {promise.items.map((item) => (
                 <li>
-                  <ImageSlot id={`${slotPrefix}-standards-${item.no}`} ratio="card" />
+                  <ImageSlot id={`${slotPrefix}-standards-${item.no}`} ratio="card" afterHero={afterHero} />
                   <div>
                     <span>{item.no}</span>
                     <h3>{item.title}</h3>

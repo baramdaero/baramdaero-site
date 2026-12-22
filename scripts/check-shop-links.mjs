@@ -4,8 +4,8 @@
  *   npm run test:shop     (빌드까지 같이 돈다 — dist 가 낡으면 검사가 거짓 초록이 된다)
  *
  * config.js 의 지금 값에 맞춰 dist 를 본다.
- *   SHOP_URL 이 비었으면: '가격'은 /faq/ 의 '비용' 묶음, 오른쪽 위는 견적 문의, '로그인'은 어디에도 없다.
- *   SHOP_URL 이 있으면: 헤더·푸터의 '스토어'는 쇼핑몰 주소, 오른쪽 위는 '로그인' 하나(견적 문의 버튼 없음), 푸터에도 '로그인' 하나.
+ *   SHOP_URL 이 비었으면: '가격'은 /faq/ 의 '비용' 묶음, 오른쪽 위는 견적·A/S 접수(/quote/), '로그인'은 어디에도 없다.
+ *   SHOP_URL 이 있으면: 헤더·푸터의 '스토어'는 쇼핑몰 주소, 오른쪽 위는 '로그인' 하나(견적·A/S 접수 버튼 없음), 푸터에도 '로그인' 하나.
  *     '로그인'에는 referrerpolicy="unsafe-url"(쇼핑몰이 돌아올 화면을 리퍼러로 알아 간다).
  *   SHOP_MYPAGE_PATH 까지 있으면: 로그인한 방문자용 '마이페이지'가 같은 자리에 하나씩 더 있고(쇼핑몰 마이페이지 주소, 기본 숨김 클래스),
  *     '로그인'에는 data-shop-login(로그인한 방문자에겐 숨김)이 붙고, 화면마다 로그인 표시 스크립트(src/scripts/shop-session.js)가
@@ -13,6 +13,8 @@
  *     마이페이지 경로가 비면 위 셋(표시·스크립트·숨김)이 모두 없어야 한다 — 로그인한 방문자에게 로그인이 사라지지 않게.
  *   장바구니·검색 경로(SHOP_CART_PATH·SHOP_SEARCH_PATH)까지 있으면(2026-11-10): 로그인한 방문자용 도구가 마이페이지 옆에 — 장바구니는 쇼핑몰 장바구니로 가는 아이콘 링크 하나(기본 숨김 클래스·이름표),
  *     돋보기는 단추 하나(hidden 으로 시작) + 헤더 아래 검색 줄이 쇼핑몰 검색 폼(GET {쇼핑몰}/search, 입력 이름 keyword) 하나. 경로가 비거나 마이페이지가 없으면 둘 다 없어야 한다.
+ *   끝 밴드(CtaBand, 2026-12-22 대표: 채팅 접수·견적 문의를 없애고 직접 결제로): 화면마다 주 버튼이 갈 곳이 정해져 있다(BAND). 버튼은 둘까지, 글 속 링크까지 모두 설치 상품·세척 상품·/quote/ 셋 중 하나로만 간다.
+ *     쇼핑몰 경로가 비면 /quote/ 로 대신한다. 사례 상세의 밴드는 작업·공간에 따라 달라 check-install-combos.mjs --dist 가 본다.
  *   스크립트 동작은 check-shop-session.mjs, 쇼핑몰 쪽 초안은 check-shop-bridge.mjs.
  */
 import { readFile, readdir } from 'node:fs/promises';
@@ -80,9 +82,9 @@ function check(file, html, cfg) {
     if (my.length !== (mypage ? 1 : 0) || my.some((a) => a.href !== mypage)) fails.push(`${file}: ${where} '마이페이지' ${my.length}개 — ${my.map((a) => a.href).join(', ')} (기대 ${mypage || '없음'})`);
     if (my.some((a) => !a.cls.includes(myClass))) fails.push(`${file}: ${where} '마이페이지'에 ${myClass} 클래스가 없다 — 방문자에게도 '로그인'과 나란히 보인다`);
   }
-  // 오른쪽 위에는 하나만 — 로그인이 있으면 견적 문의 버튼은 없다
-  const quote = /<button\b[^>]*bd-header__quote/.test(header);
-  if (quote === Boolean(login)) fails.push(`${file}: 헤더 오른쪽 위 — 견적 문의 ${quote ? '있음' : '없음'}, 로그인 ${login ? '있음' : '없음'}`);
+  // 오른쪽 위에는 하나만 — 로그인이 있으면 견적·A/S 접수 버튼은 없다
+  const quote = anchors(header).some((a) => a.cls.includes('bd-header__quote') && a.href === '/quote/');
+  if (quote === Boolean(login)) fails.push(`${file}: 헤더 오른쪽 위 — 견적·A/S 접수 ${quote ? '있음' : '없음'}, 로그인 ${login ? '있음' : '없음'}`);
 
   // 쇼핑몰 도구 — 장바구니 링크 하나, 돋보기 단추 하나 + 쇼핑몰 검색 폼 하나(로그인한 방문자에게만 보이는 기본 숨김)
   const carts = anchors(header).filter((a) => a.cls.includes('bd-header__cart'));
@@ -97,6 +99,29 @@ function check(file, html, cfg) {
     if (!/\bhidden\b/.test(sbtn[0]) || !/\bbd-header__tool\b/.test(sbtn[0])) fails.push(`${file}: 돋보기가 기본 숨김(hidden·bd-header__tool)이 아니다 — 스크립트가 안 돌 때 눌러도 안 열리는 단추가 보인다`);
     if (!/aria-controls="site-search"/.test(sbtn[0]) || !/\bid="site-search"/.test(header)) fails.push(`${file}: 돋보기와 검색 줄(site-search)이 이어지지 않는다`);
   }
+  return fails;
+}
+
+/** 끝 밴드(CtaBand) — 홈·/install/ 만 주 버튼이 쇼핑몰 설치 상품, 문의는 보조(DESIGN.md §5 예외). 다른 화면은 문의가 주 버튼 */
+const BAND = [   // [화면, 주 버튼이 가는 곳] — 위에서부터 처음 맞는 줄
+  [/^care\/index\.html$/, 'SHOP_CLEAN_PATH'],
+  [/^commercial\/index\.html$/, ''],
+  [/^((install|faq|cases|blog)\/)?index\.html$|^cases\/(apt|region|log)\/|^blog\//, 'SHOP_INSTALL_PATH'],
+];
+function checkBand(file, html, cfg) {
+  const rel = file.replace(/\\/g, '/').replace(/^dist\//, '');
+  const band = (html.match(/<section class="bd-section v2-cta[\s\S]*?<\/section>/) ?? [''])[0];
+  const rule = BAND.find(([re]) => re.test(rel));
+  if (!band) return rule && /^(care|commercial|install|faq|cases|blog)?\/?index\.html$/.test(rel) ? [`${file}: 끝 밴드(CtaBand)가 없다`] : [];
+  const url = (p) => (cfg.SHOP_URL && cfg[p] ? cfg.SHOP_URL.replace(/\/+$/, '') + cfg[p] : '');
+  const links = anchors(band), btns = links.filter((a) => a.cls.includes('bd-cta') || a.cls.includes('br-pill')), mains = btns.filter((a) => a.cls.includes('bd-cta'));
+  const fails = [];
+  if (/<button\b|data-chat-tree|data-kakao/.test(band)) fails.push(`${file}: 끝 밴드에 채팅 접수 버튼이 있다`);
+  if (btns.length > 2 || mains.length !== 1 || btns[0] !== mains[0]) fails.push(`${file}: 끝 밴드 버튼 ${btns.length}개(주 ${mains.length}) — 둘까지, 첫 번째가 주 버튼 하나`);
+  const ok = [url('SHOP_INSTALL_PATH'), url('SHOP_CLEAN_PATH'), '/quote/'].filter(Boolean);
+  for (const a of links) if (!ok.includes(a.href)) fails.push(`${file}: 끝 밴드 '${a.text}' 가 ${a.href} 로 간다 (갈 수 있는 곳: ${ok.join(', ')})`);
+  const want = rule && (url(rule[1]) || '/quote/');
+  if (want && mains.length && mains[0].href !== want) fails.push(`${file}: 끝 밴드 주 버튼 '${mains[0].text}' ${mains[0].href} (기대 ${want})`);
   return fails;
 }
 
@@ -145,7 +170,7 @@ function checkCss(css, tools = false) {
   const L1 = A();                                                               // 마이페이지가 없을 때의 로그인
   const MH = '<a href="https://s.example/shop_mypage" class="bd-header__quote bd-header__login bd-header__mypage">마이페이지</a>';
   const MF = '<a href="https://s.example/shop_mypage" class="bd-footer__mypage">마이페이지</a>';
-  const Q = '<button class="bd-header__quote">견적 문의</button>';
+  const Q = '<a href="/quote/" class="bd-header__quote">견적·A/S 접수</a>';
   const U = on.SHOP_URL;
   const tools = { ...on, SHOP_CART_PATH: '/shop_cart', SHOP_SEARCH_PATH: '/search' };   // 장바구니·돋보기까지
   const CT = '<a href="https://s.example/shop_cart" class="bd-header__tool bd-header__cart" rel="noopener" aria-label="장바구니"></a>';
@@ -155,7 +180,7 @@ function checkCss(css, tools = false) {
 
   assert.equal(n(P('/faq/#cat-비용') + Q, P('/faq/#cat-비용'), off), 0);
   assert.equal(n(P('/faq/#cat-비용') + Q, P('/faq/#cat-비용') + L1, off), 1, '빈 값인데 남은 로그인을 못 잡는다');
-  assert.equal(n(P('/faq/#cat-비용'), P('/faq/#cat-비용'), off), 1, '빈 값인데 사라진 견적 문의를 못 잡는다');
+  assert.equal(n(P('/faq/#cat-비용'), P('/faq/#cat-비용'), off), 1, '빈 값인데 사라진 견적·A/S 접수를 못 잡는다');
   assert.equal(n(P('/faq/#cat-비용') + Q + MH, P('/faq/#cat-비용'), off), 1, '빈 값인데 남은 마이페이지를 못 잡는다');
 
   assert.equal(n(PS(U) + L + MH, PS(U) + L + MF, on, S), 0);
@@ -226,9 +251,31 @@ function checkCss(css, tools = false) {
   assert.equal(checkCss('.bd-header__mypage[a]{display:none}.bd-header__login[a]{display:inline-flex}' + CSS.slice(CSS.indexOf('html.bd-member .bd-header__mypage'))).length, 1, '순서가 뒤집힌 CSS 를 못 잡는다');
 }
 
+{ // 끝 밴드
+  const cfg = { SHOP_URL: 'https://s.example/', SHOP_INSTALL_PATH: '/28', SHOP_CLEAN_PATH: '/24' }, none = { ...cfg, SHOP_URL: '' };
+  const B = (s) => `<section class="bd-section v2-cta" x>${s}</section>`;
+  const main = (href) => `<a class="bd-cta" href="${href}">가기<svg></svg></a>`, sub = (href) => `<a class="br-pill" href="${href}">보조</a>`;
+  const I = 'https://s.example/28', W = 'https://s.example/24', Q = '/quote/';
+  const n = (file, s, c = cfg) => checkBand(file, B(s), c).length;
+  for (const [f, to] of [['index.html', I], ['install/index.html', I], ['faq/index.html', I], ['cases/index.html', I], ['cases/apt/x/index.html', I], ['blog/x/index.html', I], ['care/index.html', W], ['commercial/index.html', Q]]) {
+    const other = to === W ? I : W;
+    assert.equal(n(`dist/${f}`, main(to)), 0, f);
+    assert.equal(n(`dist/${f}`, main(to) + sub(other)), 0, f);
+    assert.equal(n(`dist/${f}`, `<p>글 <a href="${Q}">견적·A/S 접수</a></p>` + main(to) + sub(other)), 0, `${f}: 글 속 링크는 버튼이 아니다`);
+    assert.equal(n(`dist/${f}`, main(other) + sub(to)), 1, `${f}: 다른 곳으로 가는 주 버튼을 못 잡는다`);
+    assert.equal(n(`dist/${f}`, main(to) + sub('/faq/')), 1, `${f}: 정한 셋 밖으로 가는 버튼을 못 잡는다`);
+    assert.equal(n(`dist/${f}`, main(to) + sub(other) + sub(Q)), 1, `${f}: 버튼 셋을 못 잡는다`);
+    assert.equal(n(`dist/${f}`, main(to) + '<button class="br-pill" data-chat-tree="install">채팅</button>'), 1, `${f}: 채팅 접수 버튼을 못 잡는다`);
+    assert.equal(n(`dist/${f}`, main(Q), none), 0, `${f}: 쇼핑몰 주소가 비면 /quote/`);
+    assert.equal(n(`dist/${f}`, main('/28'), none), 2, `${f}: 쇼핑몰 주소가 빈데 남은 상품 버튼을 못 잡는다`);
+  }
+  assert.equal(checkBand('dist/index.html', '<p>', cfg).length, 1, '밴드가 사라진 화면을 못 잡는다');
+  assert.equal(checkBand('dist/privacy/index.html', '<p>', cfg).length, 0);
+}
+
 const pages = await walk(path.join(ROOT, 'dist'));
 assert.ok(pages.length > 0, 'dist 에 html 이 없다 — 먼저 npm run build');
-const fails = pages.flatMap(([f, html]) => check(f, html, SITE_CONFIG));
+const fails = pages.flatMap(([f, html]) => [...check(f, html, SITE_CONFIG), ...checkBand(f, html, SITE_CONFIG)]);
 if (SITE_CONFIG.SHOP_URL && SITE_CONFIG.SHOP_LOGIN_PATH && SITE_CONFIG.SHOP_MYPAGE_PATH) {
   const cssDir = path.join(ROOT, 'dist/_astro');
   const css = (await Promise.all((await readdir(cssDir)).filter((f) => f.endsWith('.css')).map((f) => readFile(path.join(cssDir, f), 'utf8')))).join('\n');
@@ -244,4 +291,4 @@ if (fails.length) {
   console.error(fails.slice(0, 40).map((f) => `  FAIL ${f}`).join('\n') + (fails.length > 40 ? `\n  … 외 ${fails.length - 40}건` : ''));
   process.exit(1);
 }
-console.log(`shop links: ${SITE_CONFIG.SHOP_URL ? "쇼핑몰 주소 있음 — '스토어'는 쇼핑몰, 오른쪽 위는 로그인 하나(회원에겐 마이페이지 + 장바구니·돋보기)" : "쇼핑몰 주소 빔 — '가격'은 /faq/ 비용 묶음, 오른쪽 위는 견적 문의, 로그인 0"} — 화면 ${pages.length}개 통과`);
+console.log(`shop links: ${SITE_CONFIG.SHOP_URL ? "쇼핑몰 주소 있음 — '스토어'는 쇼핑몰, 오른쪽 위는 로그인 하나(회원에겐 마이페이지 + 장바구니·돋보기)" : "쇼핑몰 주소 빔 — '가격'은 /faq/ 비용 묶음, 오른쪽 위는 견적·A/S 접수, 로그인 0"} — 화면 ${pages.length}개 통과`);

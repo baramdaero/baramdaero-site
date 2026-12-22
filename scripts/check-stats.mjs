@@ -7,9 +7,20 @@ const dist = process.argv[2] || 'dist';
 const read = (p) => fs.readFileSync(`${dist}/${p}`, 'utf8');
 const s = JSON.parse(read('stats.json'));
 
-assert.deepEqual(Object.keys(s).sort(), ['photoCases', 'recentYearUnits'], 'stats.json 칸 이름');
+assert.deepEqual(Object.keys(s).sort(), ['photoCases', 'recentYearUnits', 'totalUnits'], 'stats.json 칸 이름');
 const m = read('cases/index.html').match(/data-list-count[^>]*>([\d,]+)건/);
 assert.ok(m, '/cases/ 의 사진 사례 숫자를 못 찾음');
 assert.equal(s.photoCases, Number(m[1].replace(/,/g, '')), 'photoCases ≠ /cases/ 사진 사례');
-assert.ok(read('index.html').includes(s.recentYearUnits.toLocaleString('en-US')), 'recentYearUnits 가 홈 실적에 없음');
-console.log(`stats.json 통과: 사진 사례 ${s.photoCases}건 · 최근 1년 ${s.recentYearUnits}대`);
+// 홈 큰 숫자는 총 시공 대수다. 최근 1년 대수는 쇼핑몰 화면이 바뀔 때까지 stats.json 에만 남고 화면에는 나오지 않는다(2026-12-22 대표)
+const home = read('index.html'), withComma = (n) => n.toLocaleString('en-US');
+assert.ok(home.includes(withComma(s.totalUnits)), 'totalUnits 가 홈 실적에 없음');
+assert.ok(!home.includes(withComma(s.recentYearUnits)), '최근 1년 대수가 홈 화면에 남았다');
+// 총 시공 대수 = 2026-10-02 까지의 누계 + 그 뒤 시공 기록의 설치 대수, 100 단위로 내린다
+const log = JSON.parse(fs.readFileSync(new URL('../src/content/site/case-log.json', import.meta.url), 'utf8')).records;
+const since = log.filter((r) => r.t === '설치' && r.d > '2026-10-02').reduce((a, r) => a + (r.u ?? 0), 0);
+assert.equal(s.totalUnits, Math.floor((27530 + since) / 100) * 100, '총 시공 대수 산식');
+// 사례 첫 화면의 세 숫자 — 시공 기록 · 단지 · 사진 사례가 맨 위 줄과 거르기 아래 줄에서 같다
+const cases = read('cases/index.html'), n = withComma(s.photoCases), all = withComma(log.length);
+assert.match(cases.replace(/<[^>]+>/g, ''), new RegExp(`시공 기록 ${all}건 · 단지 [\\d,]+곳 · 사진 사례 ${n}건`), '/cases/ 맨 위 숫자');
+assert.match(cases, new RegExp(`data-case-sum[^>]*>사진 사례 ${n}건 · 전체 기록 ${all}건<`), '/cases/ 거르기 아래 숫자');
+console.log(`stats.json 통과: 총 시공 ${withComma(s.totalUnits)}대 · 시공 기록 ${all}건 · 사진 사례 ${n}건`);

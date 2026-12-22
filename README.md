@@ -14,6 +14,7 @@ npm run build   # dist/ 정적 빌드
 - `/cases/` 시공사례 (md 1건 = 사례 1건, region/type 필터)
 - `/care/` 세척·유지관리 정보, `/story/` 브랜드이야기, `/blog/` 블로그
 - 챗봇: 4트리(세척/AS/설치/기타) — `src/components/Chatbot.astro`
+- `/quote/` 견적·A/S 접수 — 상품으로 바로 살 수 없는 것만 받는다(`src/lib/intake.ts`)
 - 설정 단일 소스: `src/config.js` (연락처·채널 값은 확정 전까지 플레이스홀더)
 
 ## 콘텐츠 추가

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const load = (rel) => import('data:text/javascript,' + encodeURIComponent(
   stripTypeScriptTypes(readFileSync(new URL(rel, import.meta.url), 'utf8'))));
 const { decideFaq, normFaq } = await load('../src/scripts/faq-rank.ts');
-const { loadFaqPage, faqPlainText } = await load('../src/lib/faq.ts');
+const { loadFaqPage, faqPlainText } = await import('../src/lib/faq.ts');
 
 // 페이지의 data-* 와 같은 값 (faq/index.astro 참고)
 const docs = loadFaqPage().map((f) => ({

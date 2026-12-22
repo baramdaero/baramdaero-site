@@ -1,14 +1,14 @@
 ---
 // 단지별 시공 기록 — "○○아파트 시스템에어컨 설치" 를 찾는 사람(과 AI 검색)에게 첫 문장으로 답한다.
 // 문장·표·질문의 숫자는 전부 case-log.json 에서 센다(lib/caselog.ts stats). 근거 없는 말은 넣지 않는다 —
-// 일반 안내(설치 가능 여부는 실측에서, 대수는 방 수로, 견적 받는 법)는 faq.json 에 이미 있는 답과 같은 내용만 쓴다.
+// 일반 안내(설치 가능 여부는 실측에서, 대수는 방 수로, 가격 보는 법)는 faq.json 에 이미 있는 답과 같은 내용만 쓴다.
 import { getCollection } from 'astro:content';
 import Base from '../../../layouts/Base.astro';
 import CtaBand from '../../../components/v2/CtaBand.astro';
+import { SITE_CONFIG, shopHref } from '../../../config.js';
 import CaseCard from '../../../components/CaseCard.astro';
 import LogTable from '../../../components/cases/LogTable.astro';
 import { COMPLEXES, REGIONS, aptSlug, complexLine, stats, brandLine, fmtDate, fmtYm, ymOf, regionSlug, LOG_UPDATED } from '../../../lib/caselog';
-import { SITE_CONFIG } from '../../../config.js';
 import faq from '../../../content/site/faq.json';
 
 export function getStaticPaths() {
@@ -16,6 +16,7 @@ export function getStaticPaths() {
 }
 const { c } = Astro.props;
 const s = stats(c.records);
+const installHref = shopHref(SITE_CONFIG.SHOP_INSTALL_PATH);
 const place = `${c.gu} ${c.dong} ${c.name}`;
 const allInstall = c.records.every((r) => r.t === '설치');
 const work = allInstall ? '설치' : '설치·세척';
@@ -46,7 +47,7 @@ const qa = [
     q: `${c.name}에서는 삼성과 LG 중 어느 쪽을 설치했나요?`,
     a: `${brandLine(s.brands)}입니다. 바람대로는 삼성·LG 모두 설치합니다.`,
   }] : []),
-  ...((ask?.short_a || ask?.chat_a) ? [{ q: `${c.name} 시스템에어컨 견적은 어떻게 받나요?`, a: (ask.short_a || ask.chat_a) as string }] : []),
+  ...((ask?.short_a || ask?.chat_a) ? [{ q: `${c.name} 시스템에어컨 설치 가격은 어디서 보나요?`, a: (ask.short_a || ask.chat_a) as string }] : []),
 ];
 
 // 이 단지의 사진 사례(사례의 apt 가 이 단지 slug 인 것)와 같은 지역의 다른 단지
@@ -114,10 +115,11 @@ const jsonLd = [
           <div><dt>최근 작업</dt><dd>{fmtDate(s.last)}</dd></div>
         </dl>
 
-        <div class="apt__cta">
-          <button disabled aria-describedby="chat-unavailable" type="button" class="bd-cta" data-chat-tree="install">이 단지 견적 문의</button>
-          {SITE_CONFIG.PHONE && <a class="br-pill" href={`tel:${SITE_CONFIG.PHONE.replace(/[^0-9]/g, '')}`}>전화 {SITE_CONFIG.PHONE}</a>}
-        </div>
+        {installHref && (
+          <div class="apt__cta">
+            <a class="bd-cta" href={installHref}>설치 상품·가격 보기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
+          </div>
+        )}
 
         <h2 class="apt__h">날짜별 기록</h2>
         <LogTable records={c.records} showPlace={false} showRegion={false} caption={`${c.name} 시스템에어컨 시공 기록`} />
@@ -160,9 +162,9 @@ const jsonLd = [
     </div>
   </article>
 
-  <CtaBand chatTree="install">
-    다음 현장이<br /><em>우리 집</em>이어도 됩니다
-    <Fragment slot="sub">기종과 대수, 설치 위치. 이 정도면 됩니다.</Fragment>
+  <CtaBand>
+    우리 집 <em>실 수</em>에 맞는<br />가격을 확인해 보세요
+    <Fragment slot="sub">상품마다 기본 설치비와 부가세가 포함된 가격이 있습니다.</Fragment>
   </CtaBand>
 </Base>
 

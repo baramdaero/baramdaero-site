@@ -1,15 +1,16 @@
-// 전환 측정 회귀 검사 — Base.astro 의 클릭 수집을 가짜 DOM 으로 실제 돌리고, 카카오 버튼 표시가 빠지지 않았는지 본다.
+// 전환 측정 회귀 검사 — Base.astro 의 클릭 수집을 가짜 DOM 으로 실제 돌리고, 접수 전환(quote_submit)이 성공한 접수에만 한 번 세어지는지 본다.
+// 카카오톡 채팅과 챗봇 접수는 없앴다(2026-12-22 대표) — kakao_open·chat_intake 는 더 세지 않고, 화면에도 카카오로 가는 곳이 없다.
 // 실행: npm run test:conv
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { SITE_CONFIG } from '../src/config.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const base = read('src/layouts/Base.astro');
 const body = base.match(/<script is:inline define:vars=\{\{ gaId:[^\n]*>\n([\s\S]*?)<\/script>/)?.[1];
 assert.ok(body, 'Base.astro 의 GA 스크립트를 찾지 못했다');
 
-const PHONE = '01054215338';
-const KAKAO = 'https://pf.kakao.com/_TEST';
+const PHONE = SITE_CONFIG.PHONE.replace(/\D/g, ''); // 번호는 config.js 한 곳에서만 읽는다
 function boot(hostname) {
   const events = [];
   let listener = null;
@@ -20,8 +21,8 @@ function boot(hostname) {
     head: { appendChild() {} },
     addEventListener: (type, fn, opt) => { assert.equal(type, 'click'); listener = fn; capture = opt; },
   };
-  new Function('window', 'document', 'location', 'gaId', 'phone', 'kakao', 'dataLayer', `var gtag; ${body.replace('window.gtag = function', 'gtag = window.gtag = function')}`)(
-    window, document, { hostname }, 'G-TEST', PHONE, KAKAO, (window.dataLayer = []),
+  new Function('window', 'document', 'location', 'gaId', 'phone', 'dataLayer', `var gtag; ${body.replace('window.gtag = function', 'gtag = window.gtag = function')}`)(
+    window, document, { hostname }, 'G-TEST', PHONE, (window.dataLayer = []),
   );
   if (window.gtag) {
     const real = window.gtag;
@@ -29,10 +30,10 @@ function boot(hostname) {
   }
   return { window, listener, capture, events, data: window.dataLayer };
 }
-const el = ({ href = '', kakao = false, chat = false, coupon = null }) => {
+const el = ({ href = '', chat = false, coupon = null }) => {
   const node = {
     getAttribute: (k) => (k === 'href' ? href : k === 'data-coupon' ? coupon : null),
-    hasAttribute: (k) => (k === 'data-kakao' && kakao) || (k === 'data-coupon' && coupon !== null),
+    hasAttribute: (k) => k === 'data-coupon' && coupon !== null,
     closest: (s) => (s === 'a,button' ? node : s === '[data-chat-root]' && chat ? {} : null),
   };
   return node;
@@ -53,11 +54,8 @@ const one = (opts, name, where) => {
   assert.equal(got.length, 1, JSON.stringify(opts));
   assert.deepEqual(got[0], ['event', name, { cta_location: where, transport_type: 'beacon' }]);
 };
-one({ href: 'tel:010-5421-5338' }, 'phone_click', 'page');
-one({ href: 'tel:01054215338', chat: true }, 'phone_click', 'chatbot');
-one({ href: `${KAKAO}/chat` }, 'kakao_open', 'page');
-one({ href: KAKAO }, 'kakao_open', 'page');
-one({ kakao: true, chat: true }, 'kakao_open', 'chatbot');
+one({ href: `tel:${SITE_CONFIG.PHONE}` }, 'phone_click', 'page');
+one({ href: `tel:${PHONE}`, chat: true }, 'phone_click', 'chatbot');
 one({ href: 'https://shop.baramdaero.com/coupon', coupon: 'topbar-2' }, 'coupon_click', 'topbar-2');
 const bar = read('src/components/CouponBar.astro');
 assert.match(bar, /data-coupon="topbar-1"/, '맨 위 혜택 띠 링크에 data-coupon(첫 슬라이드)');
@@ -67,14 +65,13 @@ assert.equal(fire({ href: 'https://shop.baramdaero.com/' }).length, 0);
 assert.equal(fire({}).length, 0);
 assert.doesNotThrow(() => on.listener({ target: {} }), 'closest 가 없는 대상');
 
-// 카카오를 여는 버튼마다 표시가 있어야 센다
-const chat = read('src/components/Chatbot.astro');
-const opens = chat.match(/window\.open\(KAKAO/g).length;
-assert.equal(chat.match(/btn\.dataset\.kakao = ''/g).length, opens, '챗봇의 카카오 버튼마다 data-kakao');
-assert.match(read('src/pages/faq/index.astro'), /data-kakao data-faq-consult/);
+// 카카오톡으로 여는 곳·옛 이벤트가 소스 어디에도 없다(처리방침의 수탁자 이름은 링크가 아니라 글자)
+const files = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((f) => /\.(astro|ts|js|json)$/.test(f) && !f.startsWith('legacy'));
+for (const f of files) assert.doesNotMatch(read(`src/${f}`), /pf\.kakao\.com|KAKAO_CHANNEL|data-kakao|kakao_open|chat_intake/, `src/${f}: 없앤 카카오톡 채팅·접수 이벤트`);
 
-// 접수 전환은 카드를 그릴 때 한 번, 분류만 보낸다
-assert.equal(chat.match(/'chat_intake'/g).length, 1);
-assert.match(chat, /gtag\?\.\('event', 'chat_intake', \{ inquiry_type: data\.분류 \}\)/);
+// 접수 전환 — /quote/ 에서 서버가 접수했다고 답한 때(r.ok) 한 번, 구분만 보낸다(이름·연락처·내용은 보내지 않는다)
+const quote = read('src/pages/quote/index.astro');
+assert.equal(quote.match(/'quote_submit'/g).length, 1);
+assert.match(quote, /if \(r\.ok\) \{\s*(?:\/\/[^\n]*\s*)*\(window as any\)\.gtag\?\.\('event', 'quote_submit', \{ inquiry_type: v\.kind \}\);/);
 
-console.log(`conversions: 통과 — 전화·카카오 판정, 다른 번호 제외, 운영 주소 한정, 챗봇 카카오 버튼 ${opens}곳`);
+console.log(`conversions: 통과 — 전화·쿠폰 판정, 다른 번호 제외, 운영 주소 한정, 접수 전환은 성공했을 때 구분만, 카카오 0곳(소스 ${files.length}개)`);

@@ -16,7 +16,9 @@
 ## 절대 규칙
 0. **공개 레포 — 커밋 메시지·주석에 내부 정보(가격 전략·거래처·협의 내용) 기재 금지**
 1. **배포 워크플로(.github/workflows/)·DNS 관련 변경은 파일 출력 후 수동 승인.** 임의로 main 반영·Pages 설정 변경하지 않는다
-2. **src/config.js의 연락처·채널 값(KAKAO_CHANNEL_URL, PHONE)은 임의 기입 금지** — 실값 확정 전까지 플레이스홀더("") 유지. 코드가 빈 값 폴백을 처리한다
+2. **src/config.js의 연락처·접수 주소(PHONE, INTAKE_ENDPOINT)는 임의 기입 금지** — 실값 확정 전까지 플레이스홀더("") 유지. 코드가 빈 값 폴백을 처리한다
+   - **손님이 갈 곳은 셋이다(2026-12-22 대표): 설치 상품, 세척 상품, 견적·A/S 접수(`/quote/`).** 가격이 있는 것(집 2~6대 설치, 세척)은 쇼핑몰에서 바로 결제하고, 안 되는 것(상업용, 1대·7대 이상, 가격 문의 상품, A/S, 주문·일정 문의)만 `/quote/` 로 받는다. 카카오톡 채팅, '견적 문의'·'상담' 버튼, 챗봇 접수 카드는 두지 않는다. 검사 `npm run test:shop`·`test:conv`·`test:copy`
+   - 전화 CTA는 두지 않는다(2026-12-17 대표): `PHONE` 은 푸터 사업자 정보·`/privacy/` 연락처·`Base.astro` phone_click 집계에만 쓴다. 버튼·칩·`tel:` 링크(CTA 밴드·사례·FAQ·/links/·챗봇·/quote/)는 없다 — 챗봇의 제조사 서비스센터 번호 둘만 예외. 검사 `npm run test:shop`(dist 'tel:' 전수)
 3. **DESIGN.md 위반 스타일 금지.** 모든 UI 작업 전에 DESIGN.md를 먼저 읽고, 커밋 전 셀프 체크한다
 4. **기준 문서가 원본이다.** 카피·콘텐츠 작업 전에 `docs/standards/`를 먼저 읽는다
    (0-원칙 / 1-작업기준 / 2-발화기준 / 3-데이터기준). 이 AGENTS.md와 충돌하면 기준 문서를 따른다
@@ -43,11 +45,11 @@
 - `src/config.js` — 연락처·채널·샵 링크·히어로 영상 경로 (단일 소스)
 - `src/content/cases/` — 시공사례 md (frontmatter: region, space, brand, type, units, date, cover)
 - `src/content/blog/` — 블로그 md
-- `src/components/Chatbot.astro` — 문의 챗봇 (4트리: 세척/AS/설치/기타). 진입점 2개: 플로팅 버튼 + 세션 1회 티저(모바일 8초 / 데스크톱 12초)
-- `src/lib/chat-link.ts` — 주소로 챗봇 열기: `?chat=install|clean|as|etc|menu`, 보던 상품은 `&model=…&name=…` → 접수 카드 '문의 제품' 한 줄 (쇼핑몰 견적 문의가 넘어오는 길). 검사 `npm run test:chat`
+- `src/components/Chatbot.astro` — 상품 찾기 챗봇 (4트리: 세척/AS/설치/기타). 접수는 받지 않고 상품이나 `/quote/` 로 보낸다(고른 값은 `/quote/` 폼에 채워진다). 진입점 2개: 플로팅 버튼 + 세션 1회 티저(모바일 8초 / 데스크톱 12초)
+- `src/lib/chat-link.ts` — 주소로 챗봇 열기: `?chat=install|clean|as|etc|menu`, 보던 상품이 `&model=…&name=…` 로 붙어 있으면 챗봇 대신 `/quote/` 로 보내 '가격 문의 상품'과 제품 이름을 채운다(쇼핑몰의 가격 문의가 넘어오는 길). 검사 `npm run test:chat`
 - `src/lib/install-combos.ts` — 실 수별 설치 상품 고르기: 설치 사례(주거 공간, 삼성·LG) 상세 맨 아래 상품 카드(`cases/[id].astro` — 실 수마다 삼성·LG 두 장, 금액 없음)·요약 표 아래 당부 한 줄과 챗봇 설치 흐름의 상품 추천이 같이 쓴다. 상품 번호·판매가는 `config.SHOP_INSTALL_COMBOS`, 카드의 평형·배지는 `config.SHOP_INSTALL_SIZES`·`SHOP_INSTALL_BADGES` 한 곳, 이 파일은 아무것도 불러오지 않는다. 검사 `npm run test:chat`(규칙·값)·`npm run test:shop`(사례 화면 전수 — 카드 목록·자리·금액 0건·쿠폰 맨 끝·당부 한 줄)
-- `src/pages/stats.json.ts` — 숫자만 담은 `/stats.json`(`photoCases` = /cases/ 사진 사례 수, `recentYearUnits` = `trust.json` 최근 1년 시공 대수). 쇼핑몰 홈이 이 파일을 읽어 '최근 1년 N대 · 사진 사례 N건'을 채운다(못 읽으면 위젯에 적어 둔 숫자). 칸 이름을 바꾸면 쇼핑몰 위젯의 `data-bdx-stat` 도 같이. 검사 `npm run test:stats`(빌드 뒤)
-- `src/lib/intake.ts` — 접수 기록: 주소는 `Chatbot.astro` 가 `config.INTAKE_ENDPOINT` 를 읽어 넘긴다(이 파일이 config 를 불러오면 번들에 설정 전체가 남는다), `newReceiptId`(접수번호 'YYMMDD-XXXX' — 한국시간 날짜 + 난수 4자), `recordIntake`('카톡으로 접수하기'에서 카드를 그 주소로 보낸다. 응답을 읽지 않고 오류는 삼킨다 — 접수 흐름을 막지 않는다). **주소가 있을 때만** 접수 카드 마지막 줄에 접수번호를 붙이고 기록하는 버튼('카톡으로 접수하기') 바로 아래에 한 줄 안내 '접수하신 내용은 확인용으로 저장됩니다.' 를 그린다(전화·복사 버튼 아래에는 그리지 않는다). 주소가 빈 값이면 번호도 안내도 없고 카드는 변경 전과 같다. 이름·전화·이메일 주소·동호수(동·호 모두)·상세주소는 저장하지 않는다(`docs/standards/3-데이터기준.md` §1). 주소는 배포 뒤 별도 승인으로 기입 — 임의 기입 금지, 형식은 `https://script.google.com/macros/s/<id>/exec` 만 통과한다(검사가 막는다). 검사 `npm run test:intake`
+- `src/pages/stats.json.ts` — 숫자만 담은 `/stats.json`(`totalUnits` = 홈의 총 시공 대수, `photoCases` = /cases/ 사진 사례 수, `recentYearUnits` = 쇼핑몰 위젯이 `totalUnits` 로 바뀔 때까지만 두는 최근 1년 시공 대수 — 이 사이트 화면에는 쓰지 않는다). 총 시공 대수는 `trust.json` 누계 + 그 뒤 `case-log.json` 설치 대수를 빌드할 때 더해 100 단위로 내린다(`src/lib/trust.ts`). 쇼핑몰 홈이 이 파일을 읽는다(못 읽으면 위젯에 적어 둔 숫자). 칸 이름을 바꾸면 쇼핑몰 위젯의 `data-bdx-stat` 도 같이. 검사 `npm run test:stats`(빌드 뒤)
+- `src/pages/quote/index.astro` + `src/lib/intake.ts` — 견적·A/S 접수. 폼이 `config.INTAKE_ENDPOINT` 로 보내고, 서버가 `{ ok: true }` 로 답한 때만 접수 완료를 보인다. 20초 안에 답이 없으면 실패로 안내하고, 다시 보낼 때는 같은 접수번호('YYMMDD-XXXX')를 쓴다. 주소가 비면 폼 대신 이메일 안내가 나온다. 주소는 페이지가 읽어 넘긴다(`intake.ts` 가 config 를 불러오면 번들에 설정 전체가 남는다). 답변 시간은 약속하지 않는다. 받는 항목을 바꾸면 `/privacy/` 도 같이 고친다. 주소는 별도 승인으로 기입 — 임의 기입 금지, 형식은 `https://script.google.com/macros/s/<id>/exec` 만 통과한다. 검사 `npm run test:intake`(가짜 서버로 성공·실패·시간 초과·재전송)
 - 히어로: 사전 렌더 왕복 루프 mp4 (`config.HERO_VIDEO`). canvas 프레임 캡처 방식 구현 금지
 - `docs/standards/` — 기준 체계 4문서 (렌더 대상 아님, Astro는 `src/pages/`만 라우팅).
   추적분은 0·2·3, 1은 미추적 (절대 규칙 6)
@@ -76,10 +78,12 @@ npm run build
 # 선행 .{0,6}은 필수 — 없으면 grep -o가 "사진"부터 잘라내 뒤의 예외 필터가 헛돈다.
 # 예외 필터는 우리 쪽 확정 약속(②작업 사진 전달) 제거용 — 없으면 12건이 전부 오탐이다.
 grep -roE ".{0,6}사진을?[^.。]{0,12}(보내|공유|찍어|촬영|첨부|전달해)" dist/ | grep -v "작업 *사진을 *전달"
-# 기간 약속
-grep -roE "[0-9]+ ?(년|개월|일|시간|분|주) ?(이내|안에|내에)" dist/
+# 기간 약속 — '결제 후 1개월 이내'(설치)는 쇼핑몰 안내에 적힌 조건이라 이 모양 그대로일 때만 예외(2026-12-22)
+grep -roE "(결제 후 )?[0-9]+ ?(년|개월|일|시간|분|주) ?(이내|안에|내에)" dist/ | grep -v "결제 후 1개월 이내"
 # 금지어 — "보증"은 제조사 귀속만 허용
 grep -roE "최고|완벽|정직|꼼꼼|보증|무상" dist/
+# 없앤 접수 창구와 옛 숫자·쿠폰 조건(2026-12-22) — 0건이어야 한다. FAQ 의 '법률 상담으로'만 예외
+grep -rlE "pf\.kakao|카톡으로|견적 문의|상담 시작|상담으로|문의하기|7,732|3,962|27,530|주문 금액에 따라" dist/
 # 내부 마커 — 초안 표기가 고객 화면에 나가면 안 된다
 grep -ro "\[현장 데이터 필요\]" dist/
 # 법인명 — 허용 자리(푸터 span · JSON-LD legalName · 방침 사업자 문장)는 정확히 그 모양일 때만 통과. 남는 줄이 위반
@@ -123,3 +127,4 @@ diff가 불필요하게 커진다 — 고친 줄이 포맷 변경에 묻혀 리�
 
 ## 3D 뷰어 사본(public/3d)
 `public/3d/{house,commercial,office}.html` 은 이 저장소의 사본이 정본이다(대표 결정 2026-11-20). 생성기 원본이 없으므로 엔진(`baramdaero-3d-engine`)으로 다시 생성해 덮지 않는다 — 덮으면 `goTop`(위에서 보기)·배관 보기·건물 층 이동이 사라진다. 수정은 사본에 직접 한다.
+분해 3D(`public/3d/parts/`)의 뷰어를 고치거나 페이지에 기종을 더하면 고정 그림(`public/3d/parts/still/` — 3D 가 안 되는 기기와 3D 를 못 받았을 때 뜬다)도 다시 찍는다. `commercial.html`·`office.html` 의 첫 화면이 바뀌면 `public/3d/poster-{commercial,office}-*.webp` 도 같다: `node scripts/shoot-3d-stills.mjs`, 나온 그림은 한 장씩 눈으로 본다. 빠진 그림은 `npm run test:nogl`(빌드 뒤)이 잡는다.
