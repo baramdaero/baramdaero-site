@@ -5,7 +5,8 @@
 //   ②-2 '3D로 보는 방법' 안내: 없을 때만 보이고, 팝업은 눌러야 열리며, 브라우저에 맞는 절차 하나만 나온다
 //   ②-3 '오늘 하루 보지 않기': 체크하고 닫으면 그날만 숨는다. 저장소가 막혀도 안내는 나온다
 //   ③ 분해 3D(Exploded): 없으면 iframe 을 떼고 분해한 그림을 띄운다. 토글하면 그림도 바뀐다. 있으면 그림을 받지 않고, 15초 실패에만 띄웠다가 ready 에 걷는다
-//   ④ 공간 3D 칸에 data-gl 이 붙고, 전역 CSS 가 .nogl [data-gl] 을 숨긴다(/commercial/·/install/ 은 섹션째). 분해 3D 는 안 숨기고, 페이지가 쓰는 그림이 다 있다
+//   ③-2 공간 3D(SpaceViewer, /install/·/commercial/): 없으면 첫 화면 그림을 이름과 함께 띄우고 탭이 그림을 바꾼다. 있으면 건물 그림을 받지 않고, 15초 실패·WebGL 잃음에만 띄운다
+//   ④ 전역 CSS 가 .nogl [data-gl] 을 숨긴다: 공간 3D 는 iframe·안내 버튼·문구·되돌아가기만 숨기고 칸은 남는다. 분해 3D 는 안 숨기고, 페이지가 쓰는 그림이 다 있다
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -38,8 +39,9 @@ function makeEnv({ gl, ua = '', store = new Map(), day = '2026-12-21' }) {
       removeAttribute(k) { attrs.delete(k); }, hasAttribute: (k) => attrs.has(k),
       toggleAttribute(k, on) { if (on === undefined) on = !attrs.has(k); if (on) attrs.set(k, ''); else attrs.delete(k); return !!on; },
       addEventListener(t, fn) { (on[t] = on[t] || []).push(fn); }, fire(t, e = {}) { (on[t] || []).forEach((fn) => fn(e)); },
-      querySelector: () => null, querySelectorAll: () => [], contains: () => false, closest: () => null,
+      querySelector(s) { return this.children.find((c) => c.tagName === s.toUpperCase()) ?? null; }, querySelectorAll: () => [], contains: () => false, closest: () => null,
       appendChild(c) { this.children.push(c); c.parentNode = this; return c; }, append(...c) { c.forEach((x) => this.appendChild(x)); },
+      prepend(c) { this.children.unshift(c); c.parentNode = this; },
       remove() { this.removed = true; if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((x) => x !== this); },
       getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }), focus() { this.focused = true; }, scrollBy() {},
       contentWindow: tag === 'iframe' ? { postMessage() {}, addEventListener() {} } : undefined,
@@ -206,15 +208,79 @@ const LG = { pc: '/3d/parts/still/lg-1way-RNQ0231C2SP-card.webp', phone: '/3d/pa
   const y = exploded('webgl'); y.ready(); y.sw[1].fire('click'); y.ready(); y.e.advance(20000); assert.equal(y.pic(), undefined, 'WebGL 있음: 잘 뜨면 끝까지 그림을 받지 않는다');
 }
 
+// ③-2 공간 3D — 묶음(_astro/SpaceViewer…js)을 그대로 돌린다. files: 탭 순서대로의 뷰어 이름
+const SPACE = readFileSync(`dist${html('commercial/index.html').match(/src="(\/_astro\/SpaceViewer[^"]*\.js)"/)[1]}`, 'utf8');
+const LABEL = { house: '아파트', commercial: '상업공간', office: '오피스' };
+const space = (gl, files, seen = true) => {
+  const e = makeEnv({ gl }), kit = new Map(), wait = e.$('wait'), stage = e.$('stage');
+  const poster = () => wait.children.find((c) => c.tagName === 'PICTURE') ?? null;
+  const q = (s) => {
+    if (s === '.space3d__poster') return poster();
+    if (s.startsWith('[')) return null;   // [aria-current] — 표시된 칸이 없다
+    if (!kit.has(s)) { const x = s === '.space3d__stage' ? stage : s === '.space3d__wait' ? wait : e.$(s); if (x !== wait) x.querySelector = q; kit.set(s, x); }
+    return kit.get(s);
+  };
+  const frame = e.ctx.document.createElement('iframe'), on = {}; let clones = 0;
+  frame.setAttribute('src', `/3d/${files[0]}.html?embed`); frame.title = `${LABEL[files[0]]} 구성도`;
+  const went = []; frame.contentWindow = { postMessage() {}, addEventListener: (t, fn) => { on[t] = fn; }, location: { replace: (u) => went.push(u) } };
+  frame.cloneNode = () => { clones++; return frame; }; frame.replaceWith = () => {};
+  kit.set('iframe', frame); stage.setAttribute('data-wait', ''); q('.space3d__msg').textContent = '3D 불러오는 중';
+  if (files[0] === 'house') {   // 집 그림만 마크업에 있다(④ 에서 확인)
+    const p = e.ctx.document.createElement('picture'), i = e.ctx.document.createElement('img');
+    p.append(e.ctx.document.createElement('source'), i); p.setAttribute('aria-hidden', 'true'); i.setAttribute('src', '/3d/poster-house-wide.webp'); wait.append(p); stage.setAttribute('data-still', '');
+  }
+  const tabs = files.length < 2 ? [] : files.map((f, i) => { const t = e.$(`tab${i}`); t.dataset.src = `/3d/${f}.html?embed`; t.dataset.title = `${LABEL[f]} 구성도`; t.setAttribute('aria-selected', String(!i)); return t; });
+  const root = e.$('space'); root.querySelector = q; root.querySelectorAll = () => tabs;
+  e.ctx.document.querySelectorAll = (s) => (s === '[data-space3d]' ? [root] : []);
+  let msg; e.ctx.addEventListener = (t, fn) => { if (t === 'message') msg = fn; };
+  e.ctx.IntersectionObserver = class { constructor(cb) { this.cb = cb; } observe() { this.cb([{ isIntersecting: seen }]); } disconnect() {} };
+  e.run(PROBE); e.run(SPACE);
+  const pic = () => { const p = poster(); return p && { phone: p.querySelector('source').srcset, pc: p.querySelector('img').src, alt: p.querySelector('img').alt }; };
+  return { e, stage, wait, tabs, went, pic, poster, msg: q('.space3d__msg'), retry: q('.space3d__retry'), clones: () => clones,
+    ready: () => msg({ data: { ns: 'bd3d', type: 'ready', viewer: 'commercial', entries: [] }, source: frame.contentWindow }), lost: () => on.webglcontextlost({ currentTarget: frame.contentWindow }) };
+};
+const FRONT = (f) => ({ phone: `/3d/poster-${f}-portrait.webp`, pc: `/3d/poster-${f}-wide.webp`, alt: `${LABEL[f]} 시스템에어컨과 천장 배관을 보여주는 3D 구성도` });
+{
+  const x = space(null, ['commercial', 'office']);
+  assert.ok(x.stage.hasAttribute('data-still')); assert.deepEqual(x.pic(), FRONT('commercial'), 'WebGL 없음: 상업공간 전경 그림');
+  x.tabs[1].fire('click');
+  assert.deepEqual(x.pic(), FRONT('office'), '탭을 누르면 그림도 바뀐다'); assert.equal(x.wait.children.length, 1);
+  assert.deepEqual(x.tabs.map((t) => t.getAttribute('aria-selected')), ['false', 'true']); assert.deepEqual(x.went, [], 'WebGL 없음: 뷰어를 받지 않는다');
+  x.e.advance(20000); assert.ok(!x.stage.hasAttribute('data-fail') && x.msg.textContent === '3D 불러오는 중', 'WebGL 없음: 20초 뒤에도 실패로 넘어가지 않는다');
+  const h = space(null, ['house']);
+  assert.equal(h.pic().alt, FRONT('house').alt, 'WebGL 없음: 집 그림에 이름'); assert.equal(h.poster().getAttribute('aria-hidden'), null, '화면 낭독기도 읽는다');
+}
+{
+  const x = space('webgl', ['commercial', 'office']);
+  x.e.advance(14900); assert.equal(x.pic(), null, 'WebGL 있음: 실패 전에는 건물 그림을 받지 않는다');
+  x.e.advance(700); assert.ok(x.stage.hasAttribute('data-fail'), '15초 실패'); assert.match(x.msg.textContent, /불러오지 못했습니다/); assert.deepEqual(x.pic(), FRONT('commercial'), '문구 뒤에 그림');
+  x.tabs[1].fire('click'); assert.ok(!x.stage.hasAttribute('data-fail')); assert.deepEqual(x.pic(), FRONT('office'), '실패한 뒤에는 다음 탭도 그림을 깐다');
+  x.e.advance(15600); assert.ok(x.stage.hasAttribute('data-fail')); x.retry.fire('click'); assert.ok(x.clones() === 1 && x.stage.hasAttribute('data-wait') && !x.stage.hasAttribute('data-fail'), '다시 불러오기');
+  x.ready(); assert.ok(!x.stage.hasAttribute('data-wait'), '준비되면 걷는다');
+  x.lost(); assert.ok(x.stage.hasAttribute('data-fail') && x.stage.hasAttribute('data-still'), 'WebGL 을 잃으면 그림과 문구');
+  x.ready(); x.tabs[0].fire('click'); assert.ok(!x.stage.hasAttribute('data-still'), '살아난 뒤 탭은 다시 한 줄');
+  const y = space('webgl', ['commercial', 'office']); y.ready(); y.tabs[1].fire('click'); y.ready(); y.e.advance(20000);
+  assert.equal(y.pic(), null, 'WebGL 있음: 잘 뜨면 끝까지 건물 그림을 받지 않는다'); assert.deepEqual(y.went, ['/3d/office.html?embed']);
+  const z = space('webgl', ['commercial', 'office'], false); z.e.advance(20000); assert.ok(!z.stage.hasAttribute('data-fail') && !z.pic(), '보이기 전에는 실패로 찍지 않는다');
+}
+
 // ④ 숨길 칸 표시와 전역 규칙
 const css = readdirSync('dist/_astro').filter((f) => f.endsWith('.css')).map((f) => readFileSync(`dist/_astro/${f}`, 'utf8')).join('\n');
 assert.match(css, /\.nogl \[data-gl\]\{display:none!important\}/);
 const probeBefore = (page, mark) => { const p = page.indexOf('__gl === undefined'), m = page.indexOf(mark); assert.ok(p > 0 && p < m, `측정이 ${mark} 보다 앞`); };
 for (const p of ['commercial/index.html', 'install/index.html']) {
   const page = html(p);
-  assert.match(page, /<section[^>]*data-space3d data-gl[\s>]/, `${p}: 3D 섹션째 숨긴다`);
   probeBefore(page, 'data-space3d');
+  const at = page.lastIndexOf('<section', page.indexOf('data-space3d')), sec = page.slice(at, page.indexOf('</section>', at));
+  assert.doesNotMatch(sec.slice(0, sec.indexOf('>')), /data-gl/, `${p}: 공간 3D 칸은 숨기지 않는다`);
+  for (const c of ['slot', 'state', 'here']) assert.match(sec, new RegExp(`<div class="space3d__${c}" data-gl[\\s>]`), `${p}: .space3d__${c} 숨김 표시`);
+  assert.match(sec, /<iframe[^>]*loading="lazy"[^>]*data-gl[\s>]/, `${p}: 숨은 lazy iframe 은 받지 않는다`);
+  assert.equal(/space3d__bar" data-gl/.test(sec), !/role="tab"/.test(sec), `${p}: 탭이 없으면 줄째 숨기고, 있으면 탭은 남긴다`);
+  for (const [, f] of sec.matchAll(/(?:<iframe[^>]* src|data-src)="\/3d\/(\w+)\.html/g)) for (const k of ['wide', 'portrait']) assert.ok(existsSync(`dist/3d/poster-${f}-${k}.webp`), `${p}: poster-${f}-${k}.webp 가 없다 — scripts/shoot-3d-stills.mjs`);
+  assert.doesNotMatch(page, /poster-(commercial|office)-/, `${p}: 건물 그림을 마크업에 두지 않는다(3D 가 되는 손님은 받지 않는다)`);
 }
+assert.match(html('install/index.html'), /<picture class="space3d__poster" aria-hidden="true"[^>]*>/, '/install/ 집 그림은 마크업에 있다');
+assert.match(css, /\.nogl \.space3d__bar[^{]*\{min-height:0\}/, '안내 버튼 자리로 잡아 둔 높이를 남기지 않는다');
 probeBefore(home, 'id="hero"');
 assert.doesNotMatch(home, /<iframe[^>]*f-house/, '홈 집 3D iframe 은 마크업에 없다(스크립트가 WebGL 을 본 뒤 만든다)');
 for (const id of ['invite', 'spaces', 'hint']) assert.match(home, new RegExp(`id="${id}"[^>]*data-gl`), `홈 #${id} 숨김 표시`);
@@ -228,7 +294,7 @@ for (const [p, n] of [['index.html', 2], ['care/index.html', 6], ['commercial/in
   assert.doesNotMatch(sec.slice(0, sec.indexOf('</section>')), /data-gl[\s>=]/, `${p}: 분해 3D 는 숨기지 않는다`);
   const used = JSON.parse(page.match(/const stills = (\[.*?\]);/)[1]);
   assert.equal(used.length, n, p);
-  for (const u of used.flatMap((x) => [x.pc, x.phone])) assert.ok(existsSync(`dist${u}`), `${p}: ${u} 가 없다 — scripts/shoot-parts-stills.mjs 의 LIST 에 더하고 찍는다`);
+  for (const u of used.flatMap((x) => [x.pc, x.phone])) assert.ok(existsSync(`dist${u}`), `${p}: ${u} 가 없다 — scripts/shoot-3d-stills.mjs 의 LIST 에 더하고 찍는다`);
   assert.doesNotMatch(page, /<(img|link|source)[^>]*parts\/still/, `${p}: 그림을 마크업에 두지 않는다(3D 가 되는 손님은 받지 않는다)`);
 }
 

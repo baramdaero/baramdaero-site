@@ -51,7 +51,7 @@ const bodyLines = (Array.isArray(body) ? body : [body]).filter(Boolean);
 const hasPhoto = items.some((it) => (it.photos?.length ?? 0) > 0);
 const photoCount = Math.max(...items.map((it) => it.photos?.length ?? 0), 0);
 // 고정 그림(2026-12-22 대표) — WebGL 이 없거나(lib/webgl.ts) 3D 를 못 받았을 때 그 자리에 뜨는 분해한 모습. 필요할 때만 스크립트가 받는다.
-// 찍는 법은 scripts/shoot-parts-stills.mjs. 뷰어를 고치거나 기종을 더하면 다시 찍는다. PC 그림은 칸 모양이 둘이다(사진 옆 card / 한 줄 전체 wide)
+// 찍는 법은 scripts/shoot-3d-stills.mjs. 뷰어를 고치거나 기종을 더하면 다시 찍는다. PC 그림은 칸 모양이 둘이다(사진 옆 card / 한 줄 전체 wide)
 const stills = items.map((it) => {
   const brand = it.file.startsWith('lg-') ? 'LG' : '삼성', src = `/3d/parts/still/${it.file.replace('.html', '')}`;
   return { phone: `${src}-phone.webp`, pc: `${src}-${hasPhoto ? 'card' : 'wide'}.webp`, alt: `${it.label.startsWith(brand) ? '' : `${brand} `}${it.label} 에어컨을 분해한 모습` };
