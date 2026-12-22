@@ -1,14 +1,16 @@
-// 접수 기록 회귀 검사 — src/lib/intake.ts + Chatbot.astro 가 그것을 부르는 자리
-// 실행: npm run test:intake   (Node 22.18+: .ts 를 그대로 import 한다. 그 아래 버전은 stripTypeScriptTypes 로 바꿔야 한다)
-// 브라우저·네트워크는 쓰지 않는다 — fetch 는 가짜로 갈아 끼우고 호출 인자만 본다. 실제 전송은 브라우저에서 따로 확인한다.
-import { readFileSync } from 'node:fs';
+// 견적·A/S 접수 검사 — src/lib/intake.ts 와 /quote/, 세척 가격이 한 곳에서만 나오는지
+// 실행: npm run test:intake   (Node 22.18+: .ts 를 그대로 import 한다)
+// 전송은 이 컴퓨터 안에 띄운 가짜 접수 서버로 실제로 해 본다. 진짜 접수 주소로는 보내지 않는다.
+import { createServer } from 'node:http';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 // 모듈 불러오기 단계에서 window 를 건드리면 정적 빌드에서 깨진다 — 아래 import 가 통과하는 것 자체가 그 검사다
 assert.equal(typeof window, 'undefined');
 assert.equal(typeof document, 'undefined');
-const { newReceiptId, recordIntake } = await import('../src/lib/intake.ts');
+const { newReceiptId, intakeErrors, intakeSender, INTAKE_KINDS } = await import('../src/lib/intake.ts');
 const { SITE_CONFIG } = await import('../src/config.js');
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 // ── 1. 접수번호 ─────────────────────────────────────────────
 const ID_RE = /^\d{6}-[A-HJ-NP-Z2-9]{4}$/;
@@ -49,149 +51,154 @@ assert.notEqual(newReceiptId(new Date('2026-10-13T03:00:00Z')).slice(0, 6), newR
   try { newReceiptId(); } finally { Math.random = real; }
 }
 
-// ── 2. recordIntake ────────────────────────────────────────
-const ENDPOINT = 'https://intake.invalid/exec'; // .invalid 는 어디에도 연결되지 않는 예약 도메인
+// ── 2. 받는 주소 — 빈 값(배포 승인 전)이거나 웹앱 주소 형식 ────────────
 const ENDPOINT_RE = /^$|^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
-// 형식 검사기 자체 확인 — 빈 값과 웹앱 주소만 통과한다
 assert.ok(ENDPOINT_RE.test('') && ENDPOINT_RE.test('https://script.google.com/macros/s/AKfycbx-_0aZ/exec'));
 for (const bad of [' ', 'https://intake.invalid/exec', 'http://script.google.com/macros/s/abc/exec', 'https://script.google.com/macros/s/abc/dev', 'https://script.google.com/macros/s//exec', 'https://script.google.com/macros/s/abc/exec?x=1', 'https://script.google.com/macros/s/abc/exec\n'])
   assert.ok(!ENDPOINT_RE.test(bad), `형식 밖이어야 한다: ${JSON.stringify(bad)}`);
-const saved = { endpoint: SITE_CONFIG.INTAKE_ENDPOINT, fetch: globalThis.fetch, location: globalThis.location };
-const calls = [];
-const useFetch = (impl) => { calls.length = 0; globalThis.fetch = (...a) => { calls.push(a); return impl(...a); }; };
-const CARD = (id) => `[바람대로 접수]\n분류: 설치\n지역: 성남시 분당구\n접수번호: ${id}`;
-const id = newReceiptId();
+assert.match(SITE_CONFIG.INTAKE_ENDPOINT, ENDPOINT_RE, 'config.js 의 INTAKE_ENDPOINT 는 빈 값이거나 https://script.google.com/macros/s/<id>/exec');
 
-let unhandled = 0;
-process.on('unhandledRejection', () => { unhandled += 1; });
+// ── 3. 필수 칸 ─────────────────────────────────────────────
+const OK = { kind: 'A/S', name: '홍길동', phone: '010-1234-5678', region: '성남시 분당구', units: '', product: '', memo: '', path: '/quote/', agree: true, hp: '' };
+assert.deepEqual(INTAKE_KINDS, ['상업용 설치', '상업용 관리·세척', '설치 1대·7대 이상', '가격 문의 상품', 'A/S', '주문·일정 문의'], '구분은 접수 서버가 받는 값과 같아야 한다');
+for (const kind of INTAKE_KINDS) assert.deepEqual(intakeErrors({ ...OK, kind }), {}, kind);
+for (const [name, bads] of Object.entries({
+  kind: ['', '기타'], name: ['', '  '], phone: ['', '1234', '010-12', 'abc', '99-1234-5678'], region: ['', ' ', 'ab'], agree: [false],
+})) for (const v of bads) assert.deepEqual(Object.keys(intakeErrors({ ...OK, [name]: v })), [name], `${name}=${JSON.stringify(v)}`);
+for (const phone of ['01012345678', '02-123-4567', '031 123 4567', '+82 10-1234-5678', '1588-1234', '0507-1234-5678'])
+  assert.deepEqual(intakeErrors({ ...OK, phone }), {}, `받아야 하는 번호: ${phone}`);
+assert.deepEqual(Object.keys(intakeErrors({ kind: '', name: '', phone: '', region: '', agree: false, units: '', product: '', memo: '', path: '', hp: '' })),
+  ['kind', 'name', 'phone', 'region', 'agree'], '빈 칸이 여럿이면 위에서부터 모두 알려 준다');
+
+// ── 4. 전송 — 가짜 서버 ──────────────────────────────────────
+const seen = [];
+let reply = (res, body) => res.end(JSON.stringify({ ok: true, id: body.id }));
+const server = createServer((req, res) => {
+  let raw = '';
+  req.on('data', (c) => { raw += c; });
+  req.on('end', () => {
+    const body = JSON.parse(raw);
+    seen.push({ method: req.method, type: req.headers['content-type'], referer: req.headers.referer, cookie: req.headers.cookie, body });
+    reply(res, body);
+  });
+}).listen(0, '127.0.0.1');
+await new Promise((r) => server.once('listening', r));
+const URL_ = `http://127.0.0.1:${server.address().port}/exec`;
+const json = (o) => (res) => res.end(JSON.stringify(o));
 
 try {
-  globalThis.location = { pathname: '/care/' };
+  // 필수 칸이 비면 보내지 않는다
+  const send = intakeSender(URL_, 300);
+  let r = await send({ ...OK, phone: '' });
+  assert.equal(r.ok, false); assert.equal(r.sent, false); assert.deepEqual(Object.keys(r.errors), ['phone']);
+  assert.equal(seen.length, 0, '필수 칸이 비었는데 전송했다');
 
-  // config.js 의 값은 빈 값(배포 승인 전)이거나 웹앱 주소 형식(승인 뒤)이다 — 임의 문자열이면 막는다
-  assert.match(saved.endpoint, ENDPOINT_RE, 'config.js 의 INTAKE_ENDPOINT 는 빈 값이거나 https://script.google.com/macros/s/<id>/exec');
-
-  // 주소가 비면 아무것도 하지 않는다
-  useFetch(() => Promise.resolve());
-  for (const off of ['', undefined, null]) assert.equal(recordIntake(off, CARD(id), id), undefined);
-  assert.equal(calls.length, 0, '빈 주소면 fetch 를 부르지 않는다');
-
-  // 주소가 있으면 한 번, 올바른 인자로 — 기다리지 않는다(반환값 없음)
-  const ret = recordIntake(ENDPOINT, CARD(id), id);
-  assert.equal(ret, undefined);
-  assert.equal(calls.length, 1);
-  const [url, init] = calls[0];
-  assert.equal(url, ENDPOINT);
-  assert.equal(init.method, 'POST');
-  assert.equal(init.mode, 'no-cors');
-  assert.equal(init.credentials, 'omit');
-  assert.equal(init.referrerPolicy, 'no-referrer');
-  assert.equal(init.keepalive, true);
-  assert.equal('headers' in init, false, '헤더를 직접 지정하면 단순 요청이 아니게 된다');
-  assert.deepEqual(Object.keys(init).sort(), ['body', 'credentials', 'keepalive', 'method', 'mode', 'referrerPolicy']);
-  assert.equal(typeof init.body, 'string');
-  assert.deepEqual(JSON.parse(init.body), { v: 1, id, card: CARD(id), path: '/care/' });
-  assert.deepEqual(Object.keys(JSON.parse(init.body)), ['v', 'id', 'card', 'path']);
-
-  // 카드 4000자 — 경계. 길이는 글자 수(서버의 JS 문자열 길이와 같은 기준)다
-  const pad = (n) => '가'.repeat(n);
-  recordIntake(ENDPOINT, pad(4000), id);
-  assert.equal(calls.length, 2, '4000자는 보낸다');
-  recordIntake(ENDPOINT, pad(4001), id);
-  assert.equal(calls.length, 2, '4001자는 보내지 않는다');
-
-  // 어떤 실패도 접수를 막지 않는다: 동기 예외 · 거절된 약속 · fetch 없음 · location 없음
-  useFetch(() => { throw new Error('동기 실패'); });
-  assert.doesNotThrow(() => recordIntake(ENDPOINT, CARD(id), id));
-  assert.equal(calls.length, 1);
-
-  useFetch(() => Promise.reject(new TypeError('Failed to fetch')));
-  assert.doesNotThrow(() => recordIntake(ENDPOINT, CARD(id), id));
-  await new Promise((r) => setTimeout(r, 20)); // 거절이 처리되지 않은 채 남으면 unhandledRejection 이 온다
-  assert.equal(unhandled, 0, '거절된 약속을 삼켜야 한다');
-
-  globalThis.fetch = undefined;
-  assert.doesNotThrow(() => recordIntake(ENDPOINT, CARD(id), id));
-
-  useFetch(() => Promise.resolve());
-  globalThis.location = undefined;
-  assert.doesNotThrow(() => recordIntake(ENDPOINT, CARD(id), id));
-} finally {
-  globalThis.fetch = saved.fetch;
-  if (saved.location === undefined) delete globalThis.location; else globalThis.location = saved.location;
-}
-
-// ── 3. Chatbot.astro 가 부르는 자리 (소스 대조) ─────────────────
-const chat = readFileSync(new URL('../src/components/Chatbot.astro', import.meta.url), 'utf8');
-
-// 접수번호는 카드의 마지막 줄이고, id 가 없으면 줄이 붙지 않는다
-assert.match(chat, /push\('접수번호', id\);\s*return lines\.join\('\\n'\);/);
-assert.match(chat, /function buildCard\(id\?: string\)/);
-assert.match(chat, /import \{[^}]*\brecordIntake\b[^}]*\} from '\.\.\/lib\/intake\.ts'/);
-assert.match(chat, /const INTAKE = SITE_CONFIG\.INTAKE_ENDPOINT;/);
-// intake.ts 가 config.js 를 불러오면 번들에 설정 전체(법인 정보)가 남는다
-assert.ok(!/config\.js/.test(readFileSync(new URL('../src/lib/intake.ts', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, '')), 'intake.ts 는 config.js 를 불러오지 않는다');
-
-// id 는 주소가 있을 때만 만든다 — newReceiptId 호출은 그 한 곳뿐. 받는 곳이 없으면 카드에 번호를 붙이지 않는다.
-// 세척 → 상품으로 바로(shopOnly) 끝 화면은 카드·카톡 접수가 없어 번호도 만들지 않는다(화면 검사는 check-install-combos)
-assert.match(chat, /const only = shopOnly\(data\);\s*\/\/[^\n]*\n\s*const id = INTAKE && !only \? newReceiptId\(\) : undefined;\s*const text = buildCard\(id\);/);
-assert.equal(chat.match(/\bnewReceiptId\(/g).length, 1, 'newReceiptId 호출은 renderCard 한 곳');
-assert.equal(chat.match(/\bbuildCard\(/g).length, 2, 'buildCard 는 정의와 renderCard 호출뿐');
-
-// buildCard 를 소스에서 떼어 실제로 돌린다(타입 표기만 걷어 낸다) — id 가 없으면 변경 전 카드 그대로, 있으면 마지막에 한 줄만 늘어난다
-{
-  const m = chat.match(/function buildCard\(id\?: string\): string \{[\s\S]*?\n  \}\n/);
-  assert.ok(m, 'buildCard 를 찾지 못했다');
-  const src = m[0].replace('(id?: string): string', '(id)').replace('(k: string, v?: string)', '(k, v)');
-  assert.ok(!/:\s*(string|number|boolean)\b/.test(src.replace(/`[^`]*`/g, '')), '타입 표기가 남았다 — 이 시험의 걷어 내기를 고쳐야 한다');
-  const build = new Function('data', 'askedProduct', `${src}\nreturn buildCard;`);
-  const full = { 분류: '설치', 공간: '아파트', 브랜드: '삼성', 유형: '1Way', 기종: '1Way 천장형', 대수: '3대', 지역: '성남시 분당구', 증상: '' };
-  for (const [data, product] of [[full, ''], [full, '(예시) 제품'], [{ 분류: 'AS', 긴급: true, 증상: '물이 떨어져요' }, ''], [{ 분류: '세척' }, '']]) {
-    const off = build(data, product)();
-    const on = build(data, product)('261013-ABCD');
-    assert.ok(!off.includes('접수번호'), '꺼져 있으면 번호 줄이 없다');
-    assert.ok(off.startsWith('[바람대로 접수]\n분류: '), '첫 줄·둘째 줄은 그대로');
-    assert.equal(on, `${off}\n접수번호: 261013-ABCD`, '켜져 있으면 마지막에 한 줄만 늘어난다');
-    assert.ok(on.endsWith('접수번호: 261013-ABCD'));
+  // 실패 답 → 접수되지 않음. 실패를 성공으로 알리지 않는다
+  for (const bad of [json({ ok: false, reason: 'limit' }), json({ ok: false, reason: 'error' }), json({ ok: 'true' }), json({}), json(null),
+    (res) => res.end('<html>오류</html>'), (res) => res.end(''), (res) => { res.statusCode = 500; res.end('x'); }, (res) => res.destroy()]) {
+    reply = bad;
+    r = await send(OK);
+    assert.equal(r.ok, false, '실패한 접수를 성공으로 알렸다'); assert.equal(r.sent, true); assert.deepEqual(r.errors, {});
   }
+  // 서버가 짚은 칸은 그 칸의 오류로 보인다
+  reply = json({ ok: false, reason: 'region' });
+  r = await send(OK);
+  assert.equal(r.ok, false); assert.deepEqual(Object.keys(r.errors), ['region']);
+  // 모르는 이유·물려받은 이름(toString)은 칸 오류로 새지 않는다
+  reply = json({ ok: false, reason: 'toString' });
+  assert.deepEqual((await send(OK)).errors, {});
+
+  // 시간 초과 — 답이 아예 없을 때와, 머리만 오고 본문이 안 올 때
+  for (const slow of [() => {}, (res) => { res.writeHead(200); res.write('{"ok":'); }]) {
+    reply = slow;
+    const t = Date.now();
+    r = await send(OK);
+    assert.equal(r.ok, false); assert.equal(r.sent, true);
+    assert.ok(Date.now() - t < 2000, '시간 초과가 걸리지 않았다');
+  }
+
+  // 다시 누르면 같은 접수번호로 간다. 성공은 { ok: true } 뿐
+  reply = (res, body) => res.end(JSON.stringify({ ok: true, id: body.id }));
+  r = await send({ ...OK, units: '8대', memo: '줄\n바꿈' });
+  assert.equal(r.ok, true); assert.match(r.id, ID_RE);
+  assert.equal(new Set(seen.map((s) => s.body.id)).size, 1, '다시 보낼 때 접수번호가 바뀌었다');
+  assert.equal(seen.at(-1).body.id, r.id, '화면에 보이는 번호와 보낸 번호가 다르다');
+
+  // 보내는 모양 — 사전 요청(OPTIONS) 없이 text/plain 한 번, 쿠키·주소 없음, 칸은 정한 것만
+  for (const s of seen) {
+    assert.equal(s.method, 'POST'); assert.match(s.type, /^text\/plain/); assert.equal(s.referer, undefined); assert.equal(s.cookie, undefined);
+  }
+  assert.deepEqual(seen.at(-1).body, { v: 2, id: r.id, ...OK, units: '8대', memo: '줄\n바꿈' });
+  assert.deepEqual(Object.keys(seen.at(-1).body).sort(), ['agree', 'hp', 'id', 'kind', 'memo', 'name', 'path', 'phone', 'product', 'region', 'units', 'v']);
+
+  // 보내는 동안 또 누르면 한 번만 간다
+  const before = seen.length;
+  const [a, b] = await Promise.all([send(OK), send(OK)]);
+  assert.equal(a.ok, true); assert.equal(b, null); assert.equal(seen.length, before + 1, '두 번 보냈다');
+  // 새로 연 화면은 새 번호
+  assert.notEqual((await intakeSender(URL_)(OK)).id, r.id);
+  // 받는 곳이 없으면 실패
+  assert.equal((await intakeSender('http://127.0.0.1:1/')(OK)).ok, false);
+} finally {
+  server.closeAllConnections();
+  server.close();
 }
+assert.match(read('src/lib/intake.ts'), /timeoutMs = 20_000/, '기다리는 시간은 20초');
 
-// 기록 호출은 한 곳뿐 — 접수 카드의 '카톡으로 접수하기'(상담 창구는 카카오톡 채널 하나, 2026-11-20). 전화·다시 복사·기타 트리에는 없다.
-// id 가 있을 때만 부른다(주소가 없으면 id 도 없다)
-const sites = [...chat.matchAll(/\brecordIntake\(INTAKE, text, id\)/g)].map((m) => m.index);
-assert.equal(sites.length, 1, `recordIntake 호출 ${sites.length}곳`);
-assert.equal(chat.match(/if \(id\) recordIntake\(INTAKE, text, id\)/g)?.length, 1, '호출은 if (id) 로 감싼다');
-const kakaoAt = chat.indexOf("ctaButton('카톡으로 접수하기'");
-assert.ok(kakaoAt > 0 && sites.some((i) => i > kakaoAt && i < chat.indexOf('window.open(KAKAO', kakaoAt)), "'카톡으로 접수하기' 클릭에서도 기록한다");
-assert.ok(!chat.slice(chat.indexOf('function renderEtc')).includes('recordIntake('), '기타 트리의 상담 연결은 기록하지 않는다');
+// ── 5. /quote/ 화면 (소스 대조) ───────────────────────────────
+const page = read('src/pages/quote/index.astro');
+const script = page.slice(page.indexOf('<script>'), page.indexOf('</script>'));
+// 완료 화면은 ok 일 때만 — 완료 글자는 스크립트가 아니라 template 에 있고, 넣는 자리는 if (r.ok) 안 한 곳이다
+assert.equal(page.match(/접수되었습니다/g).length, 1);
+assert.equal(script.match(/data-quote-done-tpl/g).length, 1);
+const okAt = script.indexOf('if (r.ok) {');
+assert.ok(okAt > 0 && script.indexOf('data-quote-done-tpl') > okAt && script.indexOf('return;', okAt) > script.indexOf('data-quote-done-tpl'), '완료 화면은 서버가 받았다고 답한 때만');
+assert.ok(page.includes("'접수되지 않았습니다. 잠시 뒤 다시 눌러 주세요.'"));
+assert.ok(page.includes('남겨 주신 연락처로 안내드리겠습니다.'));
+assert.ok(/btn\.disabled = true;[\s\S]*await send\(v\);\s*btn\.disabled = false;/.test(script), '보내는 동안 버튼을 잠근다');
+assert.match(page, /role="status" data-quote-done/);
+// 칸마다 이름표·오류 자리·필수 표시
+for (const n of ['name', 'phone', 'region']) {
+  assert.match(page, new RegExp(`<label for="q-${n}">[^<]*<span class="quote-req">필수</span></label>`), n);
+  assert.match(page, new RegExp(`<input id="q-${n}" name="${n}"[^>]*required[^>]*aria-describedby="err-${n}"`), n);
+}
+assert.match(page, /name="phone" type="tel" inputmode="tel"[^>]*autocomplete="tel"/);
+assert.match(page, /id="err-kind"/); assert.match(page, /id="err-agree"/);
+assert.match(page, /\[필수\] 개인정보 수집·이용에 동의합니다/);
+for (const t of ['이름·상호, 연락처, 지역, 대수, 문의 내용', '견적 안내와 A/S 처리', '접수일부터 3년', '동의하지 않을 권리', 'href="/privacy/"']) assert.ok(page.includes(t), `동의 안내: ${t}`);
+assert.ok(!/name="agree"[^>]*checked/.test(page), '동의는 미리 켜 두지 않는다');
+// 스팸 칸은 사람·화면 읽기 프로그램·자동 완성에 걸리지 않는다
+assert.match(page, /<div class="quote-hp" aria-hidden="true"><input name="hp" type="text" tabindex="-1" autocomplete="off" \/>/);
+// 입력 글자 16px 이상(iOS 확대 방지)
+assert.match(page, /font: inherit; font-size: 16px;/);
+// 분석에는 구분만 간다 — 이름·연락처·내용은 넘기지 않는다
+const ga = script.match(/gtag\?\.\(([^;]*)\);/g);
+assert.deepEqual(ga, ["gtag?.('event', 'quote_submit', { inquiry_type: v.kind });"]);
+// 답하는 시간·무상 약속, 사진 요구 없음
+const visible = page.slice(page.lastIndexOf('---', page.indexOf('<Base')), page.indexOf('<script>')).replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+assert.ok(!/영업일|시간 안|이내에|당일|무상|사진|카카오|카톡|전화하/.test(visible), '접수 화면에 약속·사진 요구·전화 권유');
+// 주소가 비면 폼 대신 이메일 — 못 받는 폼을 보여 주지 않는다. 시험 주소는 개발 서버에서만
+assert.match(page, /SITE_CONFIG\.INTAKE_ENDPOINT \|\| \(import\.meta\.env\.DEV && process\.env\.INTAKE_TEST\) \|\| ''/);
+assert.match(page, /\{endpoint \? \(/);
+// 처리방침 — 동의 안내와 같은 항목·시기
+const pv = read('src/pages/privacy/index.astro');
+for (const t of ["'접수하기'를 누를 때 암호화된 통신", '견적·A/S 접수 화면에서 접수하시는 경우: 구분, 이름 또는 상호, 연락처, 지역(시·구), 대수, 문의 제품, 문의 내용', '문의를 받은 날부터 3년']) assert.ok(pv.includes(t), `처리방침: ${t}`);
+assert.ok(!/카톡으로 접수하기|챗봇 접수 (기록|항목|대신)/.test(pv), '처리방침에 옛 챗봇 접수 문장');
+// intake.ts 가 config.js 를 불러오면 번들에 설정 전체(법인 정보)가 남는다
+assert.ok(!/config\.js/.test(read('src/lib/intake.ts').replace(/^\/\/.*$/gm, '')), 'intake.ts 는 config.js 를 불러오지 않는다');
 
-// 저장 안내 — 한 줄 하나. 기록하는 버튼(카톡으로 접수하기) 바로 아래에만, 주소가 있을 때(id 가 있을 때)만 단다
-const helperAt = chat.indexOf('function intakeNote()');
-assert.ok(helperAt > 0, '저장 안내 도우미가 없다');
-const helperBlock = chat.slice(helperAt, chat.indexOf('\n  }\n', helperAt));
-assert.equal(chat.match(/chat__card-note/g).length, 2, '클래스는 도우미 1 + CSS 1 — 다른 자리에 안내를 또 만들지 않는다');
-const noteText = helperBlock.match(/\.textContent = '([^']*)';/)?.[1];
-// 문구: 따옴표 문자열 하나 — 조작 설명('누르면' 등, DESIGN.md §7)·약속·사진 요구 없음, 챗봇 한 줄 25자 이하(2-발화기준 §5)
-assert.equal(noteText, '접수하신 내용은 확인용으로 저장됩니다.');
-assert.ok([...noteText].length <= 25 && !noteText.includes('\n'), `안내 한 줄 25자 초과: ${noteText}`);
-assert.ok(!/누르|눌러|클릭|탭|버튼|사진|이내|안에|내에|보증|무상|최고|완벽|정직|꼼꼼|\d+ ?(분|시간|일)|연락|드립니다|해 드/.test(noteText), '안내에 금지 표현');
-assert.ok(!/role|tabindex|addEventListener|L\(/.test(helperBlock), '안내는 role·조작 없는 한 줄 p');
-const noteCalls = [...chat.matchAll(/if \(id\) wrap\.appendChild\(intakeNote\(\)\);/g)].map((m) => m.index);
-assert.equal(noteCalls.length, 1, `안내 호출 ${noteCalls.length}곳 — 카톡으로 접수하기 1곳`);
-assert.equal(chat.match(/intakeNote\(\)/g).length, 2, '정의 1 + 호출 1 외에 안내를 달지 않는다');
-const kakaoNote = chat.indexOf('wrap.appendChild(btn);', kakaoAt);
-assert.ok(kakaoNote > 0 && chat.slice(kakaoNote, kakaoNote + 90).includes('if (id) wrap.appendChild(intakeNote())'), "'카톡으로 접수하기' 바로 아래");
-// 전화·복사 버튼 아래에는 달지 않는다 (기록이 없는데 저장된다고 말하는 모순 금지)
-assert.ok(!/ctaTel\([^\n]*\);\s*\n\s*if \(id\) wrap\.appendChild\(intakeNote/.test(chat), '전화 버튼 바로 아래에 안내를 달지 않는다');
+// ── 6. 챗봇은 보내지 않는다 ────────────────────────────────────
+const chat = read('src/components/Chatbot.astro');
+assert.ok(!/INTAKE_ENDPOINT|recordIntake|intakeSender|fetch\(/.test(chat), '접수는 /quote/ 한 곳 — 챗봇은 고른 값만 넘긴다');
 
-// 안내 스타일 — 12px, 기존 토큰 색만(새 색·hex·rgb 금지)
-const css = chat.match(/\.chat__card-note \{([^}]*)\}/)?.[1];
-assert.ok(css, 'CSS 규칙이 없다');
-assert.match(css, /font-size:\s*12px/);
-assert.match(css, /color:\s*var\(--br-ink(-sub)?\)/);
-assert.ok(!/#[0-9a-fA-F]{3,8}|rgba?\(|hsla?\(|color-mix|opacity/.test(css), '새 색·투명도 금지');
+// ── 7. 세척 가격은 config.js 한 곳 ─────────────────────────────
+const won = SITE_CONFIG.CLEAN_PRICES.map((c) => c.price);
+assert.deepEqual(won, [65000, 85000, 115000, 115000, 115000, 170000]);
+const walk = (d) => readdirSync(new URL(`../${d}`, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+const forms = [...new Set(won)].flatMap((n) => [String(n), n.toLocaleString('en-US'), `${n / 10000}만`]);
+// 사례·블로그 본문은 그때의 기록이라 뺀다. 숫자 양옆이 숫자·쉼표면 다른 값(1,165,000 등)이다
+const strays = walk('src').filter((f) => /\.(astro|ts|js|json|mjs)$/.test(f) && f !== 'src/config.js' && !/\/legacy\/|case-log\.json/.test(f))
+  .flatMap((f) => forms.filter((n) => new RegExp(`(^|[^\\d,.])${n}(?![\\d,])`).test(read(f))).map((n) => `${f}: ${n}`));
+assert.deepEqual(strays, [], '세척 가격을 config.js 밖에 직접 적었다');
 
-// 위치 예시는 단지명·층만 — 동·호수는 저장하지 않는다(3-데이터기준 §1)
-assert.ok(chat.includes("install_place_hint_home: '예: 바람아파트 15층'"), '위치 예시에 동 번호를 넣지 않는다');
-
-console.log(`intake: 통과 — 접수번호 ${N}건 형식·분포(같은 날 겹침 ${dup}쌍), 주소 판정, 전송 인자, 4000자 경계, 오류 삼킴, 카드 번호 줄(꺼짐=변경 전 그대로), 안내 한 줄·접수 버튼 아래 위치, 챗봇 호출 위치`);
+console.log(`intake: 통과 — 접수번호 ${N}건 형식·분포(같은 날 겹침 ${dup}쌍), 주소 형식, 필수 칸, 가짜 서버 전송(성공·실패 답 9가지·시간 초과 2가지·같은 번호 재전송·동시 누름), /quote/ 화면, 처리방침, 세척 가격 한 곳`);
