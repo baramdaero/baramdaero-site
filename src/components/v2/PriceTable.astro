@@ -1,0 +1,34 @@
+---
+// 값 표 — 세척 정가(/care/)와 설치 추가 공사비(/install/). 값은 config.js 에서만 온다(부르는 쪽이 넘긴다). 0 은 '무료'.
+import { won } from '../../lib/install-combos.ts';
+
+interface Props {
+  /** 화면 낭독기가 읽는 표 이름 */
+  caption: string;
+  /** 왼쪽 칸 이름 — 세척은 '기종', 추가 공사비는 '항목' */
+  head: string;
+  rows: { label: string; price: number; unit?: string }[];
+}
+const { caption, head, rows } = Astro.props;
+---
+<table class="price-table br-glass br-glass--medium br-reveal">
+  <caption class="visually-hidden">{caption}</caption>
+  <thead class="visually-hidden"><tr><th scope="col">{head}</th><th scope="col">가격</th></tr></thead>
+  <tbody>
+    {rows.map((r) => (
+      <tr>
+        <th scope="row">{r.label}{r.unit && <span class="price-table__unit"> {r.unit}</span>}</th>
+        <td>{r.price ? won(r.price) : '무료'}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+<style>
+  .price-table { margin-top: var(--head-gap); width: 100%; max-width: 720px; border-collapse: separate; border-spacing: 0; padding: 8px 20px; }
+  .price-table th, .price-table td { padding: 14px 0; font-size: 16px; line-height: 1.5; color: var(--br-ink); vertical-align: baseline; }
+  .price-table tbody tr + tr > * { border-top: 1px solid color-mix(in srgb, var(--br-ink) 14%, transparent); }
+  .price-table th { padding-right: 16px; font-weight: 500; text-align: left; }
+  .price-table__unit { font-size: 14px; color: var(--br-ink-sub); }
+  .price-table td { font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+</style>

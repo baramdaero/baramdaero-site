@@ -1,4 +1,4 @@
-// pricing.json 로더 — /care/ 세척 페이지의 유일한 가격·문구 소스 (빌드 타임, trust/faq와 동일 운영 원칙).
+// pricing.json 로더 — /care/ 세척 페이지의 유일한 문구 소스(가격은 config.js CLEAN_PRICES) (빌드 타임, trust/faq와 동일 운영 원칙).
 //   - JSON 문법 오류 → 한글 에러 메시지로 빌드 실패
 //   - 값 누락·타입 오류 → 한글 경고 후 해당 항목/섹션만 스킵
 import { readFileSync } from 'node:fs';
@@ -8,15 +8,12 @@ const PRICING_PATH = join(process.cwd(), 'src/content/site/pricing.json');
 
 export const SYMPTOM_ICONS = ['smell', 'wind', 'stain', 'drip'] as const;
 
-export interface PriceRow { type: string; base: number; unit: string; note: string }
 export interface ProcessStep { step: number; title: string; body: string; image: string }
 export interface SymptomCard { icon: (typeof SYMPTOM_ICONS)[number] | ''; title: string; body: string; hidden: boolean }
 export interface SeasonCard { months: string; season: string; body: string; hidden: boolean }
 export interface PricingData {
   headline: string;
   intro: string;
-  prices: PriceRow[];
-  conditions: string[];
   process: ProcessStep[];
   /** 절차 6단계 위 도입 문장 — 줄 단위. 비면 미노출 */
   processIntro: string[];
@@ -28,13 +25,11 @@ export interface PricingData {
 }
 
 const EMPTY: PricingData = {
-  headline: '', intro: '', prices: [], conditions: [], process: [], processIntro: [], processSource: [], symptoms: [], seasons: [], faqRef: false,
+  headline: '', intro: '', process: [], processIntro: [], processSource: [], symptoms: [], seasons: [], faqRef: false,
 };
 
 const warn = (msg: string) => console.warn(`[pricing.json 경고] ${msg}`);
 const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
-/** "sample": true = 형식 참고용 템플릿 → 렌더하지 않는다 (플래그를 지우면 자동 노출) */
-const isSample = (item: any): boolean => item?.sample === true;
 
 function pickArray<T>(raw: unknown, name: string, validate: (item: any, idx: number) => T | null): T[] {
   if (raw === undefined || raw === null) return [];
@@ -55,7 +50,7 @@ export function loadPricing(): PricingData {
   try {
     rawText = readFileSync(PRICING_PATH, 'utf8');
   } catch {
-    warn('src/content/site/pricing.json 파일을 찾을 수 없습니다 — 가격·문구 섹션을 건너뜁니다.');
+    warn('src/content/site/pricing.json 파일을 찾을 수 없습니다 — 문구 섹션을 건너뜁니다.');
     return EMPTY;
   }
 
@@ -76,19 +71,6 @@ export function loadPricing(): PricingData {
       ].join('\n'),
     );
   }
-
-  const prices = pickArray<PriceRow>(raw.prices, 'prices', (it, i) => {
-    if (isSample(it)) return null;
-    if (!isNonEmptyString(it?.type) || typeof it?.base !== 'number' || !isFinite(it.base) || it.base <= 0 || !isNonEmptyString(it?.unit)) {
-      if (it?.type || it?.base) warn(`prices[${i}] — type(문자)·base(양수)·unit(문자)이 모두 필요합니다. 항목을 건너뜁니다.`);
-      return null;
-    }
-    return { type: it.type.trim(), base: it.base, unit: it.unit.trim(), note: isNonEmptyString(it.note) ? it.note.trim() : '' };
-  });
-
-  const conditions = pickArray<string>(raw.conditions, 'conditions', (it) =>
-    isNonEmptyString(it) ? it.trim() : null,
-  );
 
   const process = pickArray<ProcessStep>(raw.process, 'process', (it, i) => {
     if (typeof it?.step !== 'number' || !isNonEmptyString(it?.title) || !isNonEmptyString(it?.body)) {
@@ -132,8 +114,6 @@ export function loadPricing(): PricingData {
   return {
     headline: isNonEmptyString(raw.headline) ? raw.headline.trim() : '',
     intro: isNonEmptyString(raw.intro) ? raw.intro.trim() : '',
-    prices,
-    conditions,
     process,
     processIntro: pickArray<string>(raw.process_intro, 'process_intro', (it) =>
       isNonEmptyString(it) ? it.trim() : null,
