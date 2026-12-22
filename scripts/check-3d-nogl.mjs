@@ -4,9 +4,9 @@
 //   ② 홈 Hero3D: 없으면 iframe 을 만들지 않고 집 그림만 — 20초가 지나도 실패 문구·'불러오는 중'이 없다. 있으면 예전 그대로(iframe → 2.5초 그림 → 15초 문구)
 //   ②-2 '3D로 보는 방법' 안내: 없을 때만 보이고, 팝업은 눌러야 열리며, 브라우저에 맞는 절차 하나만 나온다
 //   ②-3 '오늘 하루 보지 않기': 체크하고 닫으면 그날만 숨는다. 저장소가 막혀도 안내는 나온다
-//   ③ 분해 3D(Exploded): 없으면 iframe 을 떼어 받지 않는다
-//   ④ 3D 칸에 data-gl 이 붙고, 전역 CSS 가 .nogl [data-gl] 을 숨긴다(/commercial/·/install/ 은 섹션째)
-import { readFileSync, readdirSync } from 'node:fs';
+//   ③ 분해 3D(Exploded): 없으면 iframe 을 떼고 분해한 그림을 띄운다. 토글하면 그림도 바뀐다. 있으면 그림을 받지 않고, 15초 실패에만 띄웠다가 ready 에 걷는다
+//   ④ 공간 3D 칸에 data-gl 이 붙고, 전역 CSS 가 .nogl [data-gl] 을 숨긴다(/commercial/·/install/ 은 섹션째). 분해 3D 는 안 숨기고, 페이지가 쓰는 그림이 다 있다
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
@@ -39,7 +39,7 @@ function makeEnv({ gl, ua = '', store = new Map(), day = '2026-12-21' }) {
       toggleAttribute(k, on) { if (on === undefined) on = !attrs.has(k); if (on) attrs.set(k, ''); else attrs.delete(k); return !!on; },
       addEventListener(t, fn) { (on[t] = on[t] || []).push(fn); }, fire(t, e = {}) { (on[t] || []).forEach((fn) => fn(e)); },
       querySelector: () => null, querySelectorAll: () => [], contains: () => false, closest: () => null,
-      appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
+      appendChild(c) { this.children.push(c); c.parentNode = this; return c; }, append(...c) { c.forEach((x) => this.appendChild(x)); },
       remove() { this.removed = true; if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((x) => x !== this); },
       getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }), focus() { this.focused = true; }, scrollBy() {},
       contentWindow: tag === 'iframe' ? { postMessage() {}, addEventListener() {} } : undefined,
@@ -172,14 +172,38 @@ for (const [ua, want] of [
 }
 
 // ③ 분해 3D
-for (const [gl, kept] of [[null, false], ['webgl', true]]) {
-  const e = makeEnv({ gl });
-  const frame = e.$('home-exploded-frame'), panel = e.$('home-exploded-panel');
-  panel.appendChild(frame);
+const exploded = (gl, seen = true) => {
+  const e = makeEnv({ gl }), $ = (x) => e.$(`home-exploded-${x}`);
+  const frame = $('frame'), panel = $('panel'), box = $('still'), sw = ['0', '1'].map((k) => { const b = e.$(`sw${k}`); b.dataset.exPick = k; return b; });
+  panel.appendChild(frame); frame.contentWindow = { postMessage() {}, addEventListener() {}, location: { replace() {} } };
+  panel.querySelector = (s) => (s === '.ex-still' ? box : null);
+  panel.closest = () => ({ querySelectorAll: () => sw });
+  let msg; e.ctx.addEventListener = (t, fn) => { if (t === 'message') msg = fn; };
+  e.ctx.IntersectionObserver = class { constructor(cb) { this.cb = cb; } observe() { this.cb([{ isIntersecting: seen }]); } };
   e.run(PROBE); e.run(EXPLODED);
-  e.advance(20000);
-  assert.equal(!frame.removed, kept, `분해 3D iframe ${kept ? '남김' : '뗌'} (gl=${gl})`);
-  assert.ok(!panel.hasAttribute('data-fail'), `분해 3D: 보이기 전에는 실패로 찍지 않는다 (gl=${gl})`);
+  const pic = () => { const p = box.children[0]; return p && { pc: p.children[0].srcset, phone: p.children[1].src, alt: p.children[1].alt }; };
+  return { e, frame, panel, box, sw, pic, ready: () => msg({ data: { ns: 'ac3d', type: 'ready' }, source: frame.contentWindow }) };
+};
+const SAMSUNG = { pc: '/3d/parts/still/samsung-1way-AJ072BN1PBC1-card.webp', phone: '/3d/parts/still/samsung-1way-AJ072BN1PBC1-phone.webp', alt: '삼성 1Way 에어컨을 분해한 모습' };
+const LG = { pc: '/3d/parts/still/lg-1way-RNQ0231C2SP-card.webp', phone: '/3d/parts/still/lg-1way-RNQ0231C2SP-phone.webp', alt: 'LG 1Way 에어컨을 분해한 모습' };
+{
+  const x = exploded(null);
+  assert.ok(x.frame.removed, 'WebGL 없음: 분해 3D iframe 을 뗀다');
+  assert.ok(x.panel.hasAttribute('data-still')); assert.deepEqual(x.pic(), SAMSUNG, 'WebGL 없음: 분해한 그림');
+  x.sw[1].fire('click');
+  assert.deepEqual(x.pic(), LG, '토글하면 그림도 그 기종으로'); assert.equal(x.box.children.length, 1);
+  assert.equal(x.sw[1].getAttribute('aria-checked'), 'true'); assert.equal(x.panel.getAttribute('aria-label'), '분해 3D · LG 1Way');
+  x.e.advance(20000); assert.ok(!x.panel.hasAttribute('data-fail'), 'WebGL 없음: 20초 뒤에도 실패 문구가 없다');
+}
+{
+  const x = exploded('webgl');
+  assert.ok(!x.frame.removed); x.e.advance(14900); assert.equal(x.pic(), undefined, 'WebGL 있음: 실패 전에는 그림을 받지 않는다');
+  x.e.advance(200);
+  assert.ok(x.panel.hasAttribute('data-fail') && x.panel.hasAttribute('data-still'), '15초 실패: 그림 위에 문구'); assert.deepEqual(x.pic(), SAMSUNG);
+  x.sw[1].fire('click'); assert.deepEqual(x.pic(), LG, '실패한 채 토글해도 그림이 따라간다');
+  x.ready(); assert.ok(!x.panel.hasAttribute('data-fail') && !x.panel.hasAttribute('data-still'), '뒤늦게 준비되면 문구와 그림을 걷는다');
+  const z = exploded('webgl', false); z.e.advance(20000); assert.ok(!z.panel.hasAttribute('data-fail') && !z.pic(), '보이기 전에는 실패로 찍지 않는다');
+  const y = exploded('webgl'); y.ready(); y.sw[1].fire('click'); y.ready(); y.e.advance(20000); assert.equal(y.pic(), undefined, 'WebGL 있음: 잘 뜨면 끝까지 그림을 받지 않는다');
 }
 
 // ④ 숨길 칸 표시와 전역 규칙
@@ -199,8 +223,13 @@ for (const id of ['glBox', ...GUIDES]) assert.match(home, new RegExp(`id="${id}"
 assert.match(home, /<label[^>]*>\s*<input type="checkbox" id="glToday">\s*오늘 하루 보지 않기/, '체크박스는 풀린 채 나간다');
 assert.ok(home.indexOf('지원하지 않는 기기일 수 있습니다') < home.indexOf('id="glToday"'), '체크박스가 팝업 맨 아래');
 assert.doesNotMatch(home, /<dialog[^>]* open/, '팝업은 닫힌 채 나간다');
-assert.match(home, /id="home-exploded"(?![^>]*data-gl)/, '홈 분해 3D: 설명이 있어 섹션은 남긴다');
-assert.match(home, /class="ex-row[^"]*" data-gl/, '홈 분해 3D: 3D·사진 칸은 숨긴다');
-for (const p of ['care/index.html', 'commercial/index.html']) assert.match(html(p), /id="[a-z]+-exploded" data-gl/, `${p}: 제목뿐인 분해 3D 는 섹션째`);
+for (const [p, n] of [['index.html', 2], ['care/index.html', 6], ['commercial/index.html', 2]]) {
+  const page = html(p), sec = page.slice(page.lastIndexOf('<section', page.search(/id="[a-z]+-exploded"/)));
+  assert.doesNotMatch(sec.slice(0, sec.indexOf('</section>')), /data-gl[\s>=]/, `${p}: 분해 3D 는 숨기지 않는다`);
+  const used = JSON.parse(page.match(/const stills = (\[.*?\]);/)[1]);
+  assert.equal(used.length, n, p);
+  for (const u of used.flatMap((x) => [x.pc, x.phone])) assert.ok(existsSync(`dist${u}`), `${p}: ${u} 가 없다 — scripts/shoot-parts-stills.mjs 의 LIST 에 더하고 찍는다`);
+  assert.doesNotMatch(page, /<(img|link|source)[^>]*parts\/still/, `${p}: 그림을 마크업에 두지 않는다(3D 가 되는 손님은 받지 않는다)`);
+}
 
 console.log('check-3d-nogl: ok');

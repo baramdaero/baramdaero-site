@@ -124,3 +124,4 @@ diff가 불필요하게 커진다 — 고친 줄이 포맷 변경에 묻혀 리�
 
 ## 3D 뷰어 사본(public/3d)
 `public/3d/{house,commercial,office}.html` 은 이 저장소의 사본이 정본이다(대표 결정 2026-11-20). 생성기 원본이 없으므로 엔진(`baramdaero-3d-engine`)으로 다시 생성해 덮지 않는다 — 덮으면 `goTop`(위에서 보기)·배관 보기·건물 층 이동이 사라진다. 수정은 사본에 직접 한다.
+분해 3D(`public/3d/parts/`)의 뷰어를 고치거나 페이지에 기종을 더하면 고정 그림(`public/3d/parts/still/` — 3D 가 안 되는 기기와 3D 를 못 받았을 때 뜬다)도 다시 찍는다: `node scripts/shoot-parts-stills.mjs`, 나온 그림은 한 장씩 눈으로 본다. 빠진 그림은 `npm run test:nogl`(빌드 뒤)이 잡는다.
