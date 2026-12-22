@@ -126,7 +126,7 @@ export const SITE_CONFIG = {
 
   // 견적·A/S 접수(/quote/)를 받는 주소 — 보내는 규칙은 src/lib/intake.ts.
   // 빈 값이면 /quote/ 에 폼 대신 이메일 안내가 나온다. 주소를 넣거나 바꾸면 /privacy/ 2·3·5절을 같이 본다.
-  INTAKE_ENDPOINT: '',
+  INTAKE_ENDPOINT: 'https://script.google.com/macros/s/AKfycbx2dnpfut0SenCViUo705C1brALVK7_BkDT4Th2n8pWozvyDdKCHciPrRwaNlFRNcsQ/exec',
 
   // 챗봇 헤더 상태줄 문구 — ⚠️ 응답 시간 약속은 넣지 않는다.
   // 구 문구 '보통 영업시간 내 1시간 안에 연락드립니다'는 기간 약속이라 비웠다
