@@ -15,10 +15,10 @@ const HOST = 'baramdaero.com';
 export function pathsFor(files) {
   const out = new Set();
   const SITE_JSON = { 'home.json': ['/'], 'brands.json': ['/'], 'faq.json': ['/faq/'], 'pricing.json': ['/care/'], 'standards.json': ['/install/', '/care/'] };
-  for (const f of files) {
+  for (const f of files) {   // 사례·글 주소는 Astro 가 소문자로 만든다 — 파일 이름의 영문 대문자(현대IPARK)를 그대로 찾으면 사이트맵에 없어 빠진다
     let m;
-    if ((m = f.match(/^src\/content\/cases\/([^/]+)\.md$/))) out.add(`/cases/${m[1]}/`).add('/cases/');
-    else if ((m = f.match(/^src\/content\/blog\/([^/]+)\.md$/))) out.add(`/blog/${m[1]}/`).add('/blog/');
+    if ((m = f.match(/^src\/content\/cases\/([^/]+)\.md$/))) out.add(`/cases/${m[1].toLowerCase()}/`).add('/cases/');
+    else if ((m = f.match(/^src\/content\/blog\/([^/]+)\.md$/))) out.add(`/blog/${m[1].toLowerCase()}/`).add('/blog/');
     else if ((m = f.match(/^src\/content\/site\/([^/]+\.json)$/)) && SITE_JSON[m[1]]) SITE_JSON[m[1]].forEach((p) => out.add(p));
     else if (f === 'src/pages/index.astro') out.add('/');
     else if ((m = f.match(/^src\/pages\/([a-z-]+)\/index\.astro$/))) out.add(`/${m[1]}/`);
@@ -31,7 +31,8 @@ if (process.argv.includes('--selfcheck')) {
   assert.deepEqual(pathsFor(['src/content/site/home.json', 'src/pages/index.astro']), ['/']);
   assert.deepEqual(pathsFor(['src/components/v2/Hero3D.astro', 'DESIGN.md']), [], '모든 쪽에 걸치는 변경은 보내지 않는다');
   assert.deepEqual(pathsFor(['src/pages/cases/index.astro']), ['/cases/']);
-  console.log('indexnow selfcheck: 4/4 passed');
+  assert.deepEqual(pathsFor(['src/content/cases/2026-10-29-현대IPARK-설치.md']).sort(), ['/cases/', '/cases/2026-10-29-현대ipark-설치/'].sort(), '주소는 소문자');
+  console.log('indexnow selfcheck: 5/5 passed');
 } else {
   if (!SITE_CONFIG.SEARCH_OPEN) { console.log('출시 전(SEARCH_OPEN: false) — 검색엔진에 알리지 않음'); process.exit(0); }
   const all = process.argv.includes('--all');
