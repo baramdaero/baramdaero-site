@@ -19,8 +19,12 @@ assert.ok(!home.includes(withComma(s.recentYearUnits)), '최근 1년 대수가 �
 const log = JSON.parse(fs.readFileSync(new URL('../src/content/site/case-log.json', import.meta.url), 'utf8')).records;
 const since = log.filter((r) => r.t === '설치' && r.d > '2026-10-02').reduce((a, r) => a + (r.u ?? 0), 0);
 assert.equal(s.totalUnits, Math.floor((27530 + since) / 100) * 100, '총 시공 대수 산식');
-// 사례 첫 화면의 세 숫자 — 시공 기록 · 단지 · 사진 사례가 맨 위 줄과 거르기 아래 줄에서 같다
+// 사례 첫 화면 — 맨 위 누적 건수(지도에 있는 서울·경기·인천), 단지 수, 거르기 아래 줄이 공개 기록과 같다
 const cases = read('cases/index.html'), n = withComma(s.photoCases), all = withComma(log.length);
-assert.match(cases.replace(/<[^>]+>/g, ''), new RegExp(`시공 기록 ${all}건 · 단지 [\\d,]+곳 · 사진 사례 ${n}건`), '/cases/ 맨 위 숫자');
+const text = cases.replace(/<[^>]+>/g, ''), onMap = new Set(JSON.parse(fs.readFileSync(new URL('../src/content/site/metro-map.json', import.meta.url), 'utf8')).apt.map((a) => a.slug));
+const metro = withComma(log.filter((r) => onMap.has(r.r)).length);
+const apts = withComma(new Set(log.filter((r) => r.slug).map((r) => r.slug)).size);
+assert.ok(text.includes(`경기·인천, 누적 ${metro}건`), `/cases/ 맨 위 누적 ≠ 공개 기록 ${metro}건`);
+assert.ok(text.includes(`${apts}개 단지의`), `/cases/ 단지 수 ≠ 공개 기록 ${apts}곳`);
 assert.match(cases, new RegExp(`data-case-sum[^>]*>사진 사례 ${n}건 · 전체 기록 ${all}건<`), '/cases/ 거르기 아래 숫자');
 console.log(`stats.json 통과: 총 시공 ${withComma(s.totalUnits)}대 · 시공 기록 ${all}건 · 사진 사례 ${n}건`);

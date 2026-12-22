@@ -45,6 +45,8 @@
 - `src/config.js` — 연락처·채널·샵 링크·히어로 영상 경로 (단일 소스)
 - `src/content/cases/` — 시공사례 md (frontmatter: region, space, brand, type, units, date, cover)
 - `src/content/blog/` — 블로그 md
+- `src/lib/metro-spots.ts` — 시공 지도 자료(시·구 묶음, 동네 지도 화면 목록 `AREA_MAPS`). 단지 자리는 `src/content/site/metro-pins.json`(OpenStreetMap), 시·구 경계는 `metro-map.json`. 자리가 없는 새 단지는 지도 없이 목록에만 나온다
+- `src/content/site/schedule.json` — `/cases/` 예약 달력 자료. 손으로 고치지 않는다(비공개 저장소의 도구가 만든다). 공개 저장소이므로 동·호수·고객 이름을 넣지 않는다
 - `src/components/Chatbot.astro` — 상품 찾기 챗봇 (4트리: 세척/AS/설치/기타). 접수는 받지 않고 상품이나 `/quote/` 로 보낸다(고른 값은 `/quote/` 폼에 채워진다). 진입점 2개: 플로팅 버튼 + 세션 1회 티저(모바일 8초 / 데스크톱 12초)
 - `src/lib/chat-link.ts` — 주소로 챗봇 열기: `?chat=install|clean|as|etc|menu`, 보던 상품이 `&model=…&name=…` 로 붙어 있으면 챗봇 대신 `/quote/` 로 보내 '가격 문의 상품'과 제품 이름을 채운다(쇼핑몰의 가격 문의가 넘어오는 길). 검사 `npm run test:chat`
 - `src/lib/install-combos.ts` — 실 수별 설치 상품 고르기: 설치 사례(주거 공간, 삼성·LG) 상세 맨 아래 상품 카드(`cases/[id].astro` — 실 수마다 삼성·LG 두 장, 금액 없음)·요약 표 아래 당부 한 줄과 챗봇 설치 흐름의 상품 추천이 같이 쓴다. 상품 번호·판매가는 `config.SHOP_INSTALL_COMBOS`, 카드의 평형·배지는 `config.SHOP_INSTALL_SIZES`·`SHOP_INSTALL_BADGES` 한 곳, 이 파일은 아무것도 불러오지 않는다. 검사 `npm run test:chat`(규칙·값)·`npm run test:shop`(사례 화면 전수 — 카드 목록·자리·금액 0건·쿠폰 맨 끝·당부 한 줄)
