@@ -3,7 +3,7 @@
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import CtaBand from '../../components/v2/CtaBand.astro';
-import { COMPLEX_BY_SLUG, aptSlug, complexLine } from '../../lib/caselog';
+import { COMPLEX_BY_SLUG, aptSlug, complexLine, kindOf } from '../../lib/caselog';
 import { clipMeta, shortTitles } from '../../lib/seo';
 import { SITE_CONFIG, shopHref } from '../../config.js';
 import { caseRows, caseNote, productPath } from '../../lib/install-combos';
@@ -39,7 +39,12 @@ const cards = priced.rows
   .map((r) => ({ ...r, b: BRAND[r.brand], href: shopHref(productPath(r.idx)), sizes: SITE_CONFIG.SHOP_INSTALL_SIZES[r.n], badges: SITE_CONFIG.SHOP_INSTALL_BADGES[r.n] ?? [] }))
   .filter((r) => r.b && r.href);
 const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);
-// 요약 표 아래 당부 — 카드가 붙는 사례에만(2026-12-10 대표). 쿠폰 말을 넣을지(2실 사례는 없이)도 caseNote 가 정한다.
+// 쿠폰 금액 — 그 현장 실 수의 값(2026-12-22 쿠폰 기준). 쿠폰이 없는 대수(1대)면 전체 안내로
+const couponAmount = SITE_CONFIG.SECRET_COUPON_AMOUNTS[Math.min(units, 6)];
+const couponText = couponAmount ? `${units > 6 ? '6대 이상' : `${units}대`} 설치 ${couponAmount}` : SITE_CONFIG.SECRET_COUPON_TEXT;
+// 맨 아래 밴드 — 세척은 세척 상품, 상업용 설치는 견적 접수, 집 설치는 설치 상품으로
+const band = type === '세척' ? 'clean' : kindOf(space) === 'biz' ? 'quote' : 'install';
+// 요약 표 아래 당부 — 카드가 붙는 사례에만(2026-12-10 대표). 문장은 caseNote 가 정한다.
 // 2026-12-17 대표: 두 줄로 끊고 쿠폰은 돋보이게, '맨 아래로 가기' 링크(상품 카드 제목으로)
 const caseAsk = cards.length ? caseNote(cards.find((r) => r.same)?.n, !!couponHref) : null;
 const dateLabel = date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -131,7 +136,7 @@ const specs = [
         </div>
       )}
 
-      {/* 단지 기록 칩만 — 견적 문의는 맨 아래 CtaBand 하나, 전화 칩은 뺐다(2026-12-17 대표: 회원가입·쇼핑몰 구매 먼저, 견적 문의는 끝에서). 칩이 없으면 줄을 그리지 않는다 */}
+      {/* 단지 기록 칩만 — 상품으로 가는 카드는 글 끝에 있고, 전화 칩은 뺐다(2026-12-17 대표). 칩이 없으면 줄을 그리지 않는다 */}
       {complex && (
         <div class="case-detail__cta">
           <a class="br-pill" href={`/cases/apt/${complex.slug}/`}>{complex.name} 기록 {complex.records.length}건 <span aria-hidden="true">→</span></a>
@@ -189,16 +194,16 @@ const specs = [
             ))}
             {priced.more && (
               <li>
-                <button disabled aria-describedby="chat-unavailable" type="button" class="case-price__row" data-chat-tree="install">
+                <a class="case-price__row" href="/quote/">
                   <span class="case-price__name">7실 이상</span>
-                  <span class="case-price__go">견적 문의<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></span>
-                </button>
+                  <span class="case-price__go">견적 접수<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></span>
+                </a>
               </li>
             )}
           </ul>
           {couponHref && (
             <div class="case-price__coupon">
-              <p><strong>바람대로 시크릿 쿠폰</strong>{SITE_CONFIG.SECRET_COUPON_TEXT}</p>
+              <p><strong>바람대로 시크릿 쿠폰</strong>{couponText}</p>
               <a class="br-pill" href={couponHref} data-coupon="case">회원가입하고 쿠폰 받기 <span aria-hidden="true">→</span></a>
             </div>
           )}
@@ -229,10 +234,14 @@ const specs = [
       <p class="case-detail__back"><a class="br-pill" href="/cases/">목록으로</a></p>
     </div>
   </article>
-  <CtaBand chatTree={type === '세척' ? 'clean' : 'install'}>
-    다음 현장이<br /><em>우리 집</em>이어도 됩니다
-    <Fragment slot="sub">기종과 대수, 설치 위치. 이 정도면 됩니다.</Fragment>
-  </CtaBand>
+  {band === 'clean' && <CtaBand to="clean"><em>날짜와 시간대</em>까지<br />바로 고르실 수 있습니다</CtaBand>}
+  {band === 'quote' && <CtaBand to="quote" button="상업용 견적 접수" also="clean" alsoButton="매장·사무실 세척 예약하기">상업용 설치는<br /><em>견적 접수</em>로 받습니다</CtaBand>}
+  {band === 'install' && (
+    <CtaBand>
+      우리 집 <em>실 수</em>에 맞는<br />가격을 확인해 보세요
+      <Fragment slot="sub">상품마다 기본 설치비와 부가세가 포함된 가격이 있습니다.</Fragment>
+    </CtaBand>
+  )}
 </Base>
 
 <script>
@@ -346,25 +355,25 @@ const specs = [
   }
   .case-price__card:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) {
-    .case-price__card:hover, .case-price__row:hover:not(:disabled) { transform: translateY(-2px); }
+    .case-price__card:hover, .case-price__row:hover { transform: translateY(-2px); }
     .case-price__card:hover:active, .case-price__row:hover:active { transform: none; }
     .case-price__card:hover .case-price__arrow > [aria-hidden="true"]:last-child::before { opacity: 1; }
-    .case-price__row:hover:not(:disabled) { border-color: var(--br-teal); }
-    .case-price__row:hover:not(:disabled) .br-cta-arrow path:first-child { opacity: 1; }
-    .case-price__row:hover:not(:disabled) .br-cta-arrow path:last-child { transform: translateX(3px); }
+    .case-price__row:hover { border-color: var(--br-teal); }
+    .case-price__row:hover .br-cta-arrow path:first-child { opacity: 1; }
+    .case-price__row:hover .br-cta-arrow path:last-child { transform: translateX(3px); }
   }
   @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .case-price__card:hover .case-price__arrow > [aria-hidden="true"]:last-child::after { transform: translateX(3px) rotate(45deg); }
   }
   /* 움직임 줄이기 — 떠오름도 끈다(global.css .bd-cta 와 같다) */
   @media (prefers-reduced-motion: reduce) {
-    .case-price__card:hover, .case-price__row:hover:not(:disabled) { transform: none; }
+    .case-price__card:hover, .case-price__row:hover { transform: none; }
   }
-  /* 7실 이상 · 견적 문의 — 챗봇 설치 흐름을 연다(전과 같은 줄) */
+  /* 7실 이상 · 견적 접수 — /quote/ 로 간다 */
   .case-price__row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     width: 100%; min-height: 68px; padding: 14px 16px; border-radius: var(--radius);
-    background: var(--br-base); border: 1px solid var(--br-line); color: var(--br-ink); font: inherit; text-align: left; cursor: pointer;
+    background: var(--br-base); border: 1px solid var(--br-line); color: var(--br-ink); text-decoration: none;
     transition: transform var(--dur-ui) var(--ease-out), border-color var(--dur-color) ease;
   }
   .case-price__name { font-size: 17px; font-weight: 700; }

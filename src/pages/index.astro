@@ -19,16 +19,22 @@ import BrandLine from '../components/v2/BrandLine.astro';
 import homeRaw from '../content/site/home.json';
 import { loadHome } from '../lib/home.ts';
 import { loadTrust } from '../lib/trust.ts';
+import { RECORDS, COMPLEXES, LOG_UPDATED, fmtDate } from '../lib/caselog';
 
 // 홈 섹션 문구 — home.json 단일 소스
 const home = loadHome();
-// 실적 숫자 — trust.json stats 단일 소스(샘플은 로더가 거른다). 2개 미만이면 숫자 줄째 뺀다
-const { stats, statsNote, statsLead, statsTotal } = loadTrust();
+// 공개 사례 — 회사소개 아래 '시공사례 보러가기' 링크를 낼지도 이 수로 정한다
+const photoCases = (await getCollection('cases')).filter((e) => !e.data.sample).length;
 
-
-
-// 공개 사례 — 회사소개 아래 '시공사례 보러가기' 링크를 낼지 정한다
-const cases = await getCollection('cases');
+// 실적 숫자(2026-12-22 대표: 최근 1년 대신 총 대수로) — 총 대수의 바탕값만 trust.json 에 있고, 나머지는 여기서 시공 기록과 사례를 센다.
+// 라벨의 \n 은 좁은 화면에서 줄을 바꾸는 자리
+const { statsTotal } = loadTrust();
+const stats = [
+  { label: '시공 기록', value: RECORDS.length, suffix: '건' },
+  { label: '시공 단지', value: COMPLEXES.length, suffix: '곳' },
+  { label: '사진으로\n보는 사례', value: photoCases, suffix: '건' },
+];
+const statsNote = `*${fmtDate(LOG_UPDATED)} 기준`;
 
 /* 서비스 카드의 앵커 id와 지그재그 방향은 문구가 아니라 레이아웃이라 여기 둔다.
    home.json의 services 순서와 짝지어 쓰며, 카드가 더 늘면 id 없이 렌더된다. */
@@ -64,9 +70,7 @@ const cta = home.ctaBand;
       afterHero
     >
       {/* 제목 묶음 아래 실적 숫자(2026-10-01 대표) — 보일 때 한 번 세고(2026-10-05, motion.ts) 최종값에 멎는다. 기준 한 줄 */}
-      {stats.length >= 2 && (
         <div slot="head" class="home-stats br-reveal">
-          {statsLead && <p class="home-stats__lead">{statsLead.split('\n').map((l, i) => <Fragment>{i > 0 && <br />}{l}</Fragment>)}</p>}
           {/* 누적 — 문장 대신 큰 숫자 하나(2026-10-05 대표) */}
           {statsTotal && (
             <dl class="home-stats__total">
@@ -80,18 +84,17 @@ const cta = home.ctaBand;
             {stats.map((s) => (
               <div>
                 <dt>{s.label.split('\n').map((l, i) => <Fragment>{i > 0 && <Fragment>{' '}<br class="home-stats__br" /></Fragment>}{l}</Fragment>)}</dt>
-                <dd>{s.prefix && <span class="home-stats__pre">{s.prefix} </span>}<span data-countup={s.value}>{s.value.toLocaleString('ko-KR')}</span><span class="home-stats__suf">{s.suffix}</span></dd>
+                <dd><span data-countup={s.value}>{s.value.toLocaleString('ko-KR')}</span><span class="home-stats__suf">{s.suffix}</span></dd>
               </div>
             ))}
           </dl>
-          {/* 기준 줄(좁은 화면) — 가운뎃점은 앞 줄 끝에 두고 날짜 조각만 한 덩어리로(둘째 줄이 '·'로 시작하지 않게) */}
-          {statsNote && <p class="home-stats__note">{statsNote.split(' · ').map((t, i) => i === 0 ? t : <Fragment> · <span class="home-stats__nb">{t}</span></Fragment>)}</p>}
+          {/* 기준 줄(좁은 화면) */}
+          <p class="home-stats__note">{statsNote}</p>
         </div>
-      )}
       {/* 기준 줄(넓은 화면) — 제목 줄 오른쪽 끝, 글자 아래 끝을 제목과 맞춘다(2026-10-06 대표, 맞춤은 StandardsStory). 좁은 화면에는 자리가 없어 위의 숫자 아래 줄이 대신 나온다 */}
-      {stats.length >= 2 && statsNote && <p slot="title-aside" class="home-stats__asof">{statsNote}</p>}
+      <p slot="title-aside" class="home-stats__asof">{statsNote}</p>
       {/* 회사소개 판 아래 — 공개된 사례가 한 건이라도 있을 때만(빈 목록으로 보내지 않는다) */}
-      {cases.some((e) => !e.data.sample) && (
+      {photoCases > 0 && (
         <div slot="after" class="home-cases-link"><ArrowLink href="/cases/" label="시공사례 보러가기" /></div>
       )}
     </StandardsStory>
@@ -180,8 +183,6 @@ const cta = home.ctaBand;
   {/* '어떤 일로 오셨나요'(NeedTriage)는 서비스 카드 제목으로 합쳤다(2026-09-30). 증상 상담은 채팅 위젯에 그대로 있다 */}
 
 
-  {/* 숫자(Stats)는 전부 샘플이라 뺐다(2026-09-30). 실적이 확인되면 trust.json 을 채우고 되살린다 */}
-
   {home.process && (
     <Process eyebrow={home.process.eyebrow} lead={home.process.lead} heading={home.process.heading} steps={home.process.steps} />
   )}
@@ -191,7 +192,7 @@ const cta = home.ctaBand;
   {/* ring(링 스윕)은 뺐다(2026-08-28). 밴드가 단색 teal일 땐 광택이었지만 Dark 유리 위에서는
       ice 버튼과 회청 밴드 사이에 teal 반쪽이 정지 스트로크로 읽힌다. 컴포넌트 기능은 남겨 둔다. */}
   {cta && (
-    <CtaBand label={cta.label} buttonLabel={cta.buttonLabel} priceLink installLink>
+    <CtaBand label={cta.label} also="clean">
       {cta.heading.map((line, i) => (
         <Fragment>
           {i > 0 && <br />}
@@ -214,13 +215,10 @@ const cta = home.ctaBand;
   .home-cases-link { display: flex; justify-content: flex-end; margin-top: 28px; }
   /* 실적 숫자 — 숫자가 위, 이름이 아래(dt 를 먼저 읽게 두고 보이는 순서만 뒤집는다) */
   .home-stats { margin-top: 24px; }
-  /* 누적 한 줄 — 숫자 묶음의 머리(2026-10-02 대표: 글자 키우고 굵게) */
-  .home-stats__lead { margin-bottom: 14px; font-size: clamp(20px, 1rem + 0.9vw, 26px); font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; color: var(--br-ink); text-wrap: balance; }
-  /* 숫자 셋을 한 줄에(최근 1년 합계 둘 + 하루 평균) — 좁으면 라벨만 두 줄로 접힌다. 숫자는 꺾지 않는다 */
+  /* 숫자 셋을 한 줄에(시공 기록 · 시공 단지 · 사진 사례) — 좁으면 라벨만 두 줄로 접힌다. 숫자는 꺾지 않는다 */
   .home-stats dl { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, max-content); gap: 12px clamp(20px, 4vw, 40px); }
-  .home-stats dl > div { display: flex; flex-direction: column-reverse; gap: 2px; }
+  .home-stats dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; } /* 라벨이 두 줄이어도 숫자 줄은 나란히 */
   .home-stats dt { font-size: 14px; color: var(--br-ink-sub); }
-  .home-stats__nb { white-space: nowrap; }
   .home-stats dd { white-space: nowrap; font-size: clamp(26px, 1.1rem + 1.8vw, 40px); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; color: var(--br-teal); font-variant-numeric: tabular-nums; }
   .home-stats__pre, .home-stats__suf { font-size: 0.5em; font-weight: 700; }
   .home-stats__suf { margin-left: 3px; }
@@ -235,7 +233,7 @@ const cta = home.ctaBand;
     .home-stats__asof { display: block; }
     .home-stats__note { display: none; }
   }
-  @media (min-width: 768px) { .home-stats__br { display: none; } } /* 라벨 줄바꿈 자리(trust.json \n)는 좁은 화면에서만 */
+  @media (min-width: 768px) { .home-stats__br { display: none; } } /* 라벨 줄바꿈 자리(\n)는 좁은 화면에서만 */
   @media (max-width: 359px) { .home-stats dd { font-size: 22px; } } /* 320~359px 에서 숫자가 칸을 넘지 않게 */
   .v2-svc-lead { background: transparent; padding-bottom: var(--head-gap); } /* 장 제목 → 첫 카드 = 제목 묶음 → 본 블록 */
   .v2-svc-lead + :global(.v2-svc) { padding-top: 0; }

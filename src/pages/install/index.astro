@@ -1,12 +1,19 @@
 ---
 // 설치 트랙 랜딩 — 신규 설치 안내 + 이후 세척·정기관리 연결 (IA v3).
-// 수치·가격 하드코딩 금지 (DESIGN.md §7) — 절차·연결 설명만 다룬다.
+// 상품 가격은 쇼핑몰에서 본다. 여기 적는 금액은 추가 공사비뿐이고 config.js(EXTRA_PRICES)에서 읽는다 — 숫자를 직접 적지 않는다(2026-12-22).
 import Base from '../../layouts/Base.astro';
 import PageHero from '../../components/v2/PageHero.astro';
 import CtaBand from '../../components/v2/CtaBand.astro';
 import SpaceViewer from '../../components/v2/SpaceViewer.astro';
 import ImageSlot from '../../components/v2/ImageSlot.astro';
+import PriceTable from '../../components/v2/PriceTable.astro';
+import { SITE_CONFIG, shopHref } from '../../config.js';
 import { loadSituations } from '../../lib/situations.ts';
+
+// 쇼핑몰 주소가 비면 버튼·링크를 그리지 않는다(죽은 링크 금지)
+const installHref = shopHref(SITE_CONFIG.SHOP_INSTALL_PATH);
+const couponHref = shopHref(SITE_CONFIG.COUPON_PATH);
+const ventHref = shopHref(SITE_CONFIG.SHOP_VENT_PATH);
 
 // 배관 확인 항목 — situations.json(newhome.prewired) 원문. 입주 전·교체 모두에 해당한다
 const prewired = loadSituations().find((x) => x.slug === 'newhome')?.prewired ?? null;
@@ -18,8 +25,6 @@ const HOMES = [
   { title: '교체', body: '기존 배관의 규격과 상태를 먼저 확인하고, 다시 쓸지 정합니다.' },
 ];
 
-// 순서는 견적(방문 없이) → 설계(시공 전) → 시공 → 시운전·기록.
-// "실측"은 견적 단계로 읽혀 CTA·히어로의 "방문 전 견적"과 부딪히므로 쓰지 않는다.
 // 제품 영상 — 삼성전자 공식 채널 임베드. 자사 시공 영상이 아니므로 출처 줄을 반드시 함께 둔다.
 // 자동재생은 조건 없이 항상(무음). 모션 최소화 예외는 뺐다 — 그 설정에서 재생이 안 되는 게 문제였다.
 // 비우면 블록째 사라진다(사이트 공통 「빈 값 = 미노출」).
@@ -43,14 +48,14 @@ const INTRO_PHOTOS = [
 ];
 const PHOTO_SOURCE = '제품 사진: 삼성전자·LG전자 공식 제품 이미지';
 
-// 01 상담·견적은 '방문 없이'라 현장 사진 대신 실제 상담 화면(챗봇 캡처를 폰에 합성)을 쓴다
-const STEP_SLOTS = ['install-consult', 'install-process-01', 'install-process-02', 'install-process-04'];
+// 01 은 상품을 고르는 단계라 제품이 보이는 사진을 쓴다
+const STEP_SLOTS = ['install-process-03', 'install-process-01', 'install-process-02', 'install-process-04'];
 const STEPS = [
-// 단계마다 한 문장 — 범위 확정·매립 구간 사진 같은 약속은 바로 아래 '작업 기준'이 맡는다
-  { title: '상담·견적', body: '기종과 대수, 설치 위치를 확인해 견적을 드립니다.' },
-  { title: '설계', body: '도면과 현장 조건을 확인해 배관 경로와 실외기 위치를 정합니다.' },
-  { title: '시공', body: '견적서에 적은 범위대로 배관과 실내기를 시공합니다.' },
-  { title: '시운전·기록', body: '냉방과 배수 상태를 확인하고 작업 사진을 남겨 전달합니다.' },
+  // 단계마다 한 문장 — 홈 절차(home.json process)와 같은 순서·같은 말(2026-12-22 대표: 상품 주문부터)
+  { title: '상품 주문', body: '실 수에 맞는 상품을 고르고 희망일을 남깁니다.' },
+  { title: '무료 실측·설계', body: '배관 경로와 실외기 위치, 추가 공사 항목을 확인합니다.' },
+  { title: '시공', body: '확인한 범위대로 배관과 실내기를 시공합니다.' },
+  { title: '시운전·기록', body: '작동과 배수를 확인하고 작업 사진을 전달합니다.' },
 ];
 
 const siteUrl = Astro.site?.href.replace(/\/$/, '') ?? '';
@@ -69,12 +74,21 @@ const breadcrumbJsonLd = {
   jsonLd={breadcrumbJsonLd}
 >
   <PageHero eyebrow="시스템에어컨 설치" lead>
-    에어컨은 사라지고<br />공간만 남습니다
-    <Fragment slot="sub">천장 매립 설계로 벽걸이와 스탠드가 차지하던 자리를 돌려드립니다.</Fragment>
+    천장에 매립해<br />자리를 차지하지 않습니다
+    <Fragment slot="sub">벽걸이와 스탠드가 차지하던 자리를 비울 수 있습니다.</Fragment>
+    {installHref && (
+      <Fragment slot="extra">
+        <div class="install-buy">
+          <a class="bd-cta bd-cta--ondark" href={installHref}>설치 상품·가격 보기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
+          {couponHref && <a class="install-buy__coupon" href={couponHref} data-coupon="install">{SITE_CONFIG.COUPON_NOTE_INSTALL} <span aria-hidden="true">→</span></a>}
+        </div>
+        <p class="install-buy__note">기본 설치비와 부가세가 포함된 가격입니다. 실측은 무료이며, 실측 후 설치가 어려우면 전액 환불합니다.</p>
+      </Fragment>
+    )}
   </PageHero>
 
   {/* 2026-09-30 재기획: 신축·구축으로 나누지 않는다(업계 13곳 모두 같은 방식) — 집의 조건으로만 가른다.
-      순서: 주거용 3D → 어떤 집이든 → 설치 4단계 → 배관 확인 → 주거용 시스템에어컨 소개 → 문의 */}
+      순서: 상품 버튼 → 주거용 3D → 어떤 집이든 → 설치 4단계 → 추가 공사비 → 배관 확인 → 주거용 시스템에어컨 소개 → 상품 */}
   <SpaceViewer
     id="install-space"
     invite={['아래 도면을 눌러 보세요', '방마다 에어컨 자리와 천장 속 배관 경로를 확인할 수 있습니다']}
@@ -115,6 +129,15 @@ const breadcrumbJsonLd = {
     </div>
   </section>
 
+  {/* 추가 공사비 — 실측에서 필요하다고 확인된 항목에만 붙는다(2026-12-22 대표: 금액을 미리 보인다) */}
+  <section class="bd-section install-extra" id="extra" data-layout-section="install-extra">
+    <div class="bd-container">
+      <h2 class="br-h br-reveal">추가 공사비</h2>
+      <p class="br-body br-reveal">실측에서 필요한 항목만 확인하고, 동의하신 항목만 따로 결제합니다.</p>
+      <PriceTable caption="설치 추가 공사비" head="항목" rows={SITE_CONFIG.EXTRA_PRICES} />
+    </div>
+  </section>
+
   {prewired && (
     <section class="bd-section install-pipes" id="pipes" data-layout-section="install-pipes">
       <div class="bd-container">
@@ -130,7 +153,7 @@ const breadcrumbJsonLd = {
   {/* 주거용 시스템에어컨 소개 — 페이지 뒤쪽(2026-09-30 구조: 절차·설계 다음). 구성 셋 → 삼성·LG 제품 사진 → 제품 영상 */}
   <section class="bd-section install-intro" id="install-intro" data-layout-section="install-intro">
     <div class="bd-container">
-      <h2 class="br-h br-reveal">주거용 시스템에어컨,<br />이렇게 구성됩니다</h2>
+      <h2 class="br-h br-reveal">주거용 시스템에어컨 구성</h2>
       <p class="br-body br-reveal">실외기 한 대에 방마다 실내기를 연결하고, 실내기는 천장 속에 매립합니다.</p>
 
       <ul class="install-intro__facts">
@@ -176,23 +199,31 @@ const breadcrumbJsonLd = {
   <section class="bd-section install-next">
     <div class="bd-container">
       <p class="install-next__line br-reveal">설치한 에어컨의 세척·관리도 같은 팀이 맡습니다. <a class="br-pill" href="/care/">세척 안내 보기 <span aria-hidden="true">→</span></a></p>
+      {ventHref && <p class="install-next__line br-reveal">환기 시스템도 설치합니다. <a class="br-pill" href={ventHref}>환기 상품·가격 보기 <span aria-hidden="true">→</span></a></p>}
     </div>
   </section>
 
-  <CtaBand chatTree="install" buttonLabel="설치 상담 시작" priceLink installLink>
-    다음 현장이<br /><em>우리 집</em>이어도 됩니다
-    <Fragment slot="sub">방 개수에 맞는 상품과 가격부터 확인해 보세요.</Fragment>
+  <CtaBand>
+    우리 집 <em>실 수</em>에 맞는<br />가격을 확인해 보세요
+    <Fragment slot="sub">상업용 공간과 7대 이상 설치는 <a href="/quote/">견적·A/S 접수</a>로 받습니다.</Fragment>
   </CtaBand>
 </Base>
 
 
 <style>
+  /* 맨 위 상품 버튼 — 버튼 옆에 쿠폰 한 줄, 아래에 포함 범위 */
+  .install-buy { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  .install-buy__coupon { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; font-weight: 600; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+  .install-buy__note { margin-top: 14px; max-width: 560px; font-size: 15px; line-height: 1.7; color: rgba(255, 255, 255, 0.82); word-break: keep-all; }
+
   .install-homes { background: var(--br-mist); }
   .install-homes__list { margin-top: var(--head-gap); list-style: none; display: grid; gap: 16px; }
   .install-homes__item { padding: 24px; }
   .install-homes__item h3 { font-size: 20px; color: var(--br-ink); }
   .install-homes__item p { margin-top: 8px; font-size: 15px; line-height: 1.7; color: var(--br-ink); }
   @media (min-width: 768px) { .install-homes__list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .install-extra { background: transparent; }
+  .install-extra :global(.br-body) { margin-top: 16px; }
   .install-pipes { background: transparent; }
   .install-pipes :global(.br-body) { margin-top: 16px; }
   .install-pipes__list { margin-top: 24px; list-style: none; display: grid; gap: 10px; max-width: 720px; }
@@ -274,6 +305,7 @@ const breadcrumbJsonLd = {
   }
 
   .install-next { background: transparent; padding-block: 0 var(--head-gap); }
+  .install-next__line + .install-next__line { margin-top: 12px; }
   .install-next__line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; color: var(--br-ink); font-size: 16px; }
   @media (min-width: 768px) {
     }

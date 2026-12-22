@@ -1,25 +1,28 @@
 ---
-// S10 CTA 밴드 (teal 풀폭) — CTA는 챗봇 호출 단일 (문의 폼 신설 금지).
-// 전화번호 줄은 뺐다 — 전화는 푸터 사업자 정보와 처리방침에만(2026-12-17 대표).
+// S10 CTA 밴드 (teal 풀폭) — 상품에서 바로 사는 곳으로 보낸다(2026-12-22 대표: 채팅 접수·견적 문의를 없애고 직접 결제로).
+// 가는 곳은 셋: 설치 상품·세척 상품·견적·A/S 접수(/quote/). 전화번호와 채팅 버튼은 두지 않는다.
 import { SITE_CONFIG, shopHref } from '../../config.js';
 
+const LINKS = {
+  install: { text: '설치 상품·가격 보기', href: shopHref(SITE_CONFIG.SHOP_INSTALL_PATH) },
+  clean: { text: '날짜 골라 세척 예약하기', href: shopHref(SITE_CONFIG.SHOP_CLEAN_PATH) },
+  quote: { text: '견적·A/S 접수', href: '/quote/' },
+};
 interface Props {
-  chatTree?: string;
-  buttonLabel?: string;
-  /** 문의 버튼 옆 보조 알약 '가격 안내 보기' — 비용 안내는 자주 묻는 질문의 '비용' 묶음에 있다(가격 페이지 폐지, 2026-10-12) */
-  priceLink?: boolean;
+  /** 주 버튼이 가는 곳. 쇼핑몰 주소가 비면 견적·A/S 접수로 대신한다(죽은 링크 금지) */
+  to?: keyof typeof LINKS;
+  /** 주 버튼 글자를 바꿀 때만 */
+  button?: string;
+  /** 옆에 두는 보조 버튼 — 주소가 비면 안 그린다 */
+  also?: keyof typeof LINKS;
+  alsoButton?: string;
   /** 제목 위 라벨(2026-10-01 대표: 섹션마다 소제목) */
   label?: string;
-  /** 문의 버튼 옆 '세척 예약하기' — 쇼핑몰 세척 상품으로 바로(SHOP_CLEAN_PATH, 빈 값이면 안 그린다). 켜면 '가격 안내 보기' 대신 나온다: 상품 화면에 가격이 있다 */
-  cleanLink?: boolean;
-  /** 주 버튼을 '설치 상품·가격 보기'로 — 쇼핑몰 홈의 설치 상품 구역으로 바로(SHOP_INSTALL_PATH, 빈 값이면 안 그린다). 켜면 문의는 보조 버튼이 되고 '가격 안내 보기'는 빠진다.
-      홈·/install/ 만 쓴다(2026-12-21 대표 — DESIGN.md §5 주 버튼 규칙의 예외) */
-  installLink?: boolean;
 }
-const { chatTree = 'menu', buttonLabel = '견적 문의', priceLink = false, label = '', cleanLink = false, installLink = false } = Astro.props;
-const cleanHref = cleanLink ? shopHref(SITE_CONFIG.SHOP_CLEAN_PATH) : '';
-const installHref = installLink ? shopHref(SITE_CONFIG.SHOP_INSTALL_PATH) : '';
-// 슬롯을 안 넘기고 부르는 페이지(/story/, 블로그 글)가 있다. 빈 <h2>·<p> 를 내보내면
+const { to = 'install', button, also, alsoButton, label = '' } = Astro.props;
+const main = LINKS[to].href ? { ...LINKS[to], ...(button && { text: button }) } : LINKS.quote;
+const second = also && LINKS[also].href && LINKS[also].href !== main.href ? { ...LINKS[also], ...(alsoButton && { text: alsoButton }) } : null;
+// 슬롯을 안 넘기고 부르는 페이지가 있다. 빈 <h2>·<p> 를 내보내면
 // 스크린리더가 'empty heading' 으로 읽고 화면엔 빈 면만 남는다 — 있을 때만 그린다.
 const hasTitle = Astro.slots.has('default');
 const hasSub = Astro.slots.has('sub');
@@ -29,19 +32,11 @@ const hasSub = Astro.slots.has('sub');
     {label && <p class="br-sec-label v2-cta__label">{label}</p>}
     {hasTitle && <h2 class="br-h v2-cta__title br-reveal"><slot /></h2>}
     {hasSub && <p class="v2-cta__sub br-reveal"><slot name="sub" /></p>}
-    {/* 버튼 두 개는 같은 높이로 한 줄(2026-10-05 대표). 밑 전화번호 줄은 2026-12-17 뺐다 */}
+    {/* 버튼 두 개는 같은 높이로 한 줄(2026-10-05 대표) */}
     <div class="v2-cta__row br-reveal">
       <div class="v2-cta__btns">
-      {installHref && <a class="bd-cta bd-cta--ondark v2-cta__btn" href={installHref}>설치 상품·가격 보기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>}
-      <button disabled aria-describedby="chat-unavailable"
-        type="button"
-        class={installHref ? 'br-pill' : 'bd-cta bd-cta--ondark v2-cta__btn'}
-        data-chat-tree={chatTree}
-      >{buttonLabel}{installHref
-        ? <Fragment> <span aria-hidden="true">→</span></Fragment>
-        : <svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg>}</button>
-      {cleanHref && <a class="br-pill" href={cleanHref}>세척 예약하기 <span aria-hidden="true">→</span></a>}
-      {priceLink && !cleanHref && !installHref && <a class="br-pill" href="/faq/#cat-비용">가격 안내 보기 <span aria-hidden="true">→</span></a>}
+        <a class="bd-cta bd-cta--ondark v2-cta__btn" href={main.href}>{main.text}<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
+        {second && <a class="br-pill" href={second.href}>{second.text} <span aria-hidden="true">→</span></a>}
       </div>
     </div>
   </div>
@@ -63,6 +58,7 @@ const hasSub = Astro.slots.has('sub');
   /* 밴드는 반투명 유리라 실제 합성색이 #4F6C78 이다. 알파 82% 흰색은 그 위에서 4.40:1 로
      AA(4.5) 미달이었다 — 불투명 base 로 5.32:1. 페이지별 :global 패치 4개를 이걸로 대체. */
   .v2-cta__sub { margin-top: 18px; font-size: 16px; line-height: 1.7; color: var(--br-base); }
+  .v2-cta__sub :global(a) { white-space: nowrap; text-decoration: underline; text-underline-offset: 4px; }
   .v2-cta__row {
     margin-top: 36px;
     display: flex;
@@ -71,7 +67,7 @@ const hasSub = Astro.slots.has('sub');
     align-items: center;
   }
   .v2-cta__btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: stretch; }
-  /* 밴드 CTA — 흰 면 사각 문의 버튼(global.css .bd-cta--ondark + 화살표, 2026-10-02 대표 참고 버튼). 여기서는 크기만.
+  /* 밴드 CTA — 흰 면 사각 주 버튼(global.css .bd-cta--ondark + 화살표, 2026-10-02 대표 참고 버튼). 여기서는 크기만.
      두 버튼은 높이 56·글자 17·모서리 12 로 맞춘다 — 차이는 면 색(흰 면 / 틴트)으로만 낸다 */
   .v2-cta__btn,
   .v2-cta__btns .br-pill {

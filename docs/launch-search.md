@@ -11,7 +11,7 @@
 1. `src/config.js`
    - `SEARCH_OPEN: true`
    - `NAVER_SITE_VERIFICATION` 에 네이버 서치어드바이저의 HTML 태그 값
-   - 문의 채널·연락처 값이 최종인지 확인(`KAKAO_CHANNEL_URL`, `PHONE`, `SHOP_URL`)
+   - 연락처·접수 주소 값이 최종인지 확인(`PHONE`, `INTAKE_ENDPOINT`, `SHOP_URL`)
 2. 배포한다.
 3. 네이버 서치어드바이저: 소유 확인 → 사이트맵 `https://baramdaero.com/sitemap-index.xml` 제출.
 4. 구글 서치 콘솔: 사이트맵 제출(도메인 속성은 인증돼 있다).

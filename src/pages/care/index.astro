@@ -1,10 +1,11 @@
 ---
-// 세척·유지관리 랜딩 v2 — 가격·문구는 전부 src/content/site/pricing.json (하드코딩 금지).
+// 세척·유지관리 랜딩 v2 — 문구는 src/content/site/pricing.json, 가격은 config.js(CLEAN_PRICES)에서만 읽는다(하드코딩 금지).
 // 빈 값이면 해당 섹션 미렌더. 구 버전은 src/legacy/care-index-v1.astro.txt 보존.
 import Base from '../../layouts/Base.astro';
 import PageHero from '../../components/v2/PageHero.astro';
 import CtaBand from '../../components/v2/CtaBand.astro';
 import ImageSlot from '../../components/v2/ImageSlot.astro';
+import PriceTable from '../../components/v2/PriceTable.astro';
 import Exploded from '../../components/v2/Exploded.astro';   // 2026-09-21 기종별 분해 3D
 import { SITE_CONFIG, shopHref } from '../../config.js';
 import { loadPricing } from '../../lib/pricing.ts';
@@ -12,7 +13,9 @@ import { loadFaq } from '../../lib/faq.ts';
 import { isImageSlotVisible } from '../../lib/image-slots.ts';
 
 const pricing = loadPricing();
-const cleanHref = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);   // 세척 상품으로 바로(2026-11-20 — 전에는 쇼핑몰 홈까지만 갔다)
+// 세척 예약은 세척 상품에서 바로 한다. 주소가 비면 버튼·링크를 그리지 않는다(죽은 링크 금지)
+const cleanHref = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
+const couponHref = shopHref(SITE_CONFIG.COUPON_PATH);
 const { process, processIntro, processSource, symptoms, seasons } = pricing;
 const visibleSymptoms = symptoms.filter((s) => !s.hidden);
 const visibleSeasons = seasons
@@ -48,7 +51,15 @@ const serviceJsonLd = {
   serviceType: '에어컨 분해세척·유지관리',
   provider: { '@type': 'HVACBusiness', name: SITE_CONFIG.SITE_NAME, url: siteUrl },
   areaServed: { '@type': 'AdministrativeArea', name: '수도권' },
-  // 가격(offers)은 내지 않는다 — 가격 페이지를 없앴고(2026-10-12) 금액은 쇼핑몰이 맡는다
+  // 기종별 정가 — 아래 가격표와 같은 값(2026-12-22 대표: 가격을 보고 바로 예약하게)
+  offers: SITE_CONFIG.CLEAN_PRICES.map((p) => ({
+    '@type': 'Offer',
+    name: `${p.label} 분해세척`,
+    ...('unit' in p && { description: p.unit }),
+    price: p.price,
+    priceCurrency: 'KRW',
+    ...(cleanHref && { url: cleanHref }),
+  })),
 };
 
 const breadcrumbJsonLd = {
@@ -79,12 +90,22 @@ if (careFaq.length) {
     {intro && <Fragment slot="sub">{intro}</Fragment>}
   </PageHero>
 
+  {/* 가격표 — 보고 바로 날짜를 고르게 맨 위에 둔다(2026-12-22 대표: 직접 결제) */}
+  <section class="bd-section care-price" id="price" data-layout-section="care-price">
+    <div class="bd-container">
+      <h2 class="br-h br-reveal">기종별 세척 가격</h2>
+      <p class="br-body br-reveal">실내기 1대 가격입니다.</p>
+      <PriceTable caption="기종별 분해세척 가격" head="기종" rows={SITE_CONFIG.CLEAN_PRICES} />
+      {couponHref && <p class="care-price__coupon br-reveal"><a href={couponHref} data-coupon="care">{SITE_CONFIG.COUPON_NOTE_CLEAN} <span aria-hidden="true">→</span></a></p>}
+      {cleanHref && <p class="care-price__go br-reveal"><a class="bd-cta" href={cleanHref}>날짜 골라 세척 예약하기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a></p>}
+    </div>
+  </section>
 
   {visibleSymptoms.length > 0 && (
     <section class="bd-section care-symptoms" data-layout-section="care-symptoms">
       <div class="bd-container">
         <span class="br-eyebrow br-reveal">기존 에어컨 관리</span>
-        <h2 class="br-h br-reveal">이런 증상이 있다면<br />세척 시점입니다</h2>
+        <h2 class="br-h br-reveal">이런 증상이 있으면<br />세척이 필요합니다</h2>
         <div class="care-symptoms__grid">
           {visibleSymptoms.map((s, i) => {
             const slotId = symptomSlot(s.icon, i);
@@ -115,13 +136,8 @@ if (careFaq.length) {
             </div>
           </div>
         )}
-        {/* 같은 접수가 카드마다 반복되던 버튼 4개를 하나로 (한 화면 한 동작, 2026-09-23) */}
-        <p class="care-symptoms__more br-reveal">
-          <button disabled aria-describedby="chat-unavailable" type="button" class="br-pill" data-chat-tree="clean">
-            세척 견적 받기 <span aria-hidden="true">→</span>
-          </button>
-          {cleanHref && <a class="br-pill" href={cleanHref}>세척 예약하기 <span aria-hidden="true">→</span></a>}
-        </p>
+        {/* 버튼은 하나만 (한 화면 한 동작, 2026-09-23) */}
+        {cleanHref && <p class="care-symptoms__more br-reveal"><a class="br-pill" href={cleanHref}>날짜 골라 세척 예약하기 <span aria-hidden="true">→</span></a></p>}
       </div>
     </section>
   )}
@@ -168,7 +184,7 @@ if (careFaq.length) {
     id="care-exploded"
     tone="mist"
     eyebrow=""
-    title={['기종마다 열리는', '깊이가 다릅니다']}
+    title={['기종마다 분해하는', '범위가 다릅니다']}
     items={[
       // 기종 단위다. 부품 구성·분해 순서는 브랜드가 아니라 기종이 정하고, 3D 도 그렇게 만들었다.
       // 기종마다 근거 문서가 가장 분명한 모델 하나를 치수 기준으로 쓴다.
@@ -204,8 +220,8 @@ if (careFaq.length) {
     </section>
   )}
 
-  <CtaBand chatTree="clean" buttonLabel="견적 문의" priceLink cleanLink>
-    <em>기종</em>과 대수만<br />알려주시면 됩니다
+  <CtaBand to="clean">
+    <em>날짜와 시간대</em>까지<br />바로 고르실 수 있습니다
   </CtaBand>
 </Base>
 
@@ -239,6 +255,13 @@ if (careFaq.length) {
     .care-process__list { grid-template-columns: repeat(3, 1fr); }
     .care-process__card { padding: 24px; }
   }
+
+  /* 가격표 — 표 아래에 쿠폰 한 줄, 그 아래 예약 버튼 하나 */
+  .care-price { background: transparent; }
+  .care-price :global(.br-body) { margin-top: 12px; }
+  .care-price__coupon { margin-top: 20px; font-size: 16px; line-height: 1.7; word-break: keep-all; }
+  .care-price__coupon a { display: inline-block; padding-block: 8px; color: var(--br-teal); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  .care-price__go { margin-top: 16px; }
 
   .care-symptoms { background: transparent; } /* 유리 카드 호스트 */
   .care-symptoms__grid,

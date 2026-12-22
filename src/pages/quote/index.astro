@@ -1,0 +1,241 @@
+---
+// 견적·A/S 접수(2026-12-22 대표) — 상품으로 바로 살 수 없는 것만 여기서 받는다: 상업용, 1대·7대 이상, 가격 문의 상품, A/S, 주문·일정 문의.
+// 집 2~6대 설치와 세척은 상품에서 결제한다 — 맨 위 버튼 둘이 그리로 보낸다.
+// 보내는 규칙은 lib/intake.ts, 받는 주소는 config.js INTAKE_ENDPOINT. 주소가 비면 폼 대신 이메일을 안내한다.
+// 칸·보유 기간을 바꾸면 /privacy/ 2·3·5절을 같이 고친다. 답하는 시간은 약속하지 않는다.
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/v2/PageHero.astro';
+import { SITE_CONFIG, shopHref } from '../../config.js';
+import { INTAKE_KINDS, MAX_MEMO } from '../../lib/intake.ts';
+
+// 개발 서버에서만 가짜 서버 주소를 넣어 본다(INTAKE_TEST=http://localhost:4390 npm run dev) — 빌드에는 들어가지 않는다
+const endpoint = SITE_CONFIG.INTAKE_ENDPOINT || (import.meta.env.DEV && process.env.INTAKE_TEST) || '';
+const installHref = shopHref(SITE_CONFIG.SHOP_INSTALL_PATH);
+const cleanHref = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
+const email = SITE_CONFIG.BUSINESS.EMAIL;
+const siteUrl = Astro.site?.href.replace(/\/$/, '') ?? '';
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: '홈', item: `${siteUrl}/` },
+    { '@type': 'ListItem', position: 2, name: '견적·A/S 접수', item: `${siteUrl}/quote/` },
+  ],
+};
+---
+<Base title="견적·A/S 접수" description="상업용 공간과 7대 이상 시스템에어컨 설치 견적, 가격 문의 상품, A/S를 접수합니다. 2~6대 설치와 세척은 상품에서 바로 주문하실 수 있습니다." jsonLd={jsonLd}>
+  <PageHero light>
+    견적·A/S 접수
+    <Fragment slot="sub">상업용 공간과 7대 이상 설치, 가격 문의 상품, A/S를 접수합니다.</Fragment>
+    <Fragment slot="extra">
+      <p class="quote-shop__t">2~6대 설치와 세척은 상품에서 바로 주문하실 수 있습니다.</p>
+      <p class="quote-shop">
+        {installHref && <a class="br-pill" href={installHref}>설치 상품·가격 보기 <span aria-hidden="true">→</span></a>}
+        {cleanHref && <a class="br-pill" href={cleanHref}>세척 날짜 고르기 <span aria-hidden="true">→</span></a>}
+      </p>
+    </Fragment>
+  </PageHero>
+
+  <section class="bd-section quote">
+    <div class="bd-container">
+      {endpoint ? (
+        <Fragment>
+          {/* 스크립트가 붙기 전에는 버튼이 잠겨 있다 — 적은 연락처가 주소창으로 나가지 않게 method 도 post 로 둔다 */}
+          <form class="quote-form" method="post" novalidate data-quote data-endpoint={endpoint}>
+            <fieldset class="quote-f" data-field="kind" aria-describedby="err-kind">
+              <legend>구분 <span class="quote-req">필수</span></legend>
+              <div class="quote-kinds">
+                {INTAKE_KINDS.map((k) => <label class="quote-kind"><input type="radio" name="kind" value={k} required /><span>{k}</span></label>)}
+              </div>
+              <p class="quote-err" id="err-kind" hidden></p>
+            </fieldset>
+
+            <p class="quote-product" data-quote-product hidden><span>문의 제품</span><b></b></p>
+
+            <div class="quote-f" data-field="name">
+              <label for="q-name">이름 또는 상호 <span class="quote-req">필수</span></label>
+              <input id="q-name" name="name" type="text" maxlength="40" autocomplete="name" required aria-describedby="err-name" />
+              <p class="quote-err" id="err-name" hidden></p>
+            </div>
+            <div class="quote-f" data-field="phone">
+              <label for="q-phone">연락처 <span class="quote-req">필수</span></label>
+              <input id="q-phone" name="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="010-1234-5678" required aria-describedby="err-phone" />
+              <p class="quote-err" id="err-phone" hidden></p>
+            </div>
+            <div class="quote-f" data-field="region">
+              <label for="q-region">지역(시·구) <span class="quote-req">필수</span></label>
+              <input id="q-region" name="region" type="text" maxlength="30" autocomplete="address-level2" placeholder="성남시 분당구" required aria-describedby="err-region" />
+              <p class="quote-err" id="err-region" hidden></p>
+            </div>
+            <div class="quote-f">
+              <label for="q-units">대수</label>
+              <input id="q-units" name="units" type="text" maxlength="40" autocomplete="off" placeholder="실내기 8대" />
+            </div>
+            <div class="quote-f">
+              <label for="q-memo">내용</label>
+              <textarea id="q-memo" name="memo" rows="5" maxlength={MAX_MEMO} aria-describedby="q-memo-note"></textarea>
+              <p class="quote-note" id="q-memo-note">{MAX_MEMO}자까지 적을 수 있습니다.</p>
+            </div>
+            {/* 사람에게 안 보이는 칸 — 채워져 오면 서버가 거른다 */}
+            <div class="quote-hp" aria-hidden="true"><input name="hp" type="text" tabindex="-1" autocomplete="off" /></div>
+
+            <div class="quote-f" data-field="agree">
+              <label class="quote-agree"><input id="q-agree" name="agree" type="checkbox" required aria-describedby="err-agree" /><span>[필수] 개인정보 수집·이용에 동의합니다</span></label>
+              <p class="quote-err" id="err-agree" hidden></p>
+              <details class="quote-terms">
+                <summary>수집·이용 내용 보기</summary>
+                <dl>
+                  <div><dt>항목</dt><dd>이름·상호, 연락처, 지역, 대수, 문의 내용</dd></div>
+                  <div><dt>목적</dt><dd>견적 안내와 A/S 처리</dd></div>
+                  <div><dt>보유 기간</dt><dd>접수일부터 3년</dd></div>
+                </dl>
+                <p>동의하지 않을 권리가 있습니다. 동의하지 않으시면 이 화면으로 접수할 수 없습니다. 자세한 내용은 <a href="/privacy/">개인정보 처리방침</a>에 있습니다.</p>
+              </details>
+            </div>
+
+            <p class="quote-fail" role="alert" data-quote-fail></p>
+            <button type="submit" class="bd-cta quote-send" disabled>접수하기</button>
+            <noscript><p class="quote-note">이 화면은 자바스크립트를 켜야 접수할 수 있습니다. 이메일 {email} 로도 보내실 수 있습니다.</p></noscript>
+          </form>
+          <div role="status" data-quote-done></div>
+          <template data-quote-done-tpl>
+            <div class="quote-done">
+              <h2 tabindex="-1">접수되었습니다</h2>
+              <p>접수번호 <b data-id></b></p>
+              <p>남겨 주신 연락처로 안내드리겠습니다.</p>
+            </div>
+          </template>
+        </Fragment>
+      ) : (
+        <div class="quote-form">
+          <p class="quote-mail">구분과 연락처, 지역, 문의 내용을 이메일로 보내 주세요.</p>
+          <p><a class="bd-cta" href={`mailto:${email}`}>{email}</a></p>
+        </div>
+      )}
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { intakeSender, takeQuote, PRODUCT_KIND, type Intake, type QuoteDraft } from '../../lib/intake.ts';
+
+  const form = document.querySelector<HTMLFormElement>('[data-quote]');
+  if (form) {
+    const send = intakeSender(form.dataset.endpoint!);
+    const btn = form.querySelector<HTMLButtonElement>('.quote-send')!;
+    const fail = form.querySelector<HTMLElement>('[data-quote-fail]')!;
+    const row = form.querySelector<HTMLElement>('[data-quote-product]')!;
+    const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+
+    // 챗봇·상품 화면에서 온 값 — 새로고침해도 남게 이 화면의 방문 기록에 옮겨 둔다
+    const draft: QuoteDraft = takeQuote() ?? history.state?.quote ?? {};
+    history.replaceState({ ...history.state, quote: draft }, '');
+    if (draft.kind) form.querySelectorAll<HTMLInputElement>('[name=kind]').forEach((r) => { r.checked = r.value === draft.kind; });
+    if (draft.units) field('units').value = draft.units;
+    if (draft.memo) field('memo').value = draft.memo;
+    row.querySelector('b')!.textContent = draft.product ?? '';
+    const kindOf = () => (form.elements.namedItem('kind') as RadioNodeList).value;
+    /** 제품 이름은 '가격 문의 상품'을 고른 동안만 보이고 보낸다 */
+    const productOf = () => (kindOf() === PRODUCT_KIND ? draft.product ?? '' : '');
+    const showProduct = () => { row.hidden = !productOf(); };
+    showProduct();
+
+    const mark = (name: string, msg = '') => {
+      const box = form.querySelector<HTMLElement>(`[data-field=${name}]`)!;
+      const p = box.querySelector<HTMLElement>('.quote-err')!;
+      p.textContent = msg;
+      p.hidden = !msg;
+      box.querySelectorAll('input').forEach((i) => { if (msg) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); });
+    };
+    const FIELDS = ['kind', 'name', 'phone', 'region', 'agree'] as const;
+    // 고치기 시작한 칸의 오류는 바로 지운다
+    form.addEventListener('input', (e) => {
+      const name = (e.target as HTMLInputElement).name;
+      if ((FIELDS as readonly string[]).includes(name)) mark(name);
+      if (name === 'kind') showProduct();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v: Intake = {
+        kind: kindOf(), name: field('name').value.trim(), phone: field('phone').value.trim(), region: field('region').value.trim(),
+        units: field('units').value.trim(), product: productOf(), memo: field('memo').value.trim(), path: location.pathname,
+        agree: field('agree').checked, hp: field('hp').value,
+      };
+      fail.textContent = '';
+      btn.disabled = true;
+      btn.textContent = '보내는 중';
+      const r = await send(v);
+      btn.disabled = false;
+      btn.textContent = '접수하기';
+      if (!r) return;
+      if (r.ok) {
+        // 전환 — 구분만 보내고 이름·연락처·내용은 보내지 않는다
+        (window as any).gtag?.('event', 'quote_submit', { inquiry_type: v.kind });
+        history.replaceState({ ...history.state, quote: undefined }, '');
+        const done = (document.querySelector('[data-quote-done-tpl]') as HTMLTemplateElement).content.cloneNode(true) as DocumentFragment;
+        done.querySelector('[data-id]')!.textContent = r.id;
+        form.remove();
+        const box = document.querySelector<HTMLElement>('[data-quote-done]')!;
+        box.append(done);
+        box.querySelector('h2')!.focus({ preventScroll: true });
+        box.scrollIntoView({ block: 'center' });
+        return;
+      }
+      FIELDS.forEach((n) => mark(n, r.errors[n]));
+      const first = FIELDS.find((n) => r.errors[n]);
+      if (first) form.querySelector<HTMLElement>(`[data-field=${first}] input`)!.focus();
+      if (r.sent) fail.textContent = '접수되지 않았습니다. 잠시 뒤 다시 눌러 주세요.';
+    });
+    btn.disabled = false;
+  }
+</script>
+
+<style>
+  .quote-shop__t { font-size: 16px; font-weight: 600; color: var(--br-ink); }
+  .quote-shop { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .quote-form { max-width: 640px; display: grid; gap: 24px; }
+  .quote-f { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .quote-f > label, .quote-f legend { display: block; margin-bottom: 8px; padding: 0; font-size: 16px; font-weight: 700; color: var(--br-ink); }
+  .quote-req { margin-left: 4px; font-size: 13px; font-weight: 600; color: var(--br-ink-sub); }
+  .quote-f input[type='text'], .quote-f input[type='tel'], .quote-f textarea {
+    width: 100%; min-height: 52px; padding: 12px 16px;
+    border: 1px solid color-mix(in srgb, var(--br-teal) 60%, transparent); border-radius: 10px; background: #fff;
+    font: inherit; font-size: 16px; line-height: 1.6; color: var(--br-ink); /* 16px — iOS 확대 방지 */
+  }
+  .quote-f textarea { display: block; resize: vertical; }
+  .quote-f ::placeholder { color: var(--br-ink-sub); opacity: 1; }
+  .quote-f input:focus-visible, .quote-f textarea:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 1px; }
+  .quote-f [aria-invalid='true'] { border-width: 2px; border-color: var(--br-ink); }
+  .quote-err, .quote-fail:not(:empty) { margin-top: 8px; font-size: 15px; font-weight: 600; line-height: 1.6; color: var(--br-ink); }
+  .quote-err::before, .quote-fail:not(:empty)::before { content: '! '; }
+  .quote-note { margin-top: 8px; font-size: 14px; color: var(--br-ink-sub); }
+  /* 구분 — 고른 칸은 teal 로 채우지 않고 틴트와 선으로 알린다(DESIGN.md §5) */
+  .quote-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .quote-kind {
+    display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px;
+    border: 1px solid var(--br-line); border-radius: 10px; background: #fff;
+    font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--br-ink); cursor: pointer;
+    transition: background-color var(--dur-color) ease, border-color var(--dur-color) ease;
+  }
+  .quote-kind input, .quote-agree input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--br-teal); }
+  .quote-kind:has(:checked) { background: var(--tint-fill); border-color: var(--br-teal); }
+  .quote-product { display: grid; gap: 4px; padding: 14px 16px; border-radius: 10px; background: var(--br-mist); font-size: 16px; color: var(--br-ink); overflow-wrap: anywhere; }
+  .quote-product[hidden] { display: none; }
+  .quote-product span { font-size: 14px; color: var(--br-ink-sub); }
+  .quote-f > .quote-agree { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; cursor: pointer; }
+  .quote-terms { margin-top: 4px; font-size: 15px; line-height: 1.7; color: var(--br-ink-sub); }
+  .quote-terms summary { min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--br-teal); text-decoration: underline; text-underline-offset: 4px; }
+  .quote-terms dl { display: grid; gap: 6px; }
+  .quote-terms dl > div { display: grid; grid-template-columns: 5em 1fr; gap: 12px; }
+  .quote-terms dt { font-weight: 600; color: var(--br-ink); }
+  .quote-terms dd { margin: 0; }
+  .quote-terms p { margin-top: 10px; }
+  .quote-terms a { color: var(--br-teal); text-decoration: underline; text-underline-offset: 3px; }
+  .quote-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .quote-send { justify-self: start; }
+  .quote-mail { font-size: 17px; line-height: 1.7; }
+  .quote-done { max-width: 640px; display: grid; gap: 10px; font-size: 17px; line-height: 1.7; color: var(--br-ink); }
+  .quote-done h2 { font-size: 28px; outline: none; }
+  @media (max-width: 479px) { .quote-send { justify-self: stretch; justify-content: center; } }
+</style>

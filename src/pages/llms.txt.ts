@@ -2,7 +2,7 @@
 // 빌드 때 실제 공개된 페이지·사례·글·FAQ 만 모은다 — 따로 손볼 파일 없음.
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
-import { SITE_CONFIG } from '../config.js';
+import { SITE_CONFIG, shopHref } from '../config.js';
 import faq from '../content/site/faq.json';
 import { RECORDS, COMPLEXES, REGIONS, stats, regionSlug, brandLine } from '../lib/caselog';
 
@@ -19,7 +19,12 @@ export const GET: APIRoute = async ({ site }) => {
     '',
     `> ${SITE_CONFIG.DESCRIPTION}`,
     '',
-    '시스템에어컨(삼성·LG 1Way·2Way·4Way·360 원형) 설치, 분해세척, 상업 공간 유지관리를 합니다. 견적 문의는 사이트의 "견적 문의" 버튼으로 받습니다.',
+    '시스템에어컨(삼성·LG 1Way·2Way·4Way·360 원형) 설치, 분해세척, 상업 공간 유지관리를 합니다. 설치와 세척은 쇼핑몰에서 가격을 보고 바로 결제합니다. 상업용, 1대 또는 7대 이상 설치, A/S는 견적·A/S 접수로 받습니다.',
+    '',
+    '## 가격과 주문',
+    `- [설치 상품](${shopHref(SITE_CONFIG.SHOP_INSTALL_PATH)}): 삼성·LG 2~6대 구성별 가격. 기본 설치비와 부가세 포함`,
+    `- [세척 상품](${shopHref(SITE_CONFIG.SHOP_CLEAN_PATH)}): 1대 가격 ${SITE_CONFIG.CLEAN_PRICES.map((p) => `${p.label} ${p.price.toLocaleString('ko-KR')}원${p.unit ? `(${p.unit})` : ''}`).join(', ')}. 방문 날짜와 시간대를 골라 결제`,
+    `- [견적·A/S 접수](${u('/quote/')}): 상업용, 1대 또는 7대 이상 설치, 가격 문의 상품, A/S`,
     '',
     '## 서비스',
     `- [설치](${u('/install/')}): 입주 전·살고 있는 집·교체 조건별 설치 절차`,

@@ -41,7 +41,6 @@ export interface HomeData {
     heading: string[];
     headingEmphasis: string;
     body: string;
-    buttonLabel: string;
   } | null;
 }
 
@@ -200,7 +199,6 @@ export function loadHome(): HomeData {
           ? raw.cta_band.heading_emphasis.trim()
           : '',
         body: isNonEmptyString(raw.cta_band.body) ? raw.cta_band.body.trim() : '',
-        buttonLabel: isNonEmptyString(raw.cta_band.button_label) ? raw.cta_band.button_label.trim() : '',
       };
     } else {
       warn('"cta_band.heading"이 비어 CTA 밴드를 건너뜁니다.');

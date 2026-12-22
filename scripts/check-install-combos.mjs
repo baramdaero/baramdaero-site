@@ -24,19 +24,19 @@ const rows = (brand, units, space = '아파트', type = '설치', combos = C) =>
   return { cards: r.rows.map((x) => `${x.brand}${x.n}`), here: r.rows.filter((x) => x.same).map((x) => `${x.brand}${x.n}`), more: r.more, idx: r.rows.map((x) => x.idx) };
 };
 const pair = (...ns) => ns.flatMap((n) => [`삼성${n}`, `LG${n}`]);
-// 결정표(지시문 4-2): 1대 3·4·5실 · 2대 2~5실 · 3~5대 3·4·5실 · 6대 3~6실 · 7대 이상 3~6실 + 견적 문의 줄
+// 결정표(지시문 4-2): 1대 3·4·5실 · 2대 2~5실 · 3~5대 3·4·5실 · 6대 3~6실 · 7대 이상 3~6실 + 견적 접수 줄
 assert.deepEqual(rows('LG', 1), { cards: pair(3, 4, 5), here: [], more: false, idx: [103, 203, 104, 204, 105, 205] }, "1대 사례는 3·4·5실, '이 현장 실 수' 없음");
 assert.deepEqual(rows('삼성', 2), { cards: pair(2, 3, 4, 5), here: ['삼성2', 'LG2'], more: false, idx: [102, 202, 103, 203, 104, 204, 105, 205] }, '2대 사례는 2실을 더하고 2실 두 장에 표시');
 for (const n of [3, 4, 5]) assert.deepEqual(rows(n % 2 ? 'LG' : '삼성', n), { cards: pair(3, 4, 5), here: [`삼성${n}`, `LG${n}`], more: false, idx: [103, 203, 104, 204, 105, 205] }, `${n}대 사례는 3·4·5실, ${n}실 두 장에 표시`);
 assert.deepEqual(rows('LG', 6), { cards: pair(3, 4, 5, 6), here: ['삼성6', 'LG6'], more: false, idx: [103, 203, 104, 204, 105, 205, 106, 206] }, '6대 사례는 6실을 더하고 6실 두 장에 표시');
-assert.deepEqual(rows('LG', 7), { cards: pair(3, 4, 5, 6), here: [], more: true, idx: [103, 203, 104, 204, 105, 205, 106, 206] }, '7대 이상은 6실까지 + 견적 문의, 표시 없음');
+assert.deepEqual(rows('LG', 7), { cards: pair(3, 4, 5, 6), here: [], more: true, idx: [103, 203, 104, 204, 105, 205, 106, 206] }, '7대 이상은 6실까지 + 견적 접수, 표시 없음');
 assert.deepEqual(rows('삼성', 19).more, true);
 for (const u of [1, 2, 3, 4, 5, 6, 7, 8, 12]) {
   assert.deepEqual(rows('삼성', u).cards, rows('LG', u).cards, `${u}대: 사례 브랜드와 상관없이 같은 카드(삼성·LG 둘 다)`);
   assert.ok([0, 2].includes(rows('LG', u).here.length), `${u}대: '이 현장 실 수'는 0장이나 2장`);
 }
 assert.deepEqual(rows('캐리어', 4).cards, [], '삼성·LG 밖 브랜드 사례에는 카드가 없다');
-assert.deepEqual(rows('기타', 7), { cards: [], here: [], more: false, idx: [] }, '카드가 없으면 견적 문의 줄도 없다');
+assert.deepEqual(rows('기타', 7), { cards: [], here: [], more: false, idx: [] }, '카드가 없으면 견적 접수 줄도 없다');
 assert.deepEqual(rows('toString', 4).cards, [], '브랜드 이름은 config 의 브랜드만(객체 기본 속성 이름 제외)');
 assert.deepEqual(rows('삼성', 4, '상가').cards, [], '상업공간 사례는 카드가 없다');
 assert.deepEqual(rows('삼성', 4, '공장').cards, []);
@@ -50,33 +50,33 @@ assert.deepEqual(rows('삼성', 4, '아파트', '설치', { 삼성: { 4: { idx: 
 // 2026-12-17 대표: 모바일 기준 두 줄로 끊고, 쿠폰은 따로 돋보이는 줄, '끝까지 봐 주세요' 대신 '맨 아래로 가기' 링크
 assert.deepEqual(caseNote(4, true), { lines: ['맨 아래에서 이 현장과 같은 4실을 비롯해', '실 수별 상품 가격을 바로 볼 수 있습니다.'], coupon: true });
 assert.deepEqual(caseNote(undefined, true), { lines: ['맨 아래에서 실 수별 상품 가격을', '바로 볼 수 있습니다.'], coupon: true });
-// 2실 사례는 쿠폰이 있어도 당부에 쿠폰 말 없이 — 2실 판매가가 시크릿 쿠폰 최소 주문 금액보다 낮다(2026-12-10 대표). 맨 끝 쿠폰 줄은 그대로 둔다
-for (const coupon of [true, false]) assert.deepEqual(caseNote(2, coupon), { lines: ['맨 아래에서 이 현장과 같은 2실을 비롯해', '실 수별 상품 가격을 바로 볼 수 있습니다.'], coupon: false }, `2실 당부(쿠폰 ${coupon ? '있음' : '없음'})`);
+// 2실 사례도 쿠폰을 말한다 — 시크릿 쿠폰이 설치 2대부터 나온다(2026-12-22 대표)
+for (const coupon of [true, false]) assert.deepEqual(caseNote(2, coupon), { lines: ['맨 아래에서 이 현장과 같은 2실을 비롯해', '실 수별 상품 가격을 바로 볼 수 있습니다.'], coupon }, `2실 당부(쿠폰 ${coupon ? '있음' : '없음'})`);
 for (const n of [3, 4, 5, 6]) assert.equal(caseNote(n, true).coupon, true, `${n}실 당부는 쿠폰 줄 그대로`);
 assert.deepEqual(caseNote(undefined, false), { lines: ['맨 아래에서 실 수별 상품 가격을', '바로 볼 수 있습니다.'], coupon: false });
 
-// 챗봇 분기: 아파트·빌라·주택 + 삼성·LG(상담 후 결정이면 둘 다) + 정확히 2~6대일 때만 추천, 나머지는 빈 배열(= 상담으로)
+// 챗봇 분기: 아파트·빌라·주택 + 삼성·LG(브랜드 미정이면 둘 다) + 정확히 2~6대일 때만 추천, 나머지는 빈 배열(= 상품 목록이나 /quote/)
 const offer = (d, combos = C) => chatOffers(combos, d).map((o) => `${o.brand}${o.n}:${o.idx}:${o.price}`);
 const home = { 공간: lib.CHAT_HOME_SPACE, 브랜드: '삼성' };
-assert.equal(home.공간, '아파트·빌라·주택·오피스텔', '챗봇 주거 선택지(추천·접수 카드 상품 링크·위치 질문이 같이 쓰는 값)');
+assert.equal(home.공간, '아파트·빌라·주택·오피스텔', '챗봇 주거 선택지(추천과 견적 접수를 가르는 값)');
 assert.deepEqual(offer({ ...home, 대수: '4대' }), ['삼성4:104:4000000'], '아파트+삼성+4대 → 추천');
 assert.deepEqual(offer({ ...home, 브랜드: 'LG', 대수: '2대' }), ['LG2:202:2000000']);
 assert.deepEqual(offer({ ...home, 대수: '6대' }), ['삼성6:106:6000000']);
-assert.deepEqual(offer({ ...home, 브랜드: '상담 후 결정', 대수: '5대' }), ['삼성5:105:5000000', 'LG5:205:5000000'], '상담 후 결정 → 삼성·LG 두 줄');
-assert.deepEqual(offer({ ...home, 공간: '상업공간·오피스', 대수: '4대' }), [], '상업공간 → 상담');
-assert.deepEqual(offer({ ...home, 공간: '관공서·공공시설', 대수: '4대' }), [], '관공서 → 상담');
-assert.deepEqual(offer({ ...home, 대수: '8대' }), [], '8대 → 상담');
-assert.deepEqual(offer({ ...home, 대수: '7대' }), [], '7대 → 상담');
-assert.deepEqual(offer({ ...home, 대수: '1대' }), [], '1대 → 상담');
-assert.deepEqual(offer({ ...home, 대수: '약 4대' }), [], '어림 대수 → 상담');
-assert.deepEqual(offer({ ...home, 대수: '3~5대' }), [], '범위 대수 → 상담');
-assert.deepEqual(offer({ ...home, 브랜드: '캐리어', 대수: '4대' }), [], '다른 브랜드 → 상담');
+assert.deepEqual(offer({ ...home, 브랜드: lib.ANY_BRAND, 대수: '5대' }), ['삼성5:105:5000000', 'LG5:205:5000000'], '브랜드 미정 → 삼성·LG 두 줄');
+assert.deepEqual(offer({ ...home, 공간: '상업공간·오피스', 대수: '4대' }), [], '상업공간 → 추천 없음');
+assert.deepEqual(offer({ ...home, 공간: '관공서·공공시설', 대수: '4대' }), [], '관공서 → 추천 없음');
+assert.deepEqual(offer({ ...home, 대수: '8대' }), [], '8대 → 추천 없음');
+assert.deepEqual(offer({ ...home, 대수: '7대' }), [], '7대 → 추천 없음');
+assert.deepEqual(offer({ ...home, 대수: '1대' }), [], '1대 → 추천 없음');
+assert.deepEqual(offer({ ...home, 대수: '약 4대' }), [], '어림 대수 → 추천 없음');
+assert.deepEqual(offer({ ...home, 대수: '3~5대' }), [], '범위 대수 → 추천 없음');
+assert.deepEqual(offer({ ...home, 브랜드: '캐리어', 대수: '4대' }), [], '다른 브랜드 → 추천 없음');
 assert.deepEqual(offer({ 공간: home.공간, 대수: '4대' }), [], '브랜드를 안 고른 채로 추천한다');
 for (const old of ['아파트·주택', '아파트·빌라·주택']) assert.deepEqual(offer({ ...home, 공간: old, 대수: '4대' }), [], `예전 공간 값(${old})은 추천하지 않는다 — 챗봇과 같은 값만`);
 // 챗봇 주거 선택지의 네 곳 = 사례 상품 카드를 다는 공간(오피스텔 사례에는 카드가 붙는데 챗봇 선택지에 없던 것, 2026-12-10 점검)
 for (const s of home.공간.split('·')) assert.deepEqual(rows('삼성', 4, s).cards, pair(3, 4, 5), `챗봇 주거 '${s}': 사례 상품 카드 공간이 아니다`);
-assert.deepEqual(offer({ ...home, 대수: '4대' }, holes), [], '번호가 빈 구성 → 상담');
-assert.deepEqual(offer({ ...home, 브랜드: '상담 후 결정', 대수: '4대' }, { ...C, 삼성: holes.삼성 }), ['LG4:204:4000000'], '번호가 빈 브랜드만 빠진다');
+assert.deepEqual(offer({ ...home, 대수: '4대' }, holes), [], '번호가 빈 구성 → 추천 없음');
+assert.deepEqual(offer({ ...home, 브랜드: lib.ANY_BRAND, 대수: '4대' }, { ...C, 삼성: holes.삼성 }), ['LG4:204:4000000'], '번호가 빈 브랜드만 빠진다');
 
 assert.equal(won(5_480_000), '5,480,000원');
 assert.equal(won(12_340_000), '12,340,000원');
@@ -90,7 +90,7 @@ for (const brand of SITE_CONFIG.BRANDS_INSTALL) {
   const table = SITE_CONFIG.SHOP_INSTALL_COMBOS[brand];
   if (!table) { fails.push(`${brand}: 구성이 없다`); continue; }
   const keys = Object.keys(table).map(Number);
-  if (keys.join() !== '2,3,4,5,6') fails.push(`${brand}: 실 수가 2~6 이 아니다 (${keys.join(',')}) — 1대·7실 이상은 견적 문의로 간다`);
+  if (keys.join() !== '2,3,4,5,6') fails.push(`${brand}: 실 수가 2~6 이 아니다 (${keys.join(',')}) — 1대·7실 이상은 /quote/ 로 간다`);
   let prev = 0;
   for (const n of keys) {
     const { idx, price } = table[n];
@@ -119,40 +119,125 @@ const chat = readFileSync(new URL('../src/components/Chatbot.astro', import.meta
 // 정규식 뒤돌아보기('(?<')는 iOS 16.4 전 사파리에서 챗봇 스크립트 전체를 멈춘다 — 빌드 없이 원문에서 먼저 본다(빌드본은 --dist 에서 한 번 더)
 assert.ok(!chat.includes('(?<'), "Chatbot.astro 에 정규식 '(?<' — iOS 16.4 전 사파리에서 챗봇이 통째로 멈춘다");
 assert.ok(!/(?:\|\||&&|\?\?)=/.test(chat), 'Chatbot.astro 에 논리 대입 연산자 — iOS 14 전 사파리에서 챗봇이 통째로 멈춘다(x = x || … 로)');
-const ctx = { SITE_CONFIG: { ...SITE_CONFIG, SHOP_INSTALL_COMBOS: C }, shopHref, chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, HOME_SPACE: lib.CHAT_HOME_SPACE, askedProduct: '' };
-vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  const L ='), chat.indexOf('  /* ---------- 렌더 프리미티브')))
-  + '\nObject.assign(globalThis, { nodes: NODES, parseUnits, unitValue, noShopProduct, shopCta, shopOnly, COPY, SHOP_CTA });', ctx);
+// 설정이 빈 경우도 보게 불러올 때마다 새로 돌린다(over = 덮어쓸 설정)
+const load = (over = {}) => {
+  const conf = { ...SITE_CONFIG, SHOP_INSTALL_COMBOS: C, ...over };
+  const c = { SITE_CONFIG: conf, shopHref: (path) => (conf.SHOP_URL ? shopHref(path) : ''), chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, HOME_SPACE: lib.CHAT_HOME_SPACE, ANY_BRAND: lib.ANY_BRAND };
+  vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  const L ='), chat.indexOf('  /* ---------- 렌더 프리미티브')))
+    + '\nObject.assign(globalThis, { nodes: NODES, parseUnits, unitValue, noShopProduct });', c);
+  return c;
+};
+const ctx = load();
+/** 한 화면의 말풍선과 칩 — 칩은 [이름, 가는 곳(href · '/quote/' · 다음 화면), 넘기는 값·쿠폰 위치] */
+const screen = (id, d = {}, c = ctx) => {
+  const n = c.nodes[id];
+  const opts = typeof n.options === 'function' ? n.options(d) : n.options ?? [];
+  return {
+    say: [].concat(Array.isArray(n.text) ? Array.from(n.text) : n.text).map((t) => (typeof t === 'function' ? t(d) : t)).join('\n'),
+    chips: Array.from(opts, (o) => [o.label, o.href ?? (o.quote ? '/quote/' : o.tel ? `tel:${o.tel}` : o.next), o.quote ? JSON.parse(JSON.stringify(o.quote)) : o.coupon ?? '']),
+  };
+};
 assert.equal(ctx.nodes['install.space'].options[0].set.공간, home.공간, '챗봇의 주거 공간 값과 추천 규칙(chatOffers)의 값이 같다');
 const go = (d) => ctx.nodes['install.units'].input.next(d);
 assert.equal(go({ ...home, 대수: '4대' }), 'install.offer', '아파트+삼성+4대 → 추천 화면');
-assert.equal(go({ ...home, 공간: '상업공간·오피스', 대수: '4대' }), 'install.place', '상업공간 → 상담(위치 입력)');
-assert.equal(go({ ...home, 대수: '8대' }), 'install.place', '8대 → 상담(위치 입력)');
-const offerNode = ctx.nodes['install.offer'];
-const say = (d) => Array.from(offerNode.text, (t) => (typeof t === 'function' ? t(d) : t)).join('\n');
-const chips = (d) => Array.from(offerNode.options(d), (o) => [o.label, o.href ?? o.next, o.coupon ?? '']);
-const one = { ...home, 대수: '4대' }, both = { ...home, 브랜드: '상담 후 결정', 대수: '5대' };
-assert.match(say(one), /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n다배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n실외기 2대 이상이면 상담으로\n/);
-assert.match(say({ ...home, 대수: '6대' }), /^삼성 6실 · 6,000,000원\n실내기 6대 \+ 실외기 1대\n단배관 기준 · /, '6실은 다배관 상품이 없어 단배관 기준');
-assert.ok(say(one).endsWith(`바람대로 시크릿 쿠폰\n${SITE_CONFIG.SECRET_COUPON_TEXT}`), '추천 화면의 쿠폰 안내(쇼핑몰 시크릿 쿠폰 문구)');
-assert.deepEqual(chips(one), [
+const one = { ...home, 대수: '4대' }, both = { ...home, 브랜드: lib.ANY_BRAND, 대수: '5대' };
+assert.match(screen('install.offer', one).say, /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n다배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n바람대로 시크릿 쿠폰\n4대 설치 20만 원$/, '추천 화면 전체 — 살 수 있는 구성이라 견적 접수 안내를 붙이지 않는다');
+assert.match(screen('install.offer', { ...home, 대수: '6대' }).say, /^삼성 6실 · 6,000,000원\n실내기 6대 \+ 실외기 1대\n단배관 기준 · /, '6실은 다배관 상품이 없어 단배관 기준');
+// 쿠폰은 고른 대수의 금액 — 2~6대가 다 있어야 하고, 단추는 상품과 쿠폰뿐이다(2026-12-22)
+for (let n = MIN_ROOMS; n <= MAX_ROOMS; n++) for (const 브랜드 of ['삼성', 'LG', lib.ANY_BRAND]) {
+  const s = screen('install.offer', { ...home, 브랜드, 대수: `${n}대` });
+  assert.match(SITE_CONFIG.SECRET_COUPON_AMOUNTS[n] ?? '', /^\d+만 원$/, `SECRET_COUPON_AMOUNTS ${n}대 금액`);
+  assert.ok(s.say.endsWith(`바람대로 시크릿 쿠폰\n${n}대 설치 ${SITE_CONFIG.SECRET_COUPON_AMOUNTS[n]}`), `${브랜드} ${n}대: 고른 대수의 쿠폰 금액`);
+  assert.doesNotMatch(s.say, /견적|최대/, `${브랜드} ${n}대: 살 수 있는 구성에는 견적 안내가 없다`);
+  assert.ok(s.chips.every(([, to]) => to.startsWith(shopHref('/'))), `${브랜드} ${n}대: 단추는 쇼핑몰로만`);
+}
+assert.deepEqual(screen('install.offer', one).chips, [
   ['상품 보러 가기', shopHref(productPath(104)), ''],
   ['회원가입하고 쿠폰 받기', shopHref(SITE_CONFIG.SECRET_COUPON_PATH), 'chatbot'],
-  ['상담으로 계속', 'install.place', ''],
-], "추천 칩: 상품 → 쿠폰(GA 위치 chatbot) → '상담으로 계속'은 원래 흐름(위치 입력)");
-assert.deepEqual(chips(both).map((c) => c[0]), ['삼성 상품 보기', 'LG 상품 보기', '회원가입하고 쿠폰 받기', '상담으로 계속'], '상담 후 결정 → 브랜드별 상품 칩');
-for (const line of [say(one), say(both)].join('\n').split('\n')) assert.ok([...line].length <= 25, `챗봇 한 줄 25자 초과(2-발화기준 §5): ${line}`);
+], '추천 칩: 상품 → 쿠폰(GA 위치 chatbot). 견적 접수는 없다');
+assert.deepEqual(screen('install.offer', both).chips.map((c) => c[0]), ['삼성 상품 보기', 'LG 상품 보기', '회원가입하고 쿠폰 받기'], '브랜드 미정 → 브랜드별 상품 칩');
 
-// 대수 — 실내기만 센다. 확정 대수(숫자만)는 수가 하나로 읽힐 때뿐, '이상'·어림·범위·모름·실외기 2대 이상은 상담으로(2026-12-10 챗봇 경로 점검)
+// ── 2026-12-22 대표: 챗봇은 접수하지 않는다. 상품으로 보내거나 고른 값을 /quote/ 로 넘긴다 ──
+const { INTAKE_KINDS } = await import('data:text/javascript,' + encodeURIComponent(
+  stripTypeScriptTypes(readFileSync(new URL('../src/lib/intake.ts', import.meta.url), 'utf8'))));
+// 첫 메뉴 다섯
+assert.deepEqual(screen('home').chips, [['설치 가격 보기', 'install.space', ''], ['세척 예약하기', 'clean.start', ''], ['상업용·7대 이상 견적 접수', '/quote/', {}],
+  ['A/S 접수', 'as.q1', ''], ['자주 묻는 질문', 'etc', '']], '첫 메뉴');
+// 설치 — 공간 → 브랜드 → 대수 → 상품. 신축·교체, 위치, 거주 상태, 인테리어는 묻지 않는다
+assert.deepEqual(screen('install.space').chips.map((c) => c.slice(0, 2)), [[home.공간, 'install.brand'], ['상업공간·오피스', 'install.quote'], ['관공서·공공시설', 'install.quote']], '공간: 집만 상품으로');
+assert.deepEqual(screen('install.brand').chips.map((c) => c.slice(0, 2)), [...SITE_CONFIG.BRANDS_INSTALL, lib.ANY_BRAND].map((b) => [b, 'install.units']));
+assert.deepEqual(Object.keys(ctx.nodes).filter((id) => id.startsWith('install.')), ['install.space', 'install.brand', 'install.units', 'install.offer', 'install.browse', 'install.quote'], '설치 화면은 이 여섯뿐');
+for (const [대수, want] of [['1대', 'install.quote'], ['7대', 'install.quote'], ['7대 이상', 'install.quote'], ['12대', 'install.quote'], ['7~9대', 'install.quote'], ['약 20대', 'install.quote'],
+  ['6대 · 실외기 2대', 'install.quote'], ['실외기 2대', 'install.quote'], ['6대 이상', 'install.browse'], ['약 4대', 'install.browse'], ['3~8대', 'install.browse'], ['실외기 1대', 'install.browse'],
+  ['34평이면 몇 대 필요해요?', 'install.browse'], ['방마다 1대씩 4대', 'install.browse']]) assert.equal(go({ ...home, 대수 }), want, `주거 '${대수}' → ${want}`);
+for (const [공간, 대수, kind] of [['상업공간·오피스', undefined, '상업용 설치'], ['관공서·공공시설', undefined, '상업용 설치'], [home.공간, '8대', '설치 1대·7대 이상']]) {
+  const q = screen('install.quote', { 공간, 브랜드: '삼성', 대수 });
+  assert.deepEqual(q.chips[0], ['견적 접수하기', '/quote/', { kind, units: 대수 ?? '', memo: 공간 === home.공간 ? `${공간} · 브랜드: 삼성` : 공간 }], `${공간} ${대수 ?? ''} → /quote/`);
+}
+assert.deepEqual(screen('install.units').chips, [['잘 모르겠어요', 'install.browse', '']]);
+for (const 브랜드 of ['삼성', lib.ANY_BRAND]) {
+  assert.deepEqual(screen('install.browse', { ...home, 브랜드, 대수: '모름' }).chips, [['설치 상품·가격 보기', shopHref(SITE_CONFIG.SHOP_INSTALL_PATH), ''],
+    ['견적 접수하기', '/quote/', { kind: '', units: '', memo: `${home.공간} · 브랜드: ${브랜드}` }]], `${브랜드}, 대수를 모르면 쇼핑몰 설치 상품 목록`);
+}
+// 세척 — 기종을 고르면 바로 가격과 예약. 대수·지역은 묻지 않는다. 값은 config 한 곳
+assert.equal(SITE_CONFIG.SHOP_CLEAN_PATH, '/shop_view/?idx=24');
+assert.deepEqual(Object.keys(ctx.nodes).filter((id) => id.startsWith('clean.')), ['clean.start', 'clean.price'], '세척 화면은 이 둘뿐');
+assert.deepEqual(screen('clean.start').chips.map((c) => c.slice(0, 2)), [...SITE_CONFIG.CLEAN_PRICES.map((c) => c.label), '잘 모르겠어요'].map((l) => [l, 'clean.price']));
+for (const c of SITE_CONFIG.CLEAN_PRICES) {
+  const s = screen('clean.price', { 기종: c.label });
+  assert.match(s.say, new RegExp(`^${c.label} 세척 ${won(c.price)}\n${c.unit ?? '1대'} 가격입니다\\.\n`), `${c.label}: 가격`);
+  assert.deepEqual(s.chips[0], ['날짜 골라 예약하기', shopHref(SITE_CONFIG.SHOP_CLEAN_PATH), ''], `${c.label}: 예약 버튼`);
+}
+for (const c of SITE_CONFIG.CLEAN_PRICES) assert.ok(screen('clean.price', { 기종: '' }).say.includes(`· ${c.label} ${won(c.price)}`), `기종을 모르면 전체 가격: ${c.label}`);
+// A/S — 고객이면 증상을 고르고 /quote/ 로, 아니면 제조사 번호와 세척. 누수는 전원 끄기가 첫 줄
+assert.deepEqual(screen('as.q1').chips.map((c) => c.slice(0, 2)), [['예', 'as.symptom'], ['아니오 · 모르겠음', 'as.nonclient']]);
+for (const o of ctx.nodes['as.symptom'].options) {
+  const s = screen(o.next, o.set);
+  assert.deepEqual(s.chips[0], ['A/S 접수하기', '/quote/', { kind: 'A/S', memo: `증상: ${o.label}` }], `${o.label} → /quote/`);
+}
+assert.ok(screen('as.leak').say.startsWith('먼저 전원을 꺼주세요.\n'), '누수 안내 첫 줄은 전원 끄기');
+assert.deepEqual(screen('as.nonclient').chips.map((c) => c[1]), ['tel:15883366', 'tel:15447777', 'as.othermaker', 'clean.start', '/quote/']);
+// 넘기는 구분은 접수 서버가 받는 글자 그대로거나 빈 값(손님이 고른다)
+const states = [{}, one, both, { ...home, 대수: '8대' }, { 공간: '상업공간·오피스' }, { 기종: '벽걸이' }, { 증상: '기타' }];
+for (const id of Object.keys(ctx.nodes)) for (const d of states) {
+  if (id === 'install.offer' && !chatOffers(C, d).length) continue;
+  const s = screen(id, d);
+  for (const [label, to, q] of s.chips) {
+    assert.ok(to && (/^(https:|tel:|\/quote\/$)/.test(to) || ctx.nodes[to]), `${id} '${label}': 갈 곳이 없다 (${to})`);
+    if (to === '/quote/') assert.ok(!q.kind || INTAKE_KINDS.includes(q.kind), `${id} '${label}': 모르는 구분 ${q.kind}`);
+    assert.doesNotMatch(label, /문의|상담|카톡/, `${id}: 없앤 창구 이름 '${label}'`);
+  }
+  assert.ok(s.chips.length, `${id}: 막다른 화면`);
+  for (const line of s.say.split('\n')) assert.ok([...line].length <= 25, `챗봇 한 줄 25자 초과(2-발화기준 §5): ${line}`);
+}
+// 상품 번호·쇼핑몰 주소가 비면 그 버튼만 빠지고 /quote/ 로 이어진다(죽은 링크·막다른 화면 금지)
+{
+  const hole = load({ SHOP_INSTALL_COMBOS: { ...C, 삼성: holes.삼성 } });
+  assert.equal(hole.nodes['install.units'].input.next(one), 'install.browse', '번호가 빈 구성 → 상품 목록');
+  assert.deepEqual(screen('install.offer', { ...both, 대수: '4대' }, hole).chips.map((c) => c[0]), ['상품 보러 가기', '회원가입하고 쿠폰 받기'], '번호가 빈 브랜드만 빠진다');
+  const closed = load({ SHOP_URL: '' });
+  assert.equal(closed.nodes['install.units'].input.next(one), 'install.browse', '쇼핑몰 주소가 비면 추천 없음');
+  for (const [id, d] of [['install.browse', one], ['clean.price', { 기종: '벽걸이' }]]) assert.equal(screen(id, d, closed).chips[0][1], '/quote/', `쇼핑몰 주소가 빔: ${id} → /quote/`);
+  assert.equal(screen('clean.price', {}, load({ SHOP_CLEAN_PATH: '' })).chips[0][1], '/quote/', '세척 상품 경로가 빔 → /quote/');
+}
+// 배선 — 고른 값은 주소가 아니라 sessionStorage 로, 보던 상품이 있는 주소는 /quote/ 로, 나머지 옛 주소는 새 흐름을 연다
+assert.match(chat, /linkChip\(opt\.label, '\/quote\/', !opt\.sub\);\s*a\.addEventListener\('click', \(\) => putQuote\(opt\.quote!\)\);/, '견적 접수 칩은 고른 값을 넘기고 /quote/ 로');
+assert.match(chat, /if \(link\?\.product\) \{\s*putQuote\(\{ kind: PRODUCT_KIND, product: link\.product \}\);\s*location\.replace\('\/quote\/'\);\s*\} else if \(link\) \{\s*open\(TREE_START\[link\.tree\] \?\? 'home'\);/, '?chat= 주소');
+const start = Object.fromEntries([.../const TREE_START[^{]*\{([^}]*)\}/.exec(chat)[1].matchAll(/(\w+): '([\w.]+)'/g)].map((m) => [m[1], m[2]]));
+assert.deepEqual(Object.keys(start).sort(), ['as', 'clean', 'etc', 'install'], '옛 주소 ?chat= 값');
+for (const [tree, id] of Object.entries(start)) assert.ok(ctx.nodes[id], `?chat=${tree} → 없는 화면 ${id}`);
+assert.ok(!/KAKAO|pf\.kakao|recordIntake|chat_intake|SITE_CONFIG\.PHONE|window\.open/.test(chat), '챗봇에 카카오·접수 전송·회사 전화·새 창이 없다');
+
+// 대수 — 실내기만 센다. 확정 대수(숫자만)는 수가 하나로 읽힐 때뿐, '이상'·어림·범위·모름·실외기 2대 이상은 추천하지 않는다(2026-12-10 챗봇 경로 점검)
 const pu = ctx.parseUnits;
-// 주 목록은 화면과 같은 값(설치 흐름·아파트·삼성을 고른 손님)으로 읽는다 — 브랜드를 안 넘기면 'LG4'가 삼성 4실로 읽혀 화면(상담)과 달랐다
-const inst = { 분류: '설치', ...home };
+// 주 목록은 화면과 같은 값(아파트·삼성을 고른 손님)으로 읽는다 — 브랜드를 안 넘기면 'LG4'가 삼성 4실로 읽혀 화면(상담)과 달랐다
+const inst = { ...home };
 assert.equal(ctx.nodes['install.units'].text, '실내기(천장 에어컨) 몇 대인가요?');
 for (const [raw, want] of [['4', '4'], ['4대', '4'], ['6대 이상', '6대 이상'], ['6대이상', '6대 이상'], ['7대 넘어요', '7대 이상'],
   ['실내기 4대 + 실외기 1대', '4'], ['실내기 6대 실외기 2대', '6대 · 실외기 2대'], ['실외기 2대', '실외기 2대'], ['실외기2대 실내기5대', '5대 · 실외기 2대'],
   ['잘 모름', '모름'], ['모르겠어요', '모름'], ['몰라요', '모름'], ['약 20대', '약 20'], ['10~20대', '10~20대'], ['없음', null], ['0', null]]) {
   assert.equal(pu(raw, inst), want, `대수 '${raw}'`);
 }
-for (const units of ['6대 이상', '모름', '6대 · 실외기 2대', '실외기 2대', '약 4', '3~5대']) assert.equal(go({ ...home, 대수: units }), 'install.place', `대수 '${units}' → 상담`);
 // 수가 확실할 때만 추천, 애매하면 손님 말 그대로 상담으로 — 지어낸 값('2~2대')·틀린 상품 대신(2026-12-10 운영 점검. 답 512개 + 새 답 524개를 운영 챗봇과 대어 봄)
 // ① 수 사이 잇는 말(~ - , / · x × * 또는·이나·에서·부터·내지·or)은 대수 아닌 수를 지우기 전에 본다 — '2~3층'·'3x2'는 상담
 // ② 대수가 아닌 수를 지운다: 평형·평대·㎡·m2·m²·way·웨이·방향·타입·베이·bay·개월·군데·식구·가족 앞의 수, 평·층·년·동·호·월·일·시·달·명·주가 붙은 수(띄어 쓰면
@@ -172,9 +257,9 @@ for (const units of ['6대 이상', '모름', '6대 · 실외기 2대', '실외�
 //    대·개 뒤가 다른 낱말이면('네 대면 상담요'·'네 대구요' — 네는 '예') 읽지 않는다. 붙여 쓴 '세대'·어림 수('한두 대'·'네 다섯 대')는 상담 — 다시 묻지 않는다
 // ⑦ (2026-12-11 네 번째 점검) 수가 맞는지·충분한지·해야 하는지 묻는 말('25평이면 2대인가요?'·'4대면 될까요'), 옮겨 달기, 이미 있는 실외기, 다른 호·동과 같이,
 //    수가 붙은 가게, 방 수 + 그 안의 방 이름, 이름 수와 다른 대수, 대수 뒤의 '방 이름 별도·따로'는 상담. 두 브랜드에 수가 따로 붙으면 상담(고른 브랜드로 바꾸는 말은 그 수).
-//    교체 설치를 고른 손님의 쓰던·노후된 말과 앞 글자에 붙은 ~('네~ 4대요')는 그 수. 주 목록은 화면과 같은 값(설치·아파트·삼성)으로 부른다
+//    교체 설치를 고른 손님의 쓰던·노후된 말과 앞 글자에 붙은 ~('네~ 4대요')는 그 수. 주 목록은 화면과 같은 값(아파트·삼성)으로 부른다
 // 어림(대략·대충·아마·얼추·남짓·거의·'한 3대'·'10여 대' — 대수 바로 옆일 때만)·'이상'은 카드에 '약 N대'·'N대 이상'. 입력칸은 40자 — 20자에서 잘려 '서재 1대'가 빠지던 것
-const uv = (raw) => ctx.unitValue(pu(raw, inst), '대');   // 입력 → 접수 카드·분기 값(입력칸 단위 '대')
+const uv = (raw) => ctx.unitValue(pu(raw, inst));   // 입력 → 분기와 /quote/ 에 넘기는 값
 // 어림말은 확정으로 팔지 않는다 — 카드에 '약 N대', 추천 없이 상담
 const approx = [['대략 4대', '약 4대'], ['대충 3대', '약 3대'], ['아마 4대', '약 4대'], ['얼추 4대', '약 4대'], ['4대 남짓', '약 4대'], ['4대 언저리', '약 4대'],
   ['한 3대', '약 3대'], ['거의 4대', '약 4대'], ['10여 대', '약 10대'], ['4대 설치 정도 생각 중', '약 4대'], ['한 4대 정도', '약 4대'],
@@ -397,185 +482,55 @@ for (const w of ['까지', '많아야', '안쪽', '이하', '미만', '빼', '�
   for (const raw of [`4대 ${w}`, `${w} 4대`, `4대${w}`]) assert.equal(pu(raw, inst), raw, `'${raw}' — '${w}'는 허용 낱말이 아니다`);
 }
 assert.equal(pu('짜리 4대', inst), '짜리 4대', "'짜리'는 대수 바로 뒤('4대짜리'·'4실짜리')일 때만");
-// 고른 브랜드와 다른 브랜드를 말하면 상담 — 삼성을 고르고 'LG로 4대'면 삼성 4실이 아니다. 같은 브랜드·'상담 후 결정'은 그 수
+// 고른 브랜드와 다른 브랜드를 말하면 상담 — 삼성을 고르고 'LG로 4대'면 삼성 4실이 아니다. 같은 브랜드·lib.ANY_BRAND은 그 수
 for (const [raw, 브랜드, want] of [['LG로 4대', '삼성', 'LG로 4대'], ['엘지 4대', '삼성', '엘지 4대'], ['휘센 4대', '삼성', '휘센 4대'], ['LG로 4대', 'LG', '4'],
-  ['삼성 4대', 'LG', '삼성 4대'], ['무풍 4대', 'LG', '무풍 4대'], ['비스포크 4대', 'LG', '비스포크 4대'], ['삼성 4대', '삼성', '4'], ['LG로 4대', '상담 후 결정', '4'],
+  ['삼성 4대', 'LG', '삼성 4대'], ['무풍 4대', 'LG', '무풍 4대'], ['비스포크 4대', 'LG', '비스포크 4대'], ['삼성 4대', '삼성', '4'], ['LG로 4대', lib.ANY_BRAND, '4'],
   ['LG4', '삼성', 'LG4'], ['LG4개', '삼성', 'LG4개'], ['LG4', 'LG', '4'], ['LG4개', 'LG', '4'],
   // 2026-12-11 네 번째 점검 — 고른 브랜드로 바꾸는 말·비교는 그 수, 두 브랜드에 수가 따로 붙으면(섞어 달기) 총이 있어도 상담
   ['기존 엘지 4대 삼성으로 교체', '삼성', '4'], ['기존 휘센 4대 삼성으로 바꿀게요', '삼성', '4'], ['삼성 4대 엘지랑 비교 중', '삼성', '4'], ['기존 삼성 4대 LG로 교체', 'LG', '4'],
   ['엘지 2대 삼성 2대 총 4대', '삼성', '엘지 2대 삼성 2대 총 4대'], ['삼성 2대 엘지 2대 총 4대', 'LG', '삼성 2대 엘지 2대 총 4대'], ['엘지 두 대 삼성 두 대', '삼성', '엘지 두 대 삼성 두 대'],
-  // 2026-12-11 다섯 번째 점검 — 고른 브랜드에서 다른 브랜드로 바꾸는 말, '상담 후 결정'이어도 두 브랜드에 수가 따로 붙으면 섞어 달기
+  // 2026-12-11 다섯 번째 점검 — 고른 브랜드에서 다른 브랜드로 바꾸는 말, lib.ANY_BRAND이어도 두 브랜드에 수가 따로 붙으면 섞어 달기
   ['삼성 4대 LG로 바꿀게요', '삼성', '삼성 4대 LG로 바꿀게요'], ['LG 4대 삼성으로 바꿀게요', 'LG', 'LG 4대 삼성으로 바꿀게요'], ['삼성으로 할지 LG로 할지 4대', '삼성', '삼성으로 할지 LG로 할지 4대'],
-  ['엘지 2대 삼성 2대 총 4대', '상담 후 결정', '엘지 2대 삼성 2대 총 4대'], ['삼성 두 대 엘지 두 대', '상담 후 결정', '삼성 두 대 엘지 두 대'], ['엘지 4대', '상담 후 결정', '4'],
+  ['엘지 2대 삼성 2대 총 4대', lib.ANY_BRAND, '엘지 2대 삼성 2대 총 4대'], ['삼성 두 대 엘지 두 대', lib.ANY_BRAND, '삼성 두 대 엘지 두 대'], ['엘지 4대', lib.ANY_BRAND, '4'],
   // 2026-12-11 여섯 번째 점검 — 우리말 기간의 때 두 번·부모님과 같이는 LG 를 골라도 상담
   ['이사 전에 2대 한 달 뒤', 'LG', '이사 전에 2대 한 달 뒤'], ['부모님이랑 4대', 'LG', '부모님이랑 4대']]) {
-  assert.equal(pu(raw, { 분류: '설치', 공간: ctx.HOME_SPACE, 브랜드 }), want, `${브랜드} 고르고 '${raw}'`);
+  assert.equal(pu(raw, { 공간: ctx.HOME_SPACE, 브랜드 }), want, `${브랜드} 고르고 '${raw}'`);
 }
-// 교체 설치를 고른 손님 — 쓰던·노후된·오래된 말은 바꿔 다는 말이다('노후된 4대' → 4). 신축·신규 설치를 고른 손님은 손님 말 그대로
-for (const [raw, 유형, want] of [['노후된 4대', '교체 설치', '4'], ['쓰던 4대', '교체 설치', '4'], ['10년 된 4대', '교체 설치', '4'], ['오래된 4대 있어요', '교체 설치', '4'],
-  ['노후된 4대', '신축·신규 설치', '노후된 4대'], ['쓰던 4대', '신축·신규 설치', '쓰던 4대'], ['노후된 4대', undefined, '노후된 4대'],
-  // 2026-12-11 다섯 번째 점검 — 교체 설치를 고른 손님의 고장·철거('고장나서 4대'·'철거하고 4대')와 이미 있는 대수('기존 4대 있는데')는 바꿔 다는 그 수. 철거만은 상담
-  ['고장나서 4대', '교체 설치', '4'], ['철거하고 4대', '교체 설치', '4'], ['기존 4대 있는데', '교체 설치', '4'], ['4대 철거만', '교체 설치', '4대 철거만'],
-  ['고장나서 4대', '신축·신규 설치', '고장나서 4대'], ['철거하고 4대', undefined, '철거하고 4대'], ['기존 4대 있는데', '신축·신규 설치', '기존 4대 있는데'],
-  // 이미 단 방('거실1 있고 방3')은 교체 설치여도 상담 — 있는 것을 바꾸는지 두고 새로 다는지 모른다
-  ['거실1 있고 방3', '교체 설치', '거실1 있고 방3'], ['거실 1대 있고 방 3대', '교체 설치', '거실 1대 있고 방 3대'],
-  // 2026-12-11 여섯 번째 점검 — 우리말 기간의 때 두 번·방 수와 따로 적은 대수는 교체 설치여도 같다
-  ['입주 전 2대 두 달 뒤', '교체 설치', '입주 전 2대 두 달 뒤'], ['방 4개 있는 집이라 4대요', '교체 설치', '4']]) {
-  assert.equal(pu(raw, { ...inst, 유형 }), want, `${유형 ?? '유형 없음'} 고르고 '${raw}'`);
+// 설치 유형(신축·교체)은 묻지 않는다(2026-12-22) — 쓰던·노후된·고장난·철거와 같이 적은 대수는 새로 다는 대수인지 몰라 손님 말 그대로
+for (const [raw, want] of [['노후된 4대'], ['쓰던 4대'], ['10년 된 4대'], ['오래된 4대 있어요'], ['고장나서 4대'], ['철거하고 4대'], ['기존 4대 있는데'], ['4대 철거만'],
+  ['거실1 있고 방3'], ['거실 1대 있고 방 3대'], ['입주 전 2대 두 달 뒤'], ['2대 세척해주세요'], ['벽걸이 2대'], ['방 4개 있는 집이라 4대요', '4'], ['고장난 4대 교체해주세요', '4']]) {
+  assert.equal(pu(raw, inst), want ?? raw, `'${raw}'`);
 }
-assert.equal(go({ ...home, 대수: ctx.unitValue(pu('LG로 4대', { 분류: '설치', ...home }), '대') }), 'install.place', "삼성 고르고 'LG로 4대' → 상담");
-// 세척 흐름 — 세척·청소·분해와 고른 기종은 남는 말로 받는다(설치 흐름에서는 상담)
-for (const [raw, 기종, want] of [['2대 세척해주세요', '벽걸이', '2'], ['벽걸이 2대', '벽걸이', '2'], ['분해 세척 3대요', '스탠드', '3'], ['스탠드 1대 벽걸이 2대', '벽걸이·스탠드', '스탠드 1대 벽걸이 2대'],
-  ['스탠드 2대', '벽걸이', '스탠드 2대'], ['천장형 4대 청소', '천장형·시스템', '4']]) {
-  assert.equal(pu(raw, { 분류: '세척', 기종 }), want, `세척(${기종}) '${raw}'`);
-}
-assert.match(chat, /const parsed = parseUnits\(raw, data\);/, '대수 칸은 지금까지 고른 값(브랜드·분류·기종)을 같이 넘긴다');
+assert.equal(go({ ...home, 대수: ctx.unitValue(pu('LG로 4대', home)) }), 'install.browse', "삼성 고르고 'LG로 4대' → 상품 목록");
+assert.match(chat, /const value = parseUnits\(raw, data\);/, '대수 칸은 지금까지 고른 값(브랜드)을 같이 넘긴다');
 assert.match(chat, /toast\(\/평\|㎡\|m2\|m²\|타입\/i\.test\(raw\) \? '평수 말고 에어컨\(실내기\) 대수를 적어 주세요\. 예: 4' : '에어컨\(실내기\) 대수만 숫자로 적어 주세요\. 예: 4'\)/,
   "다시 물을 때 — 넓이를 적은 손님에게만 '평수 말고', 그 밖('2층'·'0'·'네')은 대수만 숫자로");
 for (const raw of ['2층', '3F', '0대', '0']) assert.equal(pu(raw, inst), null, `'${raw}' → 다시 묻기(운영 챗봇은 '2층'·'3F'를 2실·3실로)`);
 assert.equal(pu('네', inst), null, "숫자도 우리말 대수도 없으면 다시 묻는다('네'는 대답)");
 assert.equal(pu('3F 빌라', inst), null, '층(3F)만 적으면 대수를 다시 묻는다 — 운영 챗봇은 3실');
 for (const raw of offered) assert.equal(go({ ...home, 대수: uv(raw) }), 'install.offer', `'${raw}' → 추천`);
-for (const raw of ['33평 4대 정도', '4 정도', '7 이상', '모르겠어요', '4대 실외기 2대', '실내 4 실외 2', '실외기는 2대', ...approx.map(([raw]) => raw), ...asTyped]) assert.equal(go({ ...home, 대수: uv(raw) }), 'install.place', `'${raw}' → 상담`);
-for (const id of ['install.units', 'clean.units']) assert.equal(ctx.nodes[id].input.max, 40, `${id}: 대수 칸 40자(위치 칸과 같게)`);
-assert.equal(uv('벽걸이2 스탠드1'), '벽걸이2 스탠드1', "세척 대수 '벽걸이2 스탠드1' — 카드에 손님 말 그대로('1대' 아님)");
-// 손님 말풍선은 입력 그대로 — 해석한 대수는 접수 카드(data)에만. 손님이 쓰지 않은 숫자를 손님 말로 보이지 않는다
+for (const raw of ['33평 4대 정도', '4 정도', '7 이상', '모르겠어요', '4대 실외기 2대', '실내 4 실외 2', '실외기는 2대', ...approx.map(([raw]) => raw), ...asTyped]) assert.notEqual(go({ ...home, 대수: uv(raw) }), 'install.offer', `'${raw}' → 상품 하나로 추천하지 않는다`);
+assert.equal(ctx.nodes['install.units'].input.max, 40, '대수 칸 40자');
+// 손님 말풍선은 입력 그대로 — 해석한 대수는 data 에만. 손님이 쓰지 않은 숫자를 손님 말로 보이지 않는다
 assert.match(chat, /handler\(value, raw\);/, '입력 원문을 같이 넘긴다');
-assert.match(chat, /data\[spec\.key\] = unitValue\(v, spec\.suffix\);\s*bubble\(raw, 'user'\);/, '말풍선 = 입력 그대로, 카드 = 해석한 값');
-// '잘 모르겠어요' — 설치는 추천 없이 위치(상담)로, 세척은 지역으로. 숫자를 적으면 이 선택지는 닫힌다(goto 의 optionGroup)
-const unsure = (id) => Array.from(ctx.nodes[id].options, (o) => [o.label, o.next, o.set.대수]);
-assert.deepEqual(unsure('install.units'), [['잘 모르겠어요', 'install.place', '모름']]);
-assert.deepEqual(unsure('clean.units'), [['잘 모르겠어요', 'clean.region', '모름']]);
+assert.match(chat, /data\[spec\.key\] = unitValue\(v\);\s*bubble\(raw, 'user'\);/, '말풍선 = 입력 그대로, 분기 = 해석한 값');
+// '잘 모르겠어요' — 추천 없이 상품 목록으로. 숫자를 적으면 이 선택지는 닫힌다(goto 의 optionGroup)
+assert.deepEqual(Array.from(ctx.nodes['install.units'].options, (o) => [o.label, o.next, o.set.대수]), [['잘 모르겠어요', 'install.browse', '모름']]);
 assert.match(chat, /if \(optionGroup\) settleGroup\(optionGroup\);/, '입력으로 답하면 같이 뜬 선택지를 닫는다');
-// 공간 — 빌라·오피스텔도 주거로. 위치 질문은 아파트(건물)명. 값은 lib 한 곳(챗봇이 불러 쓴다)
+// 주거 값은 lib 한 곳(챗봇이 불러 쓴다)
 assert.match(chat, /import \{[^}]*\bCHAT_HOME_SPACE as HOME_SPACE\b[^}]*\} from '\.\.\/lib\/install-combos\.ts';/, '챗봇이 주거 값을 lib 에서 불러 쓴다');
 assert.ok(!/const HOME_SPACE =/.test(chat), '챗봇 안에 주거 값을 따로 적지 않는다');
-assert.match(ctx.nodes['install.place'].text({ 공간: ctx.HOME_SPACE }), /아파트\(건물\)명/);
-// 상품에서 온 상담(?chat=install&model=…)은 추천을 건너뛴다
-ctx.askedProduct = '무풍 1Way (AR60F)';
-assert.equal(go(one), 'install.place', '상품에서 온 상담 → 추천 없이 상담');
-ctx.askedProduct = '';
-// 문의 제품은 그 문의에만 — 주소로 연 open 만 넘기고, 다른 길로 열거나 처음으로 가면 비운다
-assert.match(chat, /function open\(startNode = 'home', product = ''\) \{[\s\S]{0,200}?askedProduct = product;/);
-assert.match(chat, /function reset\(\) \{\s*data = \{\};\s*askedProduct = '';/);
-assert.match(chat, /open\(TREE_START\[link\.tree\] \?\? 'home', link\.product\);/);
-assert.equal(chat.match(/(?<!let )askedProduct = /g).length, 2, '문의 제품을 정하는 곳은 open·reset 둘뿐(선언 빼고)');
-// 상품이 없는 설치 구성(상업·공공·1대·7대 이상)의 접수 카드에는 '상품 보고 바로 예약하기'를 달지 않는다
-const nsp = (d) => ctx.noShopProduct({ 분류: '설치', 공간: ctx.HOME_SPACE, ...d });
-for (const units of ['4대', '2대', '6대', '6대 이상', '모름', '약 4', '3~8대', '6대 · 실외기 2대', '실외기 1대']) assert.equal(nsp({ 대수: units }), false, `주거 ${units}: 쇼핑몰 링크 둔다`);
-for (const units of ['1대', '7대', '7대 이상', '12대', '7~9대']) assert.equal(nsp({ 대수: units }), true, `주거 ${units}: 쇼핑몰 링크 숨김`);
-assert.equal(nsp({ 공간: '상업공간·오피스', 대수: '4대' }), true, '상업 공간: 숨김');
-assert.equal(nsp({ 공간: '관공서·공공시설', 대수: '4대' }), true, '공공시설: 숨김');
-assert.equal(ctx.noShopProduct({ 분류: '세척', 대수: '1대' }), false, '세척·AS 카드는 그대로');
-// 접수 카드 '상품 보고 바로 예약하기'가 여는 곳 — 늘 쇼핑몰 홈이던 것(2026-12-10 점검).
-// 설치는 고른 브랜드·대수의 상품, 세척은 세척 상품(24), A/S 는 버튼 없음, 브랜드 '상담 후 결정'·대수가 안 정해지면 홈
-const cta = (d) => ctx.shopCta(d);
-const shopHome = SITE_CONFIG.SHOP_URL;
-assert.equal(SITE_CONFIG.SHOP_CLEAN_PATH, '/shop_view/?idx=24');
-assert.equal(cta({ ...inst, 대수: '4대' }), shopHref(productPath(104)), '삼성 4대 → 삼성 4실 상품');
-assert.equal(cta({ ...inst, 브랜드: 'LG', 대수: '2대' }), shopHref(productPath(202)), 'LG 2대 → LG 2실 상품');
-for (const 대수 of ['모름', '약 4대', '3~5대', '6대 이상', '방마다 1대씩 4대']) assert.equal(cta({ ...inst, 대수 }), shopHome, `대수 '${대수}' → 쇼핑몰 홈`);
-assert.equal(cta({ ...inst, 브랜드: '상담 후 결정', 대수: '4대' }), shopHome, '상담 후 결정 → 쇼핑몰 홈');
-ctx.SITE_CONFIG.SHOP_INSTALL_COMBOS = { ...C, 삼성: holes.삼성 };   // 한 브랜드만 남아도 고르지 않았으면 홈
-assert.equal(cta({ ...inst, 브랜드: '상담 후 결정', 대수: '4대' }), shopHome, '상담 후 결정 + 한 브랜드만 상품 → 쇼핑몰 홈');
-assert.equal(cta({ ...inst, 대수: '4대' }), shopHome, '번호가 빈 구성 → 쇼핑몰 홈');
-ctx.SITE_CONFIG.SHOP_INSTALL_COMBOS = C;
-for (const d of [{ 공간: '상업공간·오피스', 대수: '4대' }, { 대수: '1대' }, { 대수: '7대' }]) assert.equal(cta({ ...inst, ...d }), '', `상품이 없는 설치 구성 ${JSON.stringify(d)} → 버튼 없음`);
-assert.equal(cta({ 분류: '세척', 기종: '벽걸이', 대수: '2대' }), shopHref(SITE_CONFIG.SHOP_CLEAN_PATH), '세척 → 세척 상품');
-assert.equal(cta({ 분류: '세척', 대수: '모름' }), shopHref(SITE_CONFIG.SHOP_CLEAN_PATH));
-assert.equal(cta({ 분류: 'AS', 증상: '기타' }), '', 'A/S → 버튼 없음');
-assert.equal(cta({}) + cta({ 분류: '기타', 대수: '4대' }), '', '설치·세척 밖 → 버튼 없음');
-ctx.askedProduct = '무풍 1Way (AR60F)';
-assert.equal(cta({ ...inst, 대수: '4대' }), shopHome, '상품 화면에서 온 상담(추천을 건너뜀) → 지금처럼 쇼핑몰 홈');
-ctx.askedProduct = '';
-ctx.SITE_CONFIG.SHOP_CLEAN_PATH = '';
-assert.equal(cta({ 분류: '세척', 대수: '2대' }), '', '세척 상품 경로가 비면 버튼 없음');
-ctx.SITE_CONFIG.SHOP_CLEAN_PATH = SITE_CONFIG.SHOP_CLEAN_PATH;
-ctx.SITE_CONFIG.SHOP_URL = '';
-assert.equal(cta({ ...inst, 대수: '4대' }) + cta({ 분류: '세척' }), '', '쇼핑몰 주소가 비면 버튼 없음');
-ctx.SITE_CONFIG.SHOP_URL = SITE_CONFIG.SHOP_URL;
-assert.equal(ctx.SHOP_CTA, '상품 보고 바로 예약하기');
-assert.match(chat, /const shop = shopCta\(data\);\s*if \(shop\) wrap\.appendChild\(ctaHref\(SHOP_CTA, shop, 'ghost'\)\);/, '접수 카드 버튼은 shopCta 가 고른 곳으로');
-// 말풍선이 가리키는 접수 버튼 이름 = 실제 버튼('카톡으로 접수하기') · 복사에 실패하면 실패라고 알린다
-assert.ok(!chat.includes('이 내용으로 접수하기'), '없는 버튼 이름을 가리킨다');
-assert.ok(ctx.COPY.as_general.includes('「카톡으로 접수하기」') && chat.includes("ctaButton('카톡으로 접수하기'"), '말풍선과 버튼 이름이 같다');
-const kakaoClick = chat.slice(chat.indexOf("ctaButton('카톡으로 접수하기'"), chat.indexOf("window.open(KAKAO, '_blank', 'noopener');\n      });"));
-assert.match(kakaoClick, /copyText\(text\)\.then\(\(ok\) => toast\(ok \? '복사되었습니다[^']*' : '복사에 실패했습니다[^']*'\)\)/, '카톡 접수: 복사 결과대로 알린다');
-
-// 세척 끝 화면 — 세척 상품이 있으면 접수 카드 대신 상품 버튼 하나(2026-12-12 대표). 접수 카드를 그리는 부분을 가짜 DOM 에서 실제로 돌린다
-// 세척+상품 있음: 카드·카톡·복사·저장 안내·자동 복사 없음, 상품 버튼이 primary · 세척+상품 없음 / 설치 / A/S·긴급: 카톡 접수가 주 버튼
-// 회사 전화 버튼은 어디에도 없다 — config.PHONE 이 있어도(2026-12-17 대표: 전화는 푸터·처리방침에만)
-{
-  const el = (tag) => ({ tag, children: [], dataset: {}, style: {}, className: '', textContent: '', href: '',
-    append(...k) { this.children.push(...k); }, appendChild(k) { this.children.push(k); return k; }, addEventListener() {}, remove() {}, select() {} });
-  const card = (d, { kakao = 'https://pf.kakao.com/x/chat', phone = '010-0000-0000', intake = '' } = {}) => {
-    const out = { log: el('log'), copies: 0, toasts: [], bubbles: [], events: [] };
-    const rc = { document: { createElement: el, body: el('body'), execCommand: () => true }, navigator: { clipboard: { writeText: async () => { out.copies++; } } },
-      window: { gtag: (...a) => out.events.push(a), open() {} }, log: out.log, data: d, askedProduct: '', KAKAO: kakao, PHONE: phone, INTAKE: intake,
-      shopCta: ctx.shopCta, shopOnly: ctx.shopOnly, SHOP_CTA: ctx.SHOP_CTA, newReceiptId: () => '261212-TEST', recordIntake() {},
-      toast: (m) => out.toasts.push(m), bubble: (m) => out.bubbles.push(m), scrollDown() {}, reset() {} };
-    vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  /* ---------- 접수카드'), chat.indexOf('  /* ---------- 기타 트리')))
-      + '\nrenderCard();', rc);
-    const flat = (n) => [n, ...n.children.flatMap(flat)];
-    const nodes = flat(out.log);
-    out.cards = nodes.filter((n) => n.className === 'chat__card').length;
-    out.notes = nodes.filter((n) => n.className === 'chat__card-note').length;
-    out.ctas = nodes.filter((n) => /chat__cta /.test(n.className)).map((n) => [n.textContent, n.className.replace('chat__cta chat__cta--', ''), n.href || '']);
-    return out;
-  };
-  const tick = () => new Promise((r) => setTimeout(r, 0));
-  const cleanShop = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
-  const wall2 = { 분류: '세척', 기종: '벽걸이', 대수: '2대', 지역: '인천 계양구' };
-  // 세척 + 상품 있음 (접수 주소가 있어도 번호·안내 없음)
-  let r = card(wall2, { intake: 'https://script.google.com/macros/s/x/exec' }); await tick();
-  assert.equal(r.cards, 0, '세척+상품: 접수 카드를 그리지 않는다');
-  assert.deepEqual(r.ctas, [['상품 보고 바로 예약하기', 'primary', cleanShop], ['처음으로', 'sub', '']], '세척+상품: 상품 버튼(primary) + 처음으로만');
-  assert.equal(r.notes + r.copies + r.toasts.length + r.bubbles.length, 0, '세척+상품: 저장 안내·자동 복사·토스트 없음');
-  assert.equal(JSON.stringify(r.events), JSON.stringify([['event', 'chat_intake', { inquiry_type: '세척' }]]), '세척+상품: chat_intake 는 그대로 보낸다');
-  const say = ctx.COPY.clean_end(wall2);
-  assert.equal(say.split('\n')[0], '이대로 예약하시면 됩니다.', '세척+상품 끝 말풍선 첫 줄은 예약');
-  assert.equal(say, ['이대로 예약하시면 됩니다.', '· 기종: 벽걸이', '· 대수: 2대', '· 지역: 인천 계양구', '사전에 말씀드리지 않은', '추가금은 없습니다.',
-    '아래 「상품 보고 바로 예약하기」에서', '금액을 보고 바로', '예약하실 수 있습니다.'].join('\n'), '세척+상품 끝 말풍선');
-  assert.ok(say.split('\n').every((l) => [...l].length <= 25), '말풍선 한 줄 25자 이하');
-  // 세척 + 상품 없음(세척 경로·쇼핑몰 주소가 빔): 지금 그대로
-  const before = ['이대로 접수하시면 됩니다.', '· 기종: 벽걸이', '· 대수: 2대', '· 지역: 인천 계양구', '확인 후 금액과 가능한 일정을', '안내드립니다.',
-    '사전에 말씀드리지 않은', '추가금은 없습니다.', '아래 「카톡으로 접수하기」를', '눌러야 전달됩니다.'].join('\n');
-  for (const k of ['SHOP_CLEAN_PATH', 'SHOP_URL']) {
-    ctx.SITE_CONFIG[k] = '';
-    r = card(wall2, { intake: 'https://script.google.com/macros/s/x/exec' }); await tick();
-    assert.equal(ctx.COPY.clean_end(wall2), before, `세척+${k} 빔: 말풍선 그대로`);
-    assert.equal(ctx.COPY.clean_end(wall2).split('\n')[0], '이대로 접수하시면 됩니다.', `세척+${k} 빔: 첫 줄은 접수 그대로`);
-    assert.equal(r.cards, 1, `세척+${k} 빔: 접수 카드 그대로`);
-    assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카톡으로 접수하기', 'primary'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], `세척+${k} 빔: 카톡·복사(상품·전화 버튼 없음)`);
-    assert.equal(r.notes, 1, `세척+${k} 빔: 저장 안내 그대로`);
-    assert.ok(r.copies === 1 && r.toasts.length === 1, `세척+${k} 빔: 자동 복사·토스트 그대로`);
-    ctx.SITE_CONFIG[k] = SITE_CONFIG[k];
-  }
-  // 설치(상품 있음): 접수 카드 + 카톡·복사 + 상품 버튼 ghost — 전화 없음
-  r = card({ ...inst, 대수: '4대', 지역: '성남시' }); await tick();
-  assert.equal(r.cards, 1, '설치: 접수 카드 그대로');
-  assert.deepEqual(r.ctas, [['카톡으로 접수하기', 'primary', ''], ['카드 다시 복사', 'sub', ''],
-    ['상품 보고 바로 예약하기', 'ghost', shopHref(productPath(104))], ['처음으로', 'sub', '']], '설치: 카톡·복사·상품(전화 없음)');
-  assert.ok(r.copies === 1 && r.toasts.length === 1, '설치: 자동 복사·토스트 그대로');
-  // A/S 긴급(누수): 카톡 접수가 주 버튼, 전화 우선 버튼 없음, 상품 버튼 없음
-  r = card({ 분류: 'AS', 증상: '누수', 긴급: '예', 지역: '성남시' }); await tick();
-  assert.equal(r.cards, 1, 'A/S: 접수 카드 그대로');
-  assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카톡으로 접수하기', 'primary'], ['카드 다시 복사', 'sub'], ['처음으로', 'sub']], 'A/S 긴급: 카톡 접수가 주 버튼(전화 없음)');
-  // 카카오 주소가 빔: 전화로 돌아가지 않고 복사 안내만
-  r = card({ 분류: 'AS', 증상: '누수', 긴급: '예', 지역: '성남시' }, { kakao: '' }); await tick();
-  assert.deepEqual(r.ctas.map((c) => c.slice(0, 2)), [['카드 다시 복사', 'sub'], ['처음으로', 'sub']], '카카오 빔: 복사·처음으로만(전화 없음)');
-  assert.ok(r.bubbles.length === 1 && /복사/.test(r.bubbles[0]) && !/전화/.test(r.bubbles[0]), '카카오 빔: 복사 안내 말풍선');
-  assert.ok(!/ctaTel|chat__cta[^\n]*tel:|PHONE/.test(chat), '챗봇에 회사 전화 버튼·PHONE 참조가 없다');
-  assert.ok(ctx.COPY.as_general.includes('「카톡으로 접수하기」'), 'A/S 말풍선 그대로');
-}
 
 // ── 화면(--dist): 빌드된 사례 페이지가 규칙대로 그려졌는지 ──────────
 // 카드 목록·순서 · 제목 · 배지·평형·'이 현장 실 수' · 7실 이상 줄 · 금액 0건 · 옛 문구 0건 · 자리(본문·사진·질문 뒤, 관련 안내 앞) · 쿠폰이 맨 끝
 // · 당부 한 줄(본문·기록 칩 줄 앞 1개, 카드 없으면 0개) · 브랜드·공간 표기가 규칙 값과 조금 다른 사례
-// · 견적 문의는 맨 아래 CtaBand 하나(사례 글 안에는 7실 이상 줄만) · 위쪽 줄은 단지 기록 칩만, 칩이 없으면 줄도 없다(2026-12-17 대표)
+// · 맨 아래 CtaBand 의 주 버튼은 하나 — 세척 사례는 세척 상품, 상업 공간은 /quote/, 나머지는 설치 상품(2026-12-22 대표). 사례 글 안에 채팅 접수 버튼·'견적 문의' 없음 · 위쪽 줄은 단지 기록 칩만, 칩이 없으면 줄도 없다(2026-12-17 대표)
 // · 사이트 전체 'tel:' — 회사 번호는 푸터·처리방침에만, 챗봇은 제조사 서비스센터 두 번호만(2026-12-17 대표)
 let pages = 0, priced = 0, couponLast = 0, chipPages = 0, telPages = 0;
-const notes = { two: 0, rest: 0 };   // 당부 쿠폰 말 — 2실 사례(없음) · 나머지(있음)
+const notes = { two: 0, rest: 0 };   // 당부 쿠폰 말 — 2실 사례 · 나머지(둘 다 있음)
+const bands = { clean: 0, quote: 0, install: 0 };
+// 시크릿 쿠폰 줄 — 그 현장 대수의 금액. 쿠폰이 없는 1대만 전체 안내 문장
+const couponLine = (u) => { const won = SITE_CONFIG.SECRET_COUPON_AMOUNTS[Math.min(u, 6)]; return won ? `${u > 6 ? '6대 이상' : `${u}대`} 설치 ${won}` : SITE_CONFIG.SECRET_COUPON_TEXT; };
 if (process.argv.includes('--dist')) {
   const dir = new URL('../dist/cases/', import.meta.url);
   assert.ok(existsSync(dir), 'dist/cases 가 없다 — 먼저 npm run build');
@@ -598,20 +553,23 @@ if (process.argv.includes('--dist')) {
     const hrefs = [...block.matchAll(/<a[^>]*class="case-price__card[^"]*"[^>]*href="([^"]*)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
     const here = (block.match(/class="case-price__here"[^>]*>이 현장 실 수</g) ?? []).length;
     const wantHere = wantCards.filter((r) => r.same).length;
-    const more = /data-chat-tree="install"[^>]*>\s*<span[^>]*>7실 이상/.test(block);
+    const more = /<a[^>]*class="case-price__row"[^>]*href="\/quote\/"[^>]*>\s*<span[^>]*>7실 이상/.test(block);
     const asks = [...html.matchAll(/<div class="case-detail__ask"[^>]*>([\s\S]*?)<\/div>/g)];
     const where = `cases/${id}`;
-    // 견적 문의 — 맨 아래 CtaBand 버튼 하나. 사례 글(<article>) 안에는 상품 카드 묶음의 '7실 이상' 줄만 남는다. 전화 칩·위쪽 견적 문의 버튼 없음
+    // 맨 아래 CtaBand — 주 버튼 하나. 사례 글(<article>) 안에는 채팅 접수 버튼·'견적 문의'·전화 칩이 없다
     const iArt = at('<article class="bd-section case-detail'), iBand = at('<section class="bd-section v2-cta');
     const art = iArt < 0 ? '' : html.slice(iArt, html.indexOf('</article>', iArt));
     const band = iBand < 0 ? '' : html.slice(iBand, html.indexOf('</section>', iBand));
     if (!art) fails.push(`${where}: 사례 글(<article class="bd-section case-detail">)을 못 찾았다`);
-    const artAsk = art.replace(/<button[^>]*class="case-price__row"[\s\S]*?<\/button>/g, '');
-    const artBtns = artAsk.match(/<[a-z]+[^>]*data-chat-tree[^>]*>/g) ?? [];
-    if (artBtns.length) fails.push(`${where}: 사례 글 안에 문의 버튼 ${artBtns.length}개 — 견적 문의는 맨 아래 CtaBand 하나뿐 (${artBtns[0].slice(0, 80)})`);
-    if (/견적 문의/.test(artAsk.replace(/<[^>]+>/g, ' '))) fails.push(`${where}: 사례 글 안에 '견적 문의' 글자가 있다(7실 이상 줄 밖)`);
+    const artBtns = art.match(/<[a-z]+[^>]*data-chat-tree[^>]*>/g) ?? [];
+    if (artBtns.length) fails.push(`${where}: 사례 글 안에 채팅 접수 버튼 ${artBtns.length}개 (${artBtns[0].slice(0, 80)})`);
+    if (/견적 문의/.test(art.replace(/<[^>]+>/g, ' '))) fails.push(`${where}: 사례 글 안에 '견적 문의' 글자가 있다`);
     if (art.includes('tel:')) fails.push(`${where}: 사례 글 안에 전화(tel:) 링크가 있다`);
-    if (iBand < 0 || iBand < iArt || (band.match(/data-chat-tree=/g) ?? []).length !== 1 || !/>견적 문의</.test(band)) fails.push(`${where}: 사례 글 뒤 CtaBand 의 '견적 문의' 버튼이 하나가 아니다`);
+    const kind = job === '세척' ? 'clean' : HOME_SPACES.has(space) ? 'install' : 'quote';
+    const go = { clean: shopHref(SITE_CONFIG.SHOP_CLEAN_PATH), install: shopHref(SITE_CONFIG.SHOP_INSTALL_PATH), quote: '/quote/' }[kind];
+    const mains = [...band.matchAll(/<a[^>]*class="bd-cta[^"]*"[^>]*href="([^"]*)"/g)].map((m) => m[1]);
+    if (iBand < 0 || iBand < iArt || mains.join() !== go || /data-chat-tree|<button/.test(band)) fails.push(`${where}: 사례 글 뒤 CtaBand 주 버튼이 ${mains.join(', ') || '없음'} (${job}·${space} 기대 ${go})`);
+    else bands[kind]++;
     if (band.includes('tel:') || band.includes('v2-cta__phone')) fails.push(`${where}: CtaBand 에 전화번호 줄이 있다`);
     // 위쪽 줄 — 단지 기록 칩 하나만. 칩이 없으면 줄(div)을 그리지 않는다
     const iChip = art.indexOf('class="case-detail__cta"');
@@ -661,6 +619,7 @@ if (process.argv.includes('--dist')) {
     const iLast = Math.max(block.lastIndexOf('class="case-price__card'), block.lastIndexOf('class="case-price__row"'));
     if (!coupon || !block.includes(`href="${coupon}" data-coupon="case"`)) fails.push(`${where}: 쿠폰 받기 링크(${coupon}, data-coupon="case")가 없다`);
     else if (!(iCoupon > iLast)) fails.push(`${where}: 쿠폰이 마지막 카드 뒤(맨 끝)에 있지 않다`);
+    else if (!block.slice(iCoupon).includes(`</strong>${couponLine(units)}</p>`)) fails.push(`${where}: 쿠폰 줄에 ${units}대 금액('${couponLine(units)}')이 없다`);
     else couponLast++;
     // 당부 한 줄 — 요약 표 아래, 단지 기록 칩 줄(있을 때)·본문 앞에 하나
     // 화면 글자를 줄 단위로 읽는다 — <br>·</p> 에서 끊고 태그를 뗀다. 기대: 두 줄 + 쿠폰 줄(있을 때 '시크릿 쿠폰'은 <strong>) 끝에 '맨 아래로 가기 ↓'
@@ -670,13 +629,13 @@ if (process.argv.includes('--dist')) {
     const gotAsk = askHtml.replace(/<br[^>]*>|<\/p>/g, '\n').replace(/<[^>]+>/g, '').split('\n').map((l) => l.trim()).filter(Boolean).join(' / ');
     if (asks.length !== 1) fails.push(`${where}: 당부 ${asks.length}개 (기대 1)`);
     else if (gotAsk !== wantAsk) fails.push(`${where}: 당부가 다르다 — '${gotAsk}' (기대 '${wantAsk}')`);
-    else if (note.coupon !== /<strong[^>]*>시크릿 쿠폰<\/strong>/.test(askHtml)) fails.push(`${where}: 당부 쿠폰 줄의 '시크릿 쿠폰' 강조(<strong>)가 ${note.coupon ? '없다' : '2실 사례에 있다'}`);
+    else if (note.coupon !== /<strong[^>]*>시크릿 쿠폰<\/strong>/.test(askHtml)) fails.push(`${where}: 당부 쿠폰 줄의 '시크릿 쿠폰' 강조(<strong>)가 없다`);
     else if (!/<a[^>]*class="case-detail__ask-go"[^>]*href="#case-price-title"/.test(askHtml) || !block.includes('id="case-price-title"')) fails.push(`${where}: '맨 아래로 가기'가 상품 카드 제목(#case-price-title)으로 가지 않는다`);
     else if (!(asks[0].index > at('class="case-detail__specs') && (at('class="case-detail__cta') < 0 || at('class="case-detail__cta') > asks[0].index) && at('class="case-detail__body') > asks[0].index)) fails.push(`${where}: 당부 한 줄이 요약 표 아래·기록 칩 줄·본문 앞에 있지 않다`);
-    // 당부의 쿠폰 말은 따로 한 번 더 — '이 현장 실 수'가 2실인 사례는 없이(2실 판매가가 시크릿 쿠폰 최소 주문 금액보다 낮다, 2026-12-10 대표),
-    // 나머지는 그대로. 위 기대 문장도 caseNote 로 만들어서, 그 규칙이 틀어지면 여기서 잡는다. 맨 끝 쿠폰 줄은 2실 사례에도 그대로 있다(위)
+    // 당부의 쿠폰 말은 따로 한 번 더 — 시크릿 쿠폰은 설치 2대부터 나오므로 2실 사례에도 있다(2026-12-22 대표).
+    // 위 기대 문장도 caseNote 로 만들어서, 그 규칙이 틀어지면 여기서 잡는다
     const two = wantCards.find((r) => r.same)?.n === MIN_ROOMS, ask = gotAsk;
-    if (two ? ask.includes('쿠폰') : !ask.includes('시크릿 쿠폰도 있습니다')) fails.push(`${where}: 당부 — ${two ? '2실 사례에 쿠폰 말이 있다' : "'시크릿 쿠폰도 있습니다'가 없다"} ('${ask}')`);
+    if (!ask.includes('시크릿 쿠폰도 있습니다')) fails.push(`${where}: 당부 — '시크릿 쿠폰도 있습니다'가 없다 ('${ask}')`);
     else notes[two ? 'two' : 'rest']++;
   }
   assert.ok(pages > 0, 'dist 에 사례 상세 화면이 없다');
@@ -723,7 +682,7 @@ if (process.argv.includes('--dist')) {
   if (centers.sort().join() !== '15447777,15883366') fails.push(`dist/_astro: 챗봇 'tel:' 번호가 서비스센터 두 개(삼성 1588-3366·LG 1544-7777)가 아니다 — ${centers.join(', ') || '없음'}`);
 }
 
-const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 상품 카드 ${priced}개(당부 쿠폰 말: 2실 ${notes.two}개 없음 · 나머지 ${notes.rest}개 있음, 쿠폰 줄 맨 끝 ${couponLast}개), 견적 문의는 CtaBand 하나(기록 칩 줄 ${chipPages}개 · 없음 ${pages - chipPages}개), 회사 전화 링크는 푸터·처리방침 ${telPages}곳만` : ''}`;
+const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 상품 카드 ${priced}개(당부 쿠폰 말: 2실 ${notes.two}개 · 나머지 ${notes.rest}개, 그 현장 대수의 쿠폰 금액이 맨 끝 ${couponLast}개), 끝 밴드 설치 ${bands.install} · 세척 ${bands.clean} · 상업용 ${bands.quote}개(기록 칩 줄 ${chipPages}개 · 없음 ${pages - chipPages}개), 회사 전화 링크는 푸터·처리방침 ${telPages}곳만` : ''}`;
 if (fails.length) {
   console.error(fails.slice(0, 30).map((f) => `  FAIL ${f}`).join('\n') + (fails.length > 30 ? `\n  … 외 ${fails.length - 30}건` : '') + `\n  (검사한 범위: ${scope})`);
   process.exit(1);

@@ -1,6 +1,6 @@
 ---
 // 공식 채널 모음 — 블로그·인스타 프로필 링크가 가리키는 한 장. 채널은 아래 배열 한 곳에서만 고친다.
-// 주소(href)가 빈 칸은 그리지 않는다(죽은 링크 금지). 카카오·쇼핑몰은 config 값을 그대로 읽는다(절대 규칙 2).
+// 주소(href)가 빈 칸은 그리지 않는다(죽은 링크 금지). 쇼핑몰은 config 값을 그대로 읽는다(절대 규칙 2).
 // 전화 문의 칸은 뺐다 — 전화는 푸터 사업자 정보와 처리방침에만(2026-12-17 대표).
 import Base from '../../layouts/Base.astro';
 import lockupSvg from '../../assets/logo/baramdaero-lockup-anim.svg?raw';
@@ -11,7 +11,7 @@ import instagramSvg from '../../assets/icons/instagram.svg?raw';
 const logo = lockupSvg.replace(/<animate[^>]*\/>/g, '');
 
 // 채널 로고 — koboyo.com 아이콘 검색에서 꺼냈다(2026-11-20). 사이트 안 채널은 Standard(Lucide 선 아이콘, ISC),
-// 외부 채널은 Tech 의 공식 로고. koboyo 에 없는 로고(네이버 블로그·카카오톡 채널·스마트스토어·쿠팡·당근)는 비워 두고 직접 그리지 않는다.
+// 외부 채널은 Tech 의 공식 로고. koboyo 에 없는 로고(네이버 블로그·스마트스토어·쿠팡·당근)는 비워 두고 직접 그리지 않는다.
 const lucide = (body: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 const ICON = {
@@ -28,7 +28,6 @@ const LINKS = [
   { label: '시공 사례', sub: '현장 기록 모아 보기', href: '/cases/', icon: ICON.images },
   { label: '상업용', sub: '사무실·매장·건물', href: '/commercial/', icon: ICON.building },
   { label: '스토어', sub: '예약·구매', href: SITE_CONFIG.SHOP_URL, icon: ICON.bag },
-  { label: '카카오톡 채널', sub: '', href: SITE_CONFIG.KAKAO_CHANNEL_URL, icon: '' },
   { label: '네이버 블로그', sub: '', href: '', icon: '' },
   { label: '인스타그램', sub: '', href: '', icon: ICON.instagram },
   { label: '스마트스토어', sub: '', href: '', icon: '' },
