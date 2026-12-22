@@ -4,7 +4,11 @@ import PageHero from '../../components/v2/PageHero.astro';
 import StoryRow from '../../components/v2/StoryRow.astro';
 import CtaBand from '../../components/v2/CtaBand.astro';
 import SpaceViewer from '../../components/v2/SpaceViewer.astro';
+import { SITE_CONFIG, shopHref } from '../../config.js';
 import Exploded from '../../components/v2/Exploded.astro';   // 2026-09-21 상업용 기종 분해 3D
+
+// 상업용 설치·정기 관리는 견적 접수(/quote/), 매장·사무실 세척은 세척 상품에서 바로 예약한다(2026-12-22 대표)
+const cleanHref = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
 
 const spaces = [
   { title: '매장·상가', detail: '출입구와 진열 공간, 실외기 설치 위치' },
@@ -12,23 +16,23 @@ const spaces = [
   { title: '대형빌딩', detail: '층별 공간 구성과 기존 설비, 건물 관리 조건' },
 ];
 // 관리하는 것 — 금액·주기 숫자는 넣지 않는다(확정 전). 세척 범위는 /care/ 의 기종별 3D 가 정본
-// 고장·증상의 AS 대상 문장은 챗봇 as_nonclient 와 같은 말이어야 한다 (scripts/check-commercial.mjs 가 검사)
+// 고장·증상의 AS 대상 문장은 챗봇의 AS 안내와 같은 말이어야 한다 (scripts/check-commercial.mjs 가 검사)
 const CARE = [
   { title: '정기 점검', body: '작동과 배수, 소음을 확인하고 점검 기록을 남깁니다.' },
-  { title: '분해세척', body: '영업시간을 피해 날을 잡고, 기종마다 정한 범위까지 분해해 씻습니다.' },
+  { title: '분해세척', body: '영업시간을 피해 일정을 정하고, 기종마다 정한 범위까지 분해해 씻습니다.' },
   { title: '필터', body: '쌓인 먼지를 털고 세척합니다.' },
   { title: '냉매·배관', body: '누설과 보온 상태를 확인합니다.' },
-  { title: '고장·증상', body: '증상을 먼저 듣고 필요한 작업을 정합니다. 바람대로에서 시공·관리를 받은 고객의 AS 안내입니다.' },
+  { title: '고장·증상', body: '증상을 확인하고 필요한 작업을 정합니다. 바람대로에서 시공·관리를 받은 고객의 AS 안내입니다.' },
 ];
 // 관리 범위 — 기본 + 옵션 산정 기준만. 고정가 약속 없음
 const PLAN = [
-  { title: '대수', body: '실내기와 실외기가 몇 대인지' },
-  { title: '사용 연차', body: '설치한 지 얼마나 됐는지' },
-  { title: '방문 주기', body: '공간을 쓰는 시간과 계절에 맞춰' },
+  { title: '대수', body: '실내기와 실외기가 몇 대인지 확인합니다.' },
+  { title: '사용 연차', body: '설치한 지 얼마나 됐는지 확인합니다.' },
+  { title: '방문 주기', body: '공간을 쓰는 시간과 계절에 맞춰 정합니다.' },
 ];
 const STEPS = [
-  { title: '상담', body: '공간 용도와 대수, 운영 시간을 듣습니다.' },
-  { title: '현장 확인', body: '천장과 실외기 자리, 기존 설비를 봅니다.' },
+  { title: '견적 접수', body: '공간 용도와 대수, 운영 시간을 확인합니다.' },
+  { title: '현장 확인', body: '천장과 실외기 자리, 기존 설비를 확인합니다.' },
   { title: '관리 계획', body: '실내기 자리와 관리 범위를 정리해 드립니다.' },
   { title: '작업', body: '정한 범위대로 점검·세척·설치를 합니다.' },
   { title: '기록 전달', body: '작업 사진과 점검 기록을 전달합니다.' },
@@ -47,11 +51,14 @@ const jsonLd = {
   <PageHero eyebrow="상업용">
     운영 중인 공간의 에어컨,<br />관리까지 맡습니다
     <Fragment slot="sub">정기 점검과 분해세척, 신규·교체 설치를 합니다.</Fragment>
-    <Fragment slot="extra"><button disabled aria-describedby="chat-unavailable" type="button" class="bd-cta bd-cta--ondark" data-chat-tree="menu">상담 종류 선택<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></button></Fragment>
+    <div slot="extra" class="commercial-buy">
+      <a class="bd-cta bd-cta--ondark" href="/quote/">상업용 견적 접수<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
+      {cleanHref && <a class="br-pill" href={cleanHref}>매장·사무실 세척 예약하기 <span aria-hidden="true">→</span></a>}
+    </div>
   </PageHero>
 
   {/* 2026-09-30 재기획: 유지보수 중심(예성이엔지 등 6곳 조사) + 히어로 상가·오피스 3D 로 공간 제안.
-      순서: 3D 공간 제안 → 관리 항목 → 관리 범위 → 공간 조건 → 신규·교체 설치 → 진행 절차 → 기종 속 구조 → 문의 */}
+      순서: 3D 공간 제안 → 관리 항목 → 관리 범위 → 공간 조건 → 신규·교체 설치 → 진행 절차 → 기종 속 구조 → 견적 접수 */}
   <SpaceViewer
     id="commercial-space"
     invite={['아래 건물을 눌러 보세요', '층마다 에어컨 자리와 천장 속 배관 경로를 확인할 수 있습니다']}
@@ -63,7 +70,7 @@ const jsonLd = {
 
   <section class="bd-section commercial-care" id="care" aria-labelledby="care-title">
     <div class="bd-container">
-      <h2 class="br-h br-reveal" id="care-title">관리하는 것</h2>
+      <h2 class="br-h br-reveal" id="care-title">관리 항목</h2>
       <dl class="commercial-care__list">
         {CARE.map((c) => (
           <div class="commercial-care__item br-reveal">
@@ -72,7 +79,7 @@ const jsonLd = {
           </div>
         ))}
       </dl>
-      <p class="commercial-care__note br-reveal">작업마다 사진을 남겨 전달합니다. 문의한 곳과 작업한 곳, 이후를 맡는 곳이 같습니다.</p>
+      <p class="commercial-care__note br-reveal">작업마다 사진을 남겨 전달합니다. 접수한 곳과 작업하는 곳, 이후를 맡는 곳이 같습니다.</p>
     </div>
   </section>
 
@@ -90,7 +97,7 @@ const jsonLd = {
 
   <section class="bd-section commercial-spaces" id="spaces" aria-labelledby="spaces-title">
     <div class="bd-container">
-      <h2 class="br-h br-reveal" id="spaces-title">공간마다<br />살펴볼 조건이 다릅니다</h2>
+      <h2 class="br-h br-reveal" id="spaces-title">공간마다<br />확인할 조건이 다릅니다</h2>
       <dl class="commercial-spaces__list">
         {spaces.map((space) => (
           <div class="commercial-spaces__item br-reveal">
@@ -108,7 +115,7 @@ const jsonLd = {
         <span class="br-eyebrow br-reveal">설치</span>
         <h2 class="br-h br-reveal" id="install-title">신규·교체 설치</h2>
         <p class="commercial-track__cta br-reveal">
-          <button type="button" class="br-pill" disabled aria-describedby="chat-unavailable" data-chat-tree="install">설치 상담 시작 <span aria-hidden="true">→</span></button>
+          <a class="br-pill" href="/quote/">상업용 견적 접수 <span aria-hidden="true">→</span></a>
         </p>
       </StoryRow>
     </div>
@@ -134,7 +141,7 @@ const jsonLd = {
     id="commercial-exploded"
     tone="mist"
     eyebrow=""
-    title={['4Way와 360(원형),', '속은 이렇게 생겼습니다']}
+    title={['4Way와 360(원형)', '내부 구조']}
     items={[
       { label: '4Way', file: 'samsung-4way-AC060CN4PBH1.html',
         caption: 'AC060CN4PBH1 · 부품 17개 · 분해 12단계' },
@@ -143,12 +150,15 @@ const jsonLd = {
     ]}
   />
 
-  <CtaBand chatTree="clean" buttonLabel="관리 상담 시작">
-    공간을 알려주세요<br />함께 시작하겠습니다
+  <CtaBand to="quote" button="상업용 견적 접수" also="clean" alsoButton="매장·사무실 세척 예약하기">
+    설치와 정기 관리는<br /><em>견적 접수</em>로 받습니다
+    <Fragment slot="sub">매장·사무실 세척은 기종과 날짜를 골라 바로 예약하실 수 있습니다.</Fragment>
   </CtaBand>
 </Base>
 
 <style>
+  .commercial-buy { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; }
+  .commercial-buy .br-pill { --pill-bg: rgba(255, 255, 255, 0.14); --pill-fg: #fff; }
   .commercial-care { background: var(--br-mist); }
   .commercial-care__list { display: grid; gap: 0 48px; margin-top: var(--head-gap); }
   .commercial-care__item { border-top: 1px solid var(--br-ink-sub); padding: 22px 0; }

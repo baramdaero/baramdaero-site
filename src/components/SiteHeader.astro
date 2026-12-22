@@ -108,10 +108,8 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
       </div>
     </nav>
     {/* 오른쪽 위 — 한 가지만 둔다.
-        쇼핑몰 주소가 비었으면 견적 문의(2026-09-30 대표: "시공문의·견적문의로 잘 유도되게"): 채팅창 첫 메뉴(설치 견적·세척 견적·A/S)를 연다 → 카카오톡 채널 상담.
-        채팅 스크립트가 켜기 전까지는 비활성.
-        쇼핑몰 주소가 있으면 로그인만(2026-10-12 박민혁: 로그인·견적 문의·예약·구매 셋이 나란하면 이상하다 — 견적 문의는 아래 채팅 버튼이 맡고,
-        예약·구매는 메뉴 '스토어'가 맡는다) */}
+        쇼핑몰 주소가 있으면 로그인만(2026-10-12 박민혁: 버튼 셋이 나란하면 이상하다 — 상품은 메뉴 '스토어'가 맡는다).
+        쇼핑몰 주소가 비었으면 견적·A/S 접수 */}
     <div class="bd-header__actions">
       {loginHref
         ? <>
@@ -122,7 +120,7 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
             {cartHref && <a href={cartHref} class="bd-header__tool bd-header__cart" rel="noopener" aria-label="장바구니" set:html={ICON_CART} />}
             {searchHref && <button type="button" class="bd-header__tool bd-header__search-btn" aria-label="상품 검색" aria-expanded="false" aria-controls="site-search" hidden set:html={ICON_SEARCH} />}
           </>
-        : <button type="button" class="bd-header__quote" data-chat-tree="menu" disabled aria-describedby="chat-unavailable">견적 문의</button>}
+        : <a href="/quote/" class="bd-header__quote">견적·A/S 접수</a>}
     </div>
   </div>
   {/* 상품 검색 줄 — 쇼핑몰 검색 폼과 같다(GET {쇼핑몰}/search?keyword=…). 돋보기가 열고, 닫혀 있는 동안은 초점이 못 들어간다(inert) */}
@@ -241,7 +239,7 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
   .bd-header__label--full { display: none; }
   .bd-header__actions { display: flex; align-items: center; gap: 8px; margin-left: 12px; flex: none; }
   .bd-header__quote {
-    min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; /* 문의 버튼 사각(2026-10-02) — 40px 높이라 한 단 작게 */
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; /* 문의 버튼 사각(2026-10-02) — 40px 높이라 한 단 작게 */
     background: var(--br-teal-deep); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
     transition: background-color var(--dur-color) ease, transform var(--dur-spring) var(--ease-spring);
   }
@@ -250,8 +248,6 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
   .bd-header__quote { position: relative; }
   .bd-header__quote::before { content: ''; position: absolute; inset: -2px 0; }
   .bd-header__quote:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
-  /* 로그인은 같은 모양의 링크 — 버튼과 달리 글자를 가운데로 맞춰 줘야 한다 */
-  .bd-header__login { display: inline-flex; align-items: center; }
   /* 쇼핑몰에서 로그인한 방문자(<html class="bd-member">)에게는 '로그인' 자리에 '마이페이지' 하나.
      마이페이지는 기본이 숨김이라 스크립트가 안 돌면 '로그인'이 남는다 */
   .bd-header__mypage { display: none; }
