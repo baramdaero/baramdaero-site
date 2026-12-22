@@ -56,10 +56,10 @@ assert.doesNotMatch(page, /AI로 만든 공간 예시입니다/);
 assert.doesNotMatch(home, /AI로 만든 공간 예시입니다/);
 assert.match(page, /매장·상가/);
 assert.match(page, /대형빌딩/);
-// AS 정책 문장 — 상업용 페이지와 챗봇 AS 트리가 같은 말을 해야 한다
-assert.match(page, /바람대로에서 시공·관리를 받은 고객의 AS 안내/);
+// A/S 정책 문장 — 상업용 페이지와 챗봇 A/S 트리가 같은 말을 해야 한다
+assert.match(page, /바람대로에서 시공·관리를 받은 고객의 A\/S 안내/);
 assert.ok(nodes['as.q1'].options.some((o) => o.next === 'as.nonclient'));
-assert.match(nodes['as.nonclient'].text, /AS는 바람대로 시공·관리 고객 대상/);
+assert.match(nodes['as.nonclient'].text, /A\/S는 바람대로 시공·관리 고객 대상/);
 // 본문 버튼 — 설치·정기 관리는 /quote/, 매장·사무실 세척은 세척 상품. 모두 링크라 스크립트가 없어도 된다. 채팅을 여는 버튼은 없다
 const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'));
 assert.ok(main.length > 1000, '<main> 을 찾는다');
