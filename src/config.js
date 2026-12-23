@@ -99,7 +99,7 @@ export const SITE_CONFIG = {
     { label: '설치 고객 혜택 · 최대 10만 원 · 받은 날부터 1년', text: '설치하면 {amount} 쿠폰', amount: '세척 50%', icon: 'ticket-percent', badge: '세척 50%' },
   ],
 
-  // 회원가입 쿠폰 안내 한 줄씩 — 설치 페이지 버튼 아래, 세척 페이지 가격표 아래. 둘 다 COUPON_PATH 로 간다(2026-12-22 쿠폰 기준).
+  // 회원가입 쿠폰 안내 한 줄씩 — 설치 페이지 버튼 아래, 세척 페이지 가격표 아래와 챗봇 세척 가격. 모두 COUPON_PATH 로 간다(2026-12-22 쿠폰 기준).
   COUPON_NOTE_INSTALL: '2대 이상 설치 5만 원 쿠폰',
   COUPON_NOTE_CLEAN: '회원가입하면 세척 10% 쿠폰을 바로 드립니다. 2대부터, 최대 10만 원',
 

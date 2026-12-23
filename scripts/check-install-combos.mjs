@@ -151,10 +151,10 @@ for (let n = MIN_ROOMS; n <= MAX_ROOMS; n++) for (const 브랜드 of ['삼성', 
   assert.doesNotMatch(s.say, /견적|최대/, `${브랜드} ${n}대: 살 수 있는 구성에는 견적 안내가 없다`);
   assert.ok(s.chips.every(([, to]) => to.startsWith(shopHref('/'))), `${브랜드} ${n}대: 단추는 쇼핑몰로만`);
 }
-assert.deepEqual(screen('install.offer', one).chips, [
-  ['상품 보러 가기', shopHref(productPath(104)), ''],
-  ['회원가입하고 쿠폰 받기', shopHref(SITE_CONFIG.SECRET_COUPON_PATH), 'chatbot'],
-], '추천 칩: 상품 → 쿠폰(GA 위치 chatbot). 견적 접수는 없다');
+// 쿠폰 단추 둘 — 설치 상품 화면은 시크릿 쿠폰, 세척·견적 화면은 회원 쿠폰팩. GA 위치는 모두 chatbot
+const SECRET = ['회원가입하고 쿠폰 받기', shopHref(SITE_CONFIG.SECRET_COUPON_PATH), 'chatbot'];
+const PACK = ['회원가입하고 쿠폰 받기', shopHref(SITE_CONFIG.COUPON_PATH), 'chatbot'];
+assert.deepEqual(screen('install.offer', one).chips, [['상품 보러 가기', shopHref(productPath(104)), ''], SECRET], '추천 칩: 상품 → 쿠폰(GA 위치 chatbot). 견적 접수는 없다');
 assert.deepEqual(screen('install.offer', both).chips.map((c) => c[0]), ['삼성 상품 보기', 'LG 상품 보기', '회원가입하고 쿠폰 받기'], '브랜드 미정 → 브랜드별 상품 칩');
 
 // ── 2026-12-22 대표: 챗봇은 접수하지 않는다. 상품으로 보내거나 고른 값을 /quote/ 로 넘긴다 ──
@@ -172,14 +172,17 @@ for (const [대수, want] of [['1대', 'install.quote'], ['7대', 'install.quote
   ['34평이면 몇 대 필요해요?', 'install.browse'], ['방마다 1대씩 4대', 'install.browse']]) assert.equal(go({ ...home, 대수 }), want, `주거 '${대수}' → ${want}`);
 for (const [공간, 대수, kind] of [['상업공간·오피스', undefined, '상업용 설치'], ['관공서·공공시설', undefined, '상업용 설치'], [home.공간, '8대', '설치 1대·7대 이상']]) {
   const q = screen('install.quote', { 공간, 브랜드: '삼성', 대수 });
-  assert.deepEqual(q.chips[0], ['견적 접수하기', '/quote/', { kind, units: 대수 ?? '', memo: 공간 === home.공간 ? `${공간} · 브랜드: 삼성` : 공간 }], `${공간} ${대수 ?? ''} → /quote/`);
+  assert.deepEqual(q.chips, [['견적 접수하기', '/quote/', { kind, units: 대수 ?? '', memo: 공간 === home.공간 ? `${공간} · 브랜드: 삼성` : 공간 }], PACK], `${공간} ${대수 ?? ''}: 견적 접수 → 쿠폰, 둘뿐`);
+  assert.doesNotMatch(q.say, /쿠폰|할인/, `${공간} ${대수 ?? ''}: 견적 금액에서 쿠폰이 빠진다고 읽힐 말이 없다`);
 }
 assert.deepEqual(screen('install.units').chips, [['잘 모르겠어요', 'install.browse', '']]);
-// 견적 접수는 붙이지 않는다(2026-12-22 대표). '6대 이상'처럼 하나로 못 읽은 답도 여기로 오므로 '처음으로'에서 첫 메뉴의 '7대 이상 견적 접수'로 간다
+// 견적 접수는 붙이지 않는다(2026-12-22 대표). '6대 이상'처럼 하나로 못 읽은 답도 여기로 오고, 7대 이상은 화면 맨 아래 '처음으로'에서 첫 메뉴의 견적 접수로 간다
 for (const 브랜드 of ['삼성', lib.ANY_BRAND]) for (const 대수 of ['모름', '6대 이상']) {
-  assert.deepEqual(screen('install.browse', { ...home, 브랜드, 대수 }).chips, [['설치 상품·가격 보기', shopHref(SITE_CONFIG.SHOP_INSTALL_PATH), ''],
-    ['처음으로', 'home', '']], `${브랜드} ${대수}: 쇼핑몰 설치 상품 목록과 처음으로, 둘뿐`);
+  const s = screen('install.browse', { ...home, 브랜드, 대수 });
+  assert.deepEqual(s.chips, [['설치 상품·가격 보기', shopHref(SITE_CONFIG.SHOP_INSTALL_PATH), ''], SECRET], `${브랜드} ${대수}: 쇼핑몰 설치 상품 목록 → 쿠폰, 둘뿐`);
+  assert.ok(s.say.endsWith(`\n바람대로 시크릿 쿠폰\n${SITE_CONFIG.SECRET_COUPON_TEXT}`), `${브랜드} ${대수}: 대수를 몰라 전체 쿠폰 문구를 config 에서 읽는다`);
 }
+assert.match(chat, /data-chat-reset>처음으로<\/button>/, "'처음으로' 칩을 뺀 화면은 맨 아래 '처음으로'로 돌아간다");
 // 세척 — 기종을 고르면 바로 가격과 예약. 대수·지역은 묻지 않는다. 값은 config 한 곳
 assert.equal(SITE_CONFIG.SHOP_CLEAN_PATH, '/shop_view/?idx=24');
 assert.deepEqual(Object.keys(ctx.nodes).filter((id) => id.startsWith('clean.')), ['clean.start', 'clean.price'], '세척 화면은 이 둘뿐');
@@ -187,7 +190,11 @@ assert.deepEqual(screen('clean.start').chips.map((c) => c.slice(0, 2)), [...SITE
 for (const c of SITE_CONFIG.CLEAN_PRICES) {
   const s = screen('clean.price', { 기종: c.label });
   assert.match(s.say, new RegExp(`^${c.label} 세척 ${won(c.price)}\n${c.unit ?? '1대'} 가격입니다\\.\n`), `${c.label}: 가격`);
-  assert.deepEqual(s.chips[0], ['날짜 골라 예약하기', shopHref(SITE_CONFIG.SHOP_CLEAN_PATH), ''], `${c.label}: 예약 버튼`);
+}
+for (const 기종 of [...SITE_CONFIG.CLEAN_PRICES.map((c) => c.label), '']) {
+  const s = screen('clean.price', { 기종 });
+  assert.deepEqual(s.chips, [['날짜 골라 예약하기', shopHref(SITE_CONFIG.SHOP_CLEAN_PATH), ''], PACK, ['다른 기종 보기', 'clean.start', '']], `세척 ${기종 || '모름'}: 예약 → 쿠폰 → 다른 기종`);
+  assert.ok(s.say.replace(/\n/g, ' ').endsWith(` ${SITE_CONFIG.COUPON_NOTE_CLEAN}`), `세척 ${기종 || '모름'}: 쿠폰 문구는 config 그대로(줄만 나눈다)`);
 }
 for (const c of SITE_CONFIG.CLEAN_PRICES) assert.ok(screen('clean.price', { 기종: '' }).say.includes(`· ${c.label} ${won(c.price)}`), `기종을 모르면 전체 가격: ${c.label}`);
 // A/S — 고객이면 증상을 고르고 /quote/ 로, 아니면 제조사 번호와 세척. 누수는 전원 끄기가 첫 줄
@@ -209,6 +216,8 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
     assert.doesNotMatch(label, /문의|상담|카톡/, `${id}: 없앤 창구 이름 '${label}'`);
   }
   assert.ok(s.chips.length, `${id}: 막다른 화면`);
+  // 쿠폰은 가격·상품·견적 화면에만(2026-12-23 대표) — A/S, 자주 묻는 질문, 첫 메뉴에는 없다
+  assert.equal(s.chips.filter((c) => c[2] === 'chatbot').length, ['install.offer', 'install.browse', 'install.quote', 'clean.price'].includes(id) ? 1 : 0, `${id}: 쿠폰 단추 수`);
   for (const line of s.say.split('\n')) assert.ok([...line].length <= 25, `챗봇 한 줄 25자 초과(2-발화기준 §5): ${line}`);
 }
 // 상품 번호·쇼핑몰 주소가 비면 그 버튼만 빠지고 /quote/ 로 이어진다(죽은 링크·막다른 화면 금지)
@@ -221,6 +230,14 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
   for (const [id, d] of [['install.browse', one], ['clean.price', { 기종: '벽걸이' }]]) assert.equal(screen(id, d, closed).chips[0][1], '/quote/', `쇼핑몰 주소가 빔: ${id} → /quote/`);
   assert.deepEqual(screen('install.browse', { ...home, 대수: '모름' }, closed).chips, [['견적 접수하기', '/quote/', { kind: '', units: '', memo: `${home.공간} · 브랜드: 삼성` }]], '쇼핑몰 주소가 비면 고른 값을 넘기는 견적 접수');
   assert.equal(screen('clean.price', {}, load({ SHOP_CLEAN_PATH: '' })).chips[0][1], '/quote/', '세척 상품 경로가 빔 → /quote/');
+  // 쿠폰 경로가 비면 단추와 말풍선이 같이 빠지고 나머지는 그대로다
+  const cases = [['install.offer', one, 'SECRET_COUPON_PATH'], ['install.browse', { ...home, 대수: '모름' }, 'SECRET_COUPON_PATH'], ['clean.price', { 기종: '벽걸이' }, 'COUPON_PATH'], ['install.quote', { ...home, 대수: '8대' }, 'COUPON_PATH']];
+  for (const [id, d, key] of cases) {
+    const s = screen(id, d, load({ [key]: '' }));
+    assert.deepEqual(s.chips, screen(id, d).chips.filter((c) => c[2] !== 'chatbot'), `${key} 가 빔: ${id} 의 쿠폰 단추만 빠진다`);
+    assert.doesNotMatch(s.say, /쿠폰/, `${key} 가 빔: ${id} 의 쿠폰 말풍선도 빠진다`);
+    if (id !== 'install.offer') assert.ok(!/쿠폰/.test(JSON.stringify(screen(id, d, closed))), `쇼핑몰 주소가 빔: ${id} 에 쿠폰이 없다`);
+  }
 }
 // 배선 — 고른 값은 주소가 아니라 sessionStorage 로, 보던 상품이 있는 주소는 /quote/ 로, 나머지 옛 주소는 새 흐름을 연다
 assert.match(chat, /linkChip\(opt\.label, '\/quote\/', !opt\.sub\);\s*a\.addEventListener\('click', \(\) => putQuote\(opt\.quote!\)\);/, '견적 접수 칩은 고른 값을 넘기고 /quote/ 로');
