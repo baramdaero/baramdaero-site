@@ -30,6 +30,7 @@ const cases = defineCollection({
       .default({ duration: '', scope: [] }),
     photos: z.array(z.object({ file: z.string(), caption: z.string().default('') })).default([]),
     note: z.string().default(''), // 현장 특이사항
+    extras: z.array(z.object({ key: z.string(), why: z.string() })).optional(), // 이 현장에 들어간 추가 작업 — key 는 config SHOP_EXTRAS
     tags: z.array(z.string()).default([]),
     related_articles: z.array(z.string()).default([]), // 블로그 글 id
     related_situations: z.array(z.string()).default([]), // situation slug
