@@ -70,6 +70,10 @@ function check(file, html, cfg) {
 
   for (const a of anchors(html)) if (a.href === '' || /undefined|null/.test(a.href ?? '')) fails.push(`${file}: 빈 주소 링크 — "${a.text}"`);
 
+  // 쿠폰 링크 — 설치 절차·세척 절차·쿠폰팩 세 주소로만 간다(2026-12-23). 꼬리표(?utm_…)는 # 앞에 있어야 절차 자리에 선다
+  const coupons = [cfg.SECRET_COUPON_PATH, cfg.SECRET_COUPON_CLEAN_PATH, cfg.COUPON_PATH].filter(Boolean).map((p) => shop + p);
+  for (const a of anchors(html)) if (/\/(secretcoupon|couponpack)\b/.test(a.href ?? '') && !coupons.includes(a.href.replace(/^([^?#]*)\?[^#]*/, '$1'))) fails.push(`${file}: 쿠폰 링크 '${a.text}' 가 ${a.href} 로 간다 (갈 수 있는 곳: ${coupons.join(', ')})`);
+
   for (const [where, list, myClass] of [['헤더', anchors(header), 'bd-header__mypage'], ['푸터', anchors(block(html, 'footer', 'bd-footer')), 'bd-footer__mypage']]) {
     const priceText = cfg.SHOP_URL ? storeText[where] : '가격';
     const price = list.filter((a) => a.text === priceText || a.text === priceText + priceText);   // 헤더는 짧은·긴 이름 두 벌
@@ -199,6 +203,12 @@ function checkCss(css, tools = false) {
   assert.equal(n(PS(U) + L + MH.replace('/shop_mypage', '/mypage'), PF(U) + L + MF, on, S), 1, '엉뚱한 마이페이지 주소를 못 잡는다');
   assert.equal(n(PS(U) + L + MH.replace(' bd-header__mypage', ''), PF(U) + L + MF, on, S), 1, '헤더 마이페이지의 기본 숨김 클래스 누락을 못 잡는다');
   assert.equal(n(PS(U) + L + MH, PF(U) + L + MF.replace(' class="bd-footer__mypage"', ''), on, S), 1, '푸터 마이페이지의 기본 숨김 클래스 누락을 못 잡는다');
+
+  // 쿠폰 링크 — 세 주소만, 꼬리표는 # 앞
+  const cp = { ...on, SECRET_COUPON_PATH: '/secretcoupon#guide', SECRET_COUPON_CLEAN_PATH: '/secretcoupon#clean-guide', COUPON_PATH: '/couponpack' };
+  const nc = (path) => n(PS(U) + L + MH, PF(U) + L + MF, cp, S, `<a href="${U}${path}">쿠폰</a>`);
+  for (const ok of ['/secretcoupon#guide', '/secretcoupon#clean-guide', '/couponpack', '/couponpack?utm_source=a&amp;utm_content=b', '/secretcoupon?utm_source=a&amp;utm_content=b#guide']) assert.equal(nc(ok), 0, `맞는 쿠폰 링크인데 걸렸다: ${ok}`);
+  for (const bad of ['/secretcoupon', '/secretcoupon#install', '/secretcoupon#guide?utm_source=a', '/couponpack#guide']) assert.equal(nc(bad), 1, `엉뚱한 쿠폰 링크를 못 잡는다: ${bad}`);
 
   // 쇼핑몰 도구(장바구니·돋보기·검색 줄)
   const T = (h) => PS(U) + L + MH + h;

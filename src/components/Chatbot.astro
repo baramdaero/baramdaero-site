@@ -567,8 +567,8 @@ const TEASER = [
   const offersFor = (d: Data): Offer[] =>
     chatOffers(SITE_CONFIG.SHOP_INSTALL_COMBOS, d).map((o) => ({ ...o, href: shopHref(productPath(o.idx)) })).filter((o) => o.href);
   // 비면 그 버튼이 빠진다(죽은 링크 금지)
-  const secretHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);   // 설치 쪽 세 화면
-  const packHref = shopHref(SITE_CONFIG.COUPON_PATH);            // 세척 가격 화면
+  const secretHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);              // 설치 쪽 세 화면 — 설치 절차
+  const secretCleanHref = shopHref(SITE_CONFIG.SECRET_COUPON_CLEAN_PATH);   // 세척 가격 화면 — 세척 절차
   const cleanHref = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
   const installHref = shopHref(SITE_CONFIG.SHOP_INSTALL_PATH);
   /** 상품으로 살 수 없어 견적으로 가는 설치 — 주거가 아닌 공간, 실내기 1대, 7대 이상, 실외기 2대 이상(상품은 모두 실외기 1대다).
@@ -608,10 +608,8 @@ const TEASER = [
         : L('기종별 가격입니다.', ...SITE_CONFIG.CLEAN_PRICES.map((x) => `· ${x.label} ${won(x.price)}`));
     },
     clean_book: L('상품에서 대수와 방문 날짜,', '시간대를 골라 예약하실 수 있습니다.'),
-    clean_go: '날짜 골라 예약하기',
-    clean_coupon_go: '회원가입하고 쿠폰 받기',
-    // 문구는 config 그대로, 한 줄 25자를 넘지 않게 줄만 나눈다
-    clean_coupon: () => SITE_CONFIG.COUPON_NOTE_CLEAN.replace('쿠폰을 ', '쿠폰을\n').replace('. ', '.\n'),
+    clean_go: '분해세척 예약',
+    clean_coupon: L('바람대로 시크릿 쿠폰', `${SITE_CONFIG.SECRET_COUPON_CLEAN_TEXT} · ${SITE_CONFIG.SECRET_COUPON_CLEAN_TERMS}`),
 
     /* --- A/S --- */
     as_q1: L('바람대로에서 시공 또는', '세척·관리를 받으셨나요?'),
@@ -714,10 +712,10 @@ const TEASER = [
       ],
     },
     'clean.price': {
-      text: [COPY.clean_price, ...(cleanHref ? [COPY.clean_book] : []), ...(packHref ? [COPY.clean_coupon] : [])],
+      text: [COPY.clean_price, ...(cleanHref ? [COPY.clean_book] : []), ...(secretCleanHref ? [COPY.clean_coupon] : [])],
       options: [
-        ...couponChip(COPY.clean_coupon_go, packHref, false),
-        { ...(cleanHref ? { label: COPY.clean_go, href: cleanHref } : { label: COPY.quote_go, quote: { kind: '상업용 관리·세척' } }), sub: !!packHref },
+        ...couponChip(SITE_CONFIG.SECRET_COUPON_CLEAN_CTA, secretCleanHref, false),
+        { ...(cleanHref ? { label: COPY.clean_go, href: cleanHref } : { label: COPY.quote_go, quote: { kind: '상업용 관리·세척' } }), sub: !!secretCleanHref },
         { label: '다른 기종 보기', next: 'clean.start', sub: true },
       ],
     },

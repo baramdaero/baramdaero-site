@@ -116,13 +116,28 @@ if (JSON.stringify(SITE_CONFIG.SHOP_INSTALL_BADGES) !== JSON.stringify(BADGES)) 
 if (!SITE_CONFIG.SECRET_COUPON_PATH?.startsWith('/') || !SITE_CONFIG.SECRET_COUPON_TEXT) fails.push('회원 쿠폰 안내: SECRET_COUPON_PATH·SECRET_COUPON_TEXT 가 비었다 — 사례 상품 카드 끝의 쿠폰 받기가 빠진다');
 // 시크릿 쿠폰 화면은 설치 절차를 먼저 보여 준다 — 그리로 가는 단추는 모두 이 이름이고, 이름은 config 한 곳에만 있다(2026-12-23 대표)
 const SECRET_CTA = '설치 절차 보고 쿠폰 받기';
+const chatSrc = () => readFileSync(new URL('../src/components/Chatbot.astro', import.meta.url), 'utf8');
 if (SITE_CONFIG.SECRET_COUPON_CTA !== SECRET_CTA) fails.push(`SECRET_COUPON_CTA '${SITE_CONFIG.SECRET_COUPON_CTA}' (기대 '${SECRET_CTA}')`);
+// 세척도 같다 — 세척 절차를 보고 받는다. 두 주소의 # 뒤는 쇼핑몰 쿠폰 화면의 설치 절차·세척 절차 자리다(2026-12-23)
+const CLEAN_CTA = '세척 절차 보고 쿠폰 받기';
+if (SITE_CONFIG.SECRET_COUPON_CLEAN_CTA !== CLEAN_CTA) fails.push(`SECRET_COUPON_CLEAN_CTA '${SITE_CONFIG.SECRET_COUPON_CLEAN_CTA}' (기대 '${CLEAN_CTA}')`);
+if (chatSrc().includes(CLEAN_CTA)) fails.push('Chatbot.astro: 세척 쿠폰 단추 이름은 config SECRET_COUPON_CLEAN_CTA 에서만 읽는다');
+assert.deepEqual([SITE_CONFIG.SECRET_COUPON_PATH, SITE_CONFIG.SECRET_COUPON_CLEAN_PATH, SITE_CONFIG.COUPON_PATH], ['/secretcoupon#guide', '/secretcoupon#clean-guide', '/couponpack'], '쿠폰 주소 셋');
+// 쿠폰 금액 — 대수별 값에서 나오는 숫자라 한쪽만 고치면 여기서 걸린다. 시크릿 쿠폰팩 합계 = 3~6대 넷 + 세척 최대 금액, 띠의 최대 금액 = 설치 최고 + 세척 10% + 설치 고객 세척 50%(각 최대 10만 원)
+{
+  const man = (t) => Number(/(\d+)만 원/.exec(t ?? '')?.[1]), A = SITE_CONFIG.SECRET_COUPON_AMOUNTS, clean = man(SITE_CONFIG.SECRET_COUPON_CLEAN_TERMS);
+  assert.deepEqual(Object.values(A).map(man), [25, 35, 40, 45, 50], '설치 대수별 시크릿 쿠폰(2~6대, 만 원) — 쇼핑몰과 같은 값');
+  assert.equal(man(SITE_CONFIG.SECRET_COUPON_TOTAL), man(A[3]) + man(A[4]) + man(A[5]) + man(A[6]) + clean, 'SECRET_COUPON_TOTAL 은 3~6대 쿠폰과 세척 쿠폰의 합');
+  for (const key of ['SECRET_COUPON_TEXT', 'COUPON_NOTE_INSTALL']) assert.ok(SITE_CONFIG[key].includes(`최대 ${A[6]}`), `${key}: 설치 쿠폰 최고액 ${A[6]}`);
+  const [join] = SITE_CONFIG.COUPON_SLIDES;
+  assert.deepEqual([man(join.amount), man(join.badge)], [man(A[6]) + clean + 10, man(A[6]) + clean + 10], '띠 첫 슬라이드의 합계 금액');
+}
 for (const f of ['components/Chatbot.astro', 'components/cases/ShopRooms.astro', 'pages/cases/[id].astro']) {
   const src = readFileSync(new URL(`../src/${encodeURIComponent(f).replaceAll('%2F', '/')}`, import.meta.url), 'utf8');
   if (!src.includes('SITE_CONFIG.SECRET_COUPON_CTA') || src.includes(SECRET_CTA)) fails.push(`src/${f}: 시크릿 쿠폰 단추 이름은 config SECRET_COUPON_CTA 에서만 읽는다`);
 }
 // 챗봇 배선 — 상태 머신 정의를 그대로 돌려(check-commercial.mjs 와 같은 방식) 대수 다음 분기와 추천 화면을 실제로 부른다
-const chat = readFileSync(new URL('../src/components/Chatbot.astro', import.meta.url), 'utf8');
+const chat = chatSrc();
 // 정규식 뒤돌아보기('(?<')는 iOS 16.4 전 사파리에서 챗봇 스크립트 전체를 멈춘다 — 빌드 없이 원문에서 먼저 본다(빌드본은 --dist 에서 한 번 더)
 assert.ok(!chat.includes('(?<'), "Chatbot.astro 에 정규식 '(?<' — iOS 16.4 전 사파리에서 챗봇이 통째로 멈춘다");
 assert.ok(!/(?:\|\||&&|\?\?)=/.test(chat), 'Chatbot.astro 에 논리 대입 연산자 — iOS 14 전 사파리에서 챗봇이 통째로 멈춘다(x = x || … 로)');
@@ -151,7 +166,7 @@ assert.equal(ctx.nodes['install.space'].options[0].set.공간, home.공간, '챗
 const go = (d) => ctx.nodes['install.units'].input.next(d);
 assert.equal(go({ ...home, 대수: '4대' }), 'install.offer', '아파트+삼성+4대 → 추천 화면');
 const one = { ...home, 대수: '4대' }, both = { ...home, 브랜드: lib.ANY_BRAND, 대수: '5대' };
-assert.match(screen('install.offer', one).say, /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n다배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n바람대로 시크릿 쿠폰\n4대 설치 20만 원$/, '추천 화면 전체 — 살 수 있는 구성이라 견적 접수 안내를 붙이지 않는다');
+assert.match(screen('install.offer', one).say, /^삼성 4실 · 4,000,000원\n실내기 4대 \+ 실외기 1대\n다배관 기준 · VAT·기본 설치 포함\n추가 작업·비용은 작업 전에 안내\n바람대로 시크릿 쿠폰\n4대 설치 40만 원$/, '추천 화면 전체 — 살 수 있는 구성이라 견적 접수 안내를 붙이지 않는다');
 assert.match(screen('install.offer', { ...home, 대수: '6대' }).say, /^삼성 6실 · 6,000,000원\n실내기 6대 \+ 실외기 1대\n단배관 기준 · /, '6실은 다배관 상품이 없어 단배관 기준');
 // 쿠폰은 고른 대수의 금액 — 2~6대가 다 있어야 하고, 단추는 상품과 쿠폰뿐이다(2026-12-22)
 for (let n = MIN_ROOMS; n <= MAX_ROOMS; n++) for (const 브랜드 of ['삼성', 'LG', lib.ANY_BRAND]) {
@@ -161,14 +176,14 @@ for (let n = MIN_ROOMS; n <= MAX_ROOMS; n++) for (const 브랜드 of ['삼성', 
   assert.doesNotMatch(s.say, /견적|최대/, `${브랜드} ${n}대: 살 수 있는 구성에는 견적 안내가 없다`);
   assert.ok(s.chips.every(([, to]) => to.startsWith(shopHref('/'))), `${브랜드} ${n}대: 단추는 쇼핑몰로만`);
 }
-// 쿠폰 단추 둘 — 설치 쪽 세 화면(상품·상품 목록·견적)은 시크릿 쿠폰, 세척 가격은 회원 쿠폰팩. GA 위치는 모두 chatbot
+// 쿠폰 단추 둘 다 시크릿 쿠폰이다 — 설치 쪽 세 화면(상품·상품 목록·견적)은 설치 절차로, 세척 가격은 세척 절차로. GA 위치는 모두 chatbot
 const SECRET = [SECRET_CTA, shopHref(SITE_CONFIG.SECRET_COUPON_PATH), 'chatbot'];
-const PACK = ['회원가입하고 쿠폰 받기', shopHref(SITE_CONFIG.COUPON_PATH), 'chatbot'];
+const CLEAN = [CLEAN_CTA, shopHref(SITE_CONFIG.SECRET_COUPON_CLEAN_PATH), 'chatbot'];
 // 상품으로 가는 세 화면(설치 상품·상품 목록·세척 가격)은 쿠폰이 먼저다 — 회원가입을 하고 상품으로 가게(2026-12-23)
 assert.deepEqual(screen('install.offer', one).chips, [SECRET, ['상품 보러 가기', shopHref(productPath(104)), '']], '추천 칩: 쿠폰(GA 위치 chatbot) → 상품. 견적 접수는 없다');
 assert.deepEqual(screen('install.offer', both).chips.map((c) => c[0]), [SECRET_CTA, '삼성 상품 보기', 'LG 상품 보기'], '브랜드 미정 → 쿠폰 다음에 브랜드별 상품 칩');
 for (const [id, d, want] of [['install.offer', one, SECRET_CTA], ['install.offer', both, SECRET_CTA], ['install.browse', { ...home, 대수: '모름' }, SECRET_CTA],
-  ['install.quote', { ...home, 대수: '8대' }, '견적 접수하기'], ['clean.price', { 기종: '벽걸이' }, '회원가입하고 쿠폰 받기']]) assert.equal(filled(id, d), want, `${id}: 채운 칩은 '${want}' 하나`);
+  ['install.quote', { ...home, 대수: '8대' }, '견적 접수하기'], ['clean.price', { 기종: '벽걸이' }, CLEAN_CTA]]) assert.equal(filled(id, d), want, `${id}: 채운 칩은 '${want}' 하나`);
 
 // ── 2026-12-22 대표: 챗봇은 접수하지 않는다. 상품으로 보내거나 고른 값을 /quote/ 로 넘긴다 ──
 const { INTAKE_KINDS } = await import('data:text/javascript,' + encodeURIComponent(
@@ -206,8 +221,9 @@ for (const c of SITE_CONFIG.CLEAN_PRICES) {
 }
 for (const 기종 of [...SITE_CONFIG.CLEAN_PRICES.map((c) => c.label), '']) {
   const s = screen('clean.price', { 기종 });
-  assert.deepEqual(s.chips, [PACK, ['날짜 골라 예약하기', shopHref(SITE_CONFIG.SHOP_CLEAN_PATH), ''], ['다른 기종 보기', 'clean.start', '']], `세척 ${기종 || '모름'}: 쿠폰 → 예약 → 다른 기종`);
-  assert.ok(s.say.replace(/\n/g, ' ').endsWith(` ${SITE_CONFIG.COUPON_NOTE_CLEAN}`), `세척 ${기종 || '모름'}: 쿠폰 문구는 config 그대로(줄만 나눈다)`);
+  assert.deepEqual(s.chips, [CLEAN, ['분해세척 예약', shopHref(SITE_CONFIG.SHOP_CLEAN_PATH), ''], ['다른 기종 보기', 'clean.start', '']], `세척 ${기종 || '모름'}: 쿠폰 → 예약 → 다른 기종`);
+  assert.ok(s.say.endsWith(`\n바람대로 시크릿 쿠폰\n${SITE_CONFIG.SECRET_COUPON_CLEAN_TEXT} · ${SITE_CONFIG.SECRET_COUPON_CLEAN_TERMS}`), `세척 ${기종 || '모름'}: 쿠폰 할인과 조건은 config 그대로`);
+  assert.doesNotMatch(s.say, /회원가입/, `세척 ${기종 || '모름'}: 가입만 하면 10% 라고 읽힐 말이 없다`);
 }
 for (const c of SITE_CONFIG.CLEAN_PRICES) assert.ok(screen('clean.price', { 기종: '' }).say.includes(`· ${c.label} ${won(c.price)}`), `기종을 모르면 전체 가격: ${c.label}`);
 // A/S — 고객이면 증상을 고르고 /quote/ 로, 아니면 제조사 번호와 세척. 누수는 전원 끄기가 첫 줄
@@ -242,9 +258,9 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
   assert.equal(closed.nodes['install.units'].input.next(one), 'install.browse', '쇼핑몰 주소가 비면 추천 없음');
   for (const [id, d] of [['install.browse', one], ['clean.price', { 기종: '벽걸이' }]]) assert.equal(screen(id, d, closed).chips[0][1], '/quote/', `쇼핑몰 주소가 빔: ${id} → /quote/`);
   assert.deepEqual(screen('install.browse', { ...home, 대수: '모름' }, closed).chips, [['견적 접수하기', '/quote/', { kind: '', units: '', memo: `${home.공간} · 브랜드: 삼성` }]], '쇼핑몰 주소가 비면 고른 값을 넘기는 견적 접수');
-  assert.deepEqual(screen('clean.price', {}, load({ SHOP_CLEAN_PATH: '' })).chips.map((c) => c.slice(0, 2)), [PACK.slice(0, 2), ['견적 접수하기', '/quote/'], ['다른 기종 보기', 'clean.start']], '세척 상품 경로가 빔 → 예약 자리에 /quote/');
+  assert.deepEqual(screen('clean.price', {}, load({ SHOP_CLEAN_PATH: '' })).chips.map((c) => c.slice(0, 2)), [CLEAN.slice(0, 2), ['견적 접수하기', '/quote/'], ['다른 기종 보기', 'clean.start']], '세척 상품 경로가 빔 → 예약 자리에 /quote/');
   // 쿠폰 경로가 비면 단추와 말풍선이 같이 빠지고 나머지는 그대로다
-  const cases = [['install.offer', one, 'SECRET_COUPON_PATH'], ['install.browse', { ...home, 대수: '모름' }, 'SECRET_COUPON_PATH'], ['clean.price', { 기종: '벽걸이' }, 'COUPON_PATH'], ['install.quote', { ...home, 대수: '8대' }, 'SECRET_COUPON_PATH']];
+  const cases = [['install.offer', one, 'SECRET_COUPON_PATH'], ['install.browse', { ...home, 대수: '모름' }, 'SECRET_COUPON_PATH'], ['clean.price', { 기종: '벽걸이' }, 'SECRET_COUPON_CLEAN_PATH'], ['install.quote', { ...home, 대수: '8대' }, 'SECRET_COUPON_PATH']];
   for (const [id, d, key] of cases) {
     const s = screen(id, d, load({ [key]: '' }));
     assert.deepEqual(s.chips, screen(id, d).chips.filter((c) => c[2] !== 'chatbot'), `${key} 가 빔: ${id} 의 쿠폰 단추만 빠진다`);
@@ -559,7 +575,7 @@ assert.ok(!/const HOME_SPACE =/.test(chat), '챗봇 안에 주거 값을 따로 
 // · 당부 한 줄(본문·기록 칩 줄 앞 1개, 카드 없으면 0개) · 브랜드·공간 표기가 규칙 값과 조금 다른 사례
 // · 맨 아래 CtaBand 의 주 버튼은 하나 — 세척 사례는 세척 상품, 상업 공간은 /quote/, 나머지는 설치 상품(2026-12-22 대표). 사례 글 안에 채팅 접수 버튼·'견적 문의' 없음 · 위쪽 줄은 단지 기록 칩만, 칩이 없으면 줄도 없다(2026-12-17 대표)
 // · 사이트 전체 'tel:' — 회사 번호는 푸터·처리방침에만, 챗봇은 제조사 서비스센터 두 번호만(2026-12-17 대표)
-let pages = 0, priced = 0, couponLast = 0, chipPages = 0, telPages = 0, roomCoupons = 0;
+let pages = 0, priced = 0, couponLast = 0, chipPages = 0, telPages = 0, spotCoupons = 0;
 const notes = { two: 0, rest: 0 };   // 당부 쿠폰 말 — 2실 사례 · 나머지(둘 다 있음)
 const bands = { clean: 0, quote: 0, install: 0 };
 // 시크릿 쿠폰 줄 — 그 현장 대수의 금액. 쿠폰이 없는 1대만 전체 안내 문장
@@ -638,7 +654,7 @@ if (process.argv.includes('--dist')) {
       if (!inner.includes(`>${SITE_CONFIG.SHOP_INSTALL_SIZES[n]}평형</span>`) || !inner.includes('>실외기 1대</span>')) fails.push(`${where}: ${n}실 카드 평형 줄이 '${SITE_CONFIG.SHOP_INSTALL_SIZES[n]}평형 · 실외기 1대' 가 아니다`);
       if (inner.includes('class="case-price__here"') !== (n === units)) fails.push(`${where}: ${n}실 카드의 '이 현장 실 수' 표시가 대수(${units}대)와 맞지 않다`);
     }
-    // 금액 — 카드에는 적지 않는다(맨 끝 쿠폰 줄의 '최대 30만 원'은 쿠폰 안내라 뺀다). 옛 가격표의 기준·다배관 문장도 없어야 한다
+    // 금액 — 카드에는 적지 않는다(맨 끝 쿠폰 줄의 금액은 쿠폰 안내라 뺀다). 옛 가격표의 기준·다배관 문장도 없어야 한다
     const iCoupon = block.indexOf('class="case-price__coupon"');
     const cardsText = (iCoupon < 0 ? block : block.slice(0, iCoupon)).replace(/<[^>]+>/g, ' ');
     if (/\d[\d,]*\s*(?:만\s*)?원/.test(cardsText)) fails.push(`${where}: 상품 카드 묶음에 금액이 있다 (${cardsText.match(/\d[\d,]*\s*(?:만\s*)?원/)[0]})`);
@@ -683,13 +699,23 @@ if (process.argv.includes('--dist')) {
     }
   }
   if (inline.length) fails.push(`dist HTML ${inline.length}개의 인라인 <script>에 정규식 '(?<' (예: ${inline.slice(0, 3).join(', ')}) — iOS 16.4 전 사파리에서 그 스크립트가 멈춘다`);
-  // 시크릿 쿠폰으로 가는 링크 — 어느 화면이든 이름은 하나. 사례 첫 화면·동네 지도(ShopRooms)에는 반드시 있다
+  // 시크릿 쿠폰으로 가는 링크 — 이름은 '설치 절차 보고 쿠폰 받기' 하나이고, 금액을 같이 적기로 한 아래 자리만 다르다. 네 자리에는 반드시 하나씩 있다(2026-12-23)
+  const cleanCoupon = shopHref(SITE_CONFIG.SECRET_COUPON_CLEAN_PATH);
+  const spots = [
+    [/^cases\/index\.html$/, coupon, SECRET_CTA],
+    [/^install\/index\.html$/, coupon, SITE_CONFIG.COUPON_NOTE_INSTALL],
+    [/^care\/index\.html$/, cleanCoupon, SITE_CONFIG.COUPON_NOTE_CLEAN],
+    [/^blog\/[^/]+\/index\.html$/, coupon, `바람대로 콘텐츠를 보고 오신 분들을 위한 ${SITE_CONFIG.SECRET_COUPON_TOTAL} 쿠폰팩 쿠폰 받기`],
+  ];
   for (const f of readdirSync(dist, { recursive: true }).filter((f) => f.endsWith('.html'))) {
-    const where = f.split(sep).join('/');
-    const names = [...readFileSync(new URL(where.split('/').map(encodeURIComponent).join('/'), dist), 'utf8').matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)]
-      .filter(([, attrs]) => attrs.includes(`href="${coupon}"`)).map(([, , body]) => body.replace(/<[^>]+>/g, '').replace('→', '').trim());
-    if (names.some((t) => t !== SECRET_CTA)) fails.push(`dist/${where}: 시크릿 쿠폰 단추 이름 '${names.join("', '")}' (기대 '${SECRET_CTA}')`);
-    if (/^cases\/(?:map\/[^/]+\/)?index\.html$/.test(where)) { if (names.length !== 1) fails.push(`dist/${where}: 시크릿 쿠폰 단추 ${names.length}개 (기대 1)`); else roomCoupons++; }
+    const where = f.split(sep).join('/'), html = readFileSync(new URL(where.split('/').map(encodeURIComponent).join('/'), dist), 'utf8');
+    if (html.includes('<title>Redirecting to:')) continue;
+    const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]*\/secretcoupon[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]   // 꼬리표(?utm_…)는 떼고 본다
+      .map(([, href, body]) => `${href.replace(/^([^?#]*)\?[^#]*/, '$1')} ${body.replace(/<[^>]+>/g, ' ').replace('→', '').replace(/\s+/g, ' ').trim()}`);
+    const spot = spots.find(([re]) => re.test(where));
+    const want = spot ? `${spot[1]} ${spot[2]}` : `${coupon} ${SECRET_CTA}`;
+    if (links.some((l) => l !== want)) fails.push(`dist/${where}: 시크릿 쿠폰 링크 '${links.join("', '")}' (기대 '${want}')`);
+    if (spot) { if (links.length !== 1) fails.push(`dist/${where}: 시크릿 쿠폰 링크 ${links.length}개 (기대 1)`); else spotCoupons++; }
   }
   // 'tel:' — 회사 번호 링크는 푸터(<footer>)·처리방침(/privacy/)에만. 그 밖에 남는 건 Base 의 phone_click 집계 한 줄(indexOf('tel:'))뿐
   const company = SITE_CONFIG.PHONE.replace(/\D/g, '');
@@ -723,7 +749,7 @@ if (process.argv.includes('--dist')) {
   if (centers.sort().join() !== '15447777,15883366') fails.push(`dist/_astro: 챗봇 'tel:' 번호가 서비스센터 두 개(삼성 1588-3366·LG 1544-7777)가 아니다 — ${centers.join(', ') || '없음'}`);
 }
 
-const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 상품 카드 ${priced}개(당부 쿠폰 말: 2실 ${notes.two}개 · 나머지 ${notes.rest}개, 그 현장 대수의 쿠폰 금액이 맨 끝 ${couponLast}개), 사례 첫 화면·동네 지도 쿠폰 단추 ${roomCoupons}개, 끝 밴드 설치 ${bands.install} · 세척 ${bands.clean} · 상업용 ${bands.quote}개(기록 칩 줄 ${chipPages}개 · 없음 ${pages - chipPages}개), 회사 전화 링크는 푸터·처리방침 ${telPages}곳만` : ''}`;
+const scope = `규칙·값·챗봇 배선${pages ? ` — 사례 화면 ${pages}개 중 상품 카드 ${priced}개(당부 쿠폰 말: 2실 ${notes.two}개 · 나머지 ${notes.rest}개, 그 현장 대수의 쿠폰 금액이 맨 끝 ${couponLast}개), 사례 첫 화면·설치·세척·가이드 쿠폰 링크 ${spotCoupons}개, 끝 밴드 설치 ${bands.install} · 세척 ${bands.clean} · 상업용 ${bands.quote}개(기록 칩 줄 ${chipPages}개 · 없음 ${pages - chipPages}개), 회사 전화 링크는 푸터·처리방침 ${telPages}곳만` : ''}`;
 if (fails.length) {
   console.error(fails.slice(0, 30).map((f) => `  FAIL ${f}`).join('\n') + (fails.length > 30 ? `\n  … 외 ${fails.length - 30}건` : '') + `\n  (검사한 범위: ${scope})`);
   process.exit(1);

@@ -49,7 +49,7 @@ const coupons = Object.entries(SITE_CONFIG.SECRET_COUPON_AMOUNTS as Record<strin
           {coupons.map(([n, won]) => <li><span>{n}대{n === '6' ? ' 이상' : ''} 설치</span><strong>{won}</strong></li>)}
           <li><span>분해세척 2대부터</span><strong>10%</strong><em>최대 10만 원</em></li>
         </ul>
-        <p class="cp__note">주문 한 건에 한 장 사용 · 3대 이상 설치 쿠폰과 세척 쿠폰은 발급일부터 30일</p>
+        <p class="cp__note">주문 한 건에 한 장 사용 · 설치 쿠폰과 세척 쿠폰은 발급일부터 30일</p>
       </div>
     )}
   </div>
