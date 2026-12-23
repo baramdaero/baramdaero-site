@@ -125,7 +125,7 @@ const TEASER = [
   const FAQ: FaqItem[] = JSON.parse(root.querySelector('[data-chat-faq]')?.textContent || '[]');
 
   /* ---------- 상태 머신 정의 ---------- */
-  /** href = 같은 탭에서 여는 링크 칩(쇼핑몰 — 채운 칩). coupon 이 있으면 보조 칩 + data-coupon(GA coupon_click 위치).
+  /** href = 같은 탭에서 여는 링크 칩(쇼핑몰 — 채운 칩). coupon 이 있으면 data-coupon(GA coupon_click 위치).
       quote = /quote/ 로 가면서 넘기는 값. sub = 보조 칩 */
   type Option = { label: string; next?: string; set?: Data; tel?: string; href?: string; coupon?: string; quote?: QuoteDraft; sub?: boolean };
   type Node = {
@@ -696,8 +696,9 @@ const TEASER = [
   ];
   const TO_HOME: Option = { label: COPY.home_go, next: 'home', sub: true };
   /** 쿠폰 칩 — 가격·상품·견적 화면에만 둔다(2026-12-23 대표). 경로가 비면 말풍선과 함께 빠진다 */
-  const couponChip = (label: string, href: string): Option[] => (href ? [{ label, href, coupon: 'chatbot' }] : []);
-  const secretChip = couponChip(SITE_CONFIG.SECRET_COUPON_CTA, secretHref);
+  const couponChip = (label: string, href: string, sub: boolean): Option[] => (href ? [{ label, href, coupon: 'chatbot', sub }] : []);
+  // 설치 상품이 있는 두 화면은 쿠폰이 먼저(채운 칩), 상품은 보조 칩 — 회원가입을 하고 상품으로 가게(2026-12-23). 쿠폰이 비면 상품이 채운 칩이다
+  const secretFirst = couponChip(SITE_CONFIG.SECRET_COUPON_CTA, secretHref, false);
   const asQuote = (d: Data): Option[] => [{ label: COPY.as_go, quote: { kind: 'A/S', memo: `증상: ${d.증상}` } }, TO_HOME];
 
   const NODES: Record<string, Node> = {
@@ -716,7 +717,7 @@ const TEASER = [
       text: [COPY.clean_price, ...(cleanHref ? [COPY.clean_book] : []), ...(packHref ? [COPY.clean_coupon] : [])],
       options: [
         cleanHref ? { label: COPY.clean_go, href: cleanHref } : { label: COPY.quote_go, quote: { kind: '상업용 관리·세척' } },
-        ...couponChip(COPY.clean_coupon_go, packHref),
+        ...couponChip(COPY.clean_coupon_go, packHref, true),
         { label: '다른 기종 보기', next: 'clean.start', sub: true },
       ],
     },
@@ -780,19 +781,19 @@ const TEASER = [
       options: (d) => {
         const os = offersFor(d);
         return [
-          ...os.map((o) => ({ label: os.length > 1 ? COPY.install_offer_brand(o.brand) : COPY.install_offer_go, href: o.href })),
-          ...secretChip,
+          ...secretFirst,
+          ...os.map((o) => ({ label: os.length > 1 ? COPY.install_offer_brand(o.brand) : COPY.install_offer_go, href: o.href, sub: !!secretHref })),
         ];
       },
     },
     'install.browse': {
       text: [COPY.install_browse, ...(secretHref ? [COPY.install_browse_coupon] : [])],
       // 견적 접수는 쇼핑몰 주소가 빈 때만. '6대 이상'처럼 못 읽은 답도 여기로 와서, 7대 이상은 맨 아래 '처음으로'에서 첫 메뉴의 견적 접수로 간다
-      options: (d) => [installHref ? { label: COPY.install_browse_go, href: installHref } : { label: COPY.quote_go, quote: installQuote(d) }, ...secretChip],
+      options: (d) => [...secretFirst, { ...(installHref ? { label: COPY.install_browse_go, href: installHref } : { label: COPY.quote_go, quote: installQuote(d) }), sub: !!secretHref }],
     },
     'install.quote': {
       text: COPY.install_quote,
-      options: (d) => [{ label: COPY.quote_go, quote: installQuote(d, d.공간 === HOME_SPACE ? '설치 1대·7대 이상' : '상업용 설치') }, ...secretChip],
+      options: (d) => [{ label: COPY.quote_go, quote: installQuote(d, d.공간 === HOME_SPACE ? '설치 1대·7대 이상' : '상업용 설치') }, ...couponChip(SITE_CONFIG.SECRET_COUPON_CTA, secretHref, true)],
     },
 
     /* 자주 묻는 질문 */
@@ -950,7 +951,7 @@ const TEASER = [
         return;
       }
       if (opt.href) {
-        const a = linkChip(opt.label, opt.href, !opt.coupon);
+        const a = linkChip(opt.label, opt.href, !opt.sub);
         if (opt.coupon) a.dataset.coupon = opt.coupon;
         group.appendChild(a);
         return;

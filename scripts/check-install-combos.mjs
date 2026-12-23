@@ -144,6 +144,9 @@ const screen = (id, d = {}, c = ctx) => {
     chips: Array.from(opts, (o) => [o.label, o.href ?? (o.quote ? '/quote/' : o.tel ? `tel:${o.tel}` : o.next), o.quote ? JSON.parse(JSON.stringify(o.quote)) : o.coupon ?? '']),
   };
 };
+/** 채운 칩(그 화면에서 먼저 누르게 할 단추) 이름 — 화면마다 하나 */
+const filled = (id, d = {}, c = ctx) => { const o = c.nodes[id].options; return Array.from(typeof o === 'function' ? o(d) : o).filter((x) => (x.href || x.quote) && !x.sub).map((x) => x.label).join(); };
+assert.match(chat, /linkChip\(opt\.label, opt\.href, !opt\.sub\)/, '쇼핑몰 칩도 sub 가 아니면 채운 칩');
 assert.equal(ctx.nodes['install.space'].options[0].set.공간, home.공간, '챗봇의 주거 공간 값과 추천 규칙(chatOffers)의 값이 같다');
 const go = (d) => ctx.nodes['install.units'].input.next(d);
 assert.equal(go({ ...home, 대수: '4대' }), 'install.offer', '아파트+삼성+4대 → 추천 화면');
@@ -161,8 +164,11 @@ for (let n = MIN_ROOMS; n <= MAX_ROOMS; n++) for (const 브랜드 of ['삼성', 
 // 쿠폰 단추 둘 — 설치 쪽 세 화면(상품·상품 목록·견적)은 시크릿 쿠폰, 세척 가격은 회원 쿠폰팩. GA 위치는 모두 chatbot
 const SECRET = [SECRET_CTA, shopHref(SITE_CONFIG.SECRET_COUPON_PATH), 'chatbot'];
 const PACK = ['회원가입하고 쿠폰 받기', shopHref(SITE_CONFIG.COUPON_PATH), 'chatbot'];
-assert.deepEqual(screen('install.offer', one).chips, [['상품 보러 가기', shopHref(productPath(104)), ''], SECRET], '추천 칩: 상품 → 쿠폰(GA 위치 chatbot). 견적 접수는 없다');
-assert.deepEqual(screen('install.offer', both).chips.map((c) => c[0]), ['삼성 상품 보기', 'LG 상품 보기', SECRET_CTA], '브랜드 미정 → 브랜드별 상품 칩');
+// 설치 상품이 있는 두 화면은 쿠폰이 먼저다 — 회원가입을 하고 상품으로 가게(2026-12-23)
+assert.deepEqual(screen('install.offer', one).chips, [SECRET, ['상품 보러 가기', shopHref(productPath(104)), '']], '추천 칩: 쿠폰(GA 위치 chatbot) → 상품. 견적 접수는 없다');
+assert.deepEqual(screen('install.offer', both).chips.map((c) => c[0]), [SECRET_CTA, '삼성 상품 보기', 'LG 상품 보기'], '브랜드 미정 → 쿠폰 다음에 브랜드별 상품 칩');
+for (const [id, d, want] of [['install.offer', one, SECRET_CTA], ['install.offer', both, SECRET_CTA], ['install.browse', { ...home, 대수: '모름' }, SECRET_CTA],
+  ['install.quote', { ...home, 대수: '8대' }, '견적 접수하기'], ['clean.price', { 기종: '벽걸이' }, '날짜 골라 예약하기']]) assert.equal(filled(id, d), want, `${id}: 채운 칩은 '${want}' 하나`);
 
 // ── 2026-12-22 대표: 챗봇은 접수하지 않는다. 상품으로 보내거나 고른 값을 /quote/ 로 넘긴다 ──
 const { INTAKE_KINDS } = await import('data:text/javascript,' + encodeURIComponent(
@@ -186,7 +192,7 @@ assert.deepEqual(screen('install.units').chips, [['잘 모르겠어요', 'instal
 // 견적 접수는 붙이지 않는다(2026-12-22 대표). '6대 이상'처럼 하나로 못 읽은 답도 여기로 오고, 7대 이상은 화면 맨 아래 '처음으로'에서 첫 메뉴의 견적 접수로 간다
 for (const 브랜드 of ['삼성', lib.ANY_BRAND]) for (const 대수 of ['모름', '6대 이상']) {
   const s = screen('install.browse', { ...home, 브랜드, 대수 });
-  assert.deepEqual(s.chips, [['설치 상품·가격 보기', shopHref(SITE_CONFIG.SHOP_INSTALL_PATH), ''], SECRET], `${브랜드} ${대수}: 쇼핑몰 설치 상품 목록 → 쿠폰, 둘뿐`);
+  assert.deepEqual(s.chips, [SECRET, ['설치 상품·가격 보기', shopHref(SITE_CONFIG.SHOP_INSTALL_PATH), '']], `${브랜드} ${대수}: 쿠폰 → 쇼핑몰 설치 상품 목록, 둘뿐`);
   assert.ok(s.say.endsWith(`\n바람대로 시크릿 쿠폰\n${SITE_CONFIG.SECRET_COUPON_TEXT}`), `${브랜드} ${대수}: 대수를 몰라 전체 쿠폰 문구를 config 에서 읽는다`);
 }
 assert.match(chat, /data-chat-reset>처음으로<\/button>/, "'처음으로' 칩을 뺀 화면은 맨 아래 '처음으로'로 돌아간다");
@@ -231,7 +237,7 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
 {
   const hole = load({ SHOP_INSTALL_COMBOS: { ...C, 삼성: holes.삼성 } });
   assert.equal(hole.nodes['install.units'].input.next(one), 'install.browse', '번호가 빈 구성 → 상품 목록');
-  assert.deepEqual(screen('install.offer', { ...both, 대수: '4대' }, hole).chips.map((c) => c[0]), ['상품 보러 가기', SECRET_CTA], '번호가 빈 브랜드만 빠진다');
+  assert.deepEqual(screen('install.offer', { ...both, 대수: '4대' }, hole).chips.map((c) => c[0]), [SECRET_CTA, '상품 보러 가기'], '번호가 빈 브랜드만 빠진다');
   const closed = load({ SHOP_URL: '' });
   assert.equal(closed.nodes['install.units'].input.next(one), 'install.browse', '쇼핑몰 주소가 비면 추천 없음');
   for (const [id, d] of [['install.browse', one], ['clean.price', { 기종: '벽걸이' }]]) assert.equal(screen(id, d, closed).chips[0][1], '/quote/', `쇼핑몰 주소가 빔: ${id} → /quote/`);
@@ -243,6 +249,7 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
     const s = screen(id, d, load({ [key]: '' }));
     assert.deepEqual(s.chips, screen(id, d).chips.filter((c) => c[2] !== 'chatbot'), `${key} 가 빔: ${id} 의 쿠폰 단추만 빠진다`);
     assert.doesNotMatch(s.say, /쿠폰/, `${key} 가 빔: ${id} 의 쿠폰 말풍선도 빠진다`);
+    assert.equal(filled(id, d, load({ [key]: '' })), s.chips[0][0], `${key} 가 빔: ${id} 의 첫 단추가 채운 칩이 된다`);
     if (id !== 'install.offer') assert.ok(!/쿠폰/.test(JSON.stringify(screen(id, d, closed))), `쇼핑몰 주소가 빔: ${id} 에 쿠폰이 없다`);
   }
 }
