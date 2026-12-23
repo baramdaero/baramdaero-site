@@ -32,6 +32,8 @@ export default defineConfig({
   redirects: {
     '/story': '/',
     '/situation/newhome': '/install/',
+    // 2026-12-23 송파 전용 지도 화면을 뺐다 — 지역은 모두 시공사례 첫 화면 지도에서 본다
+    '/cases/map/서울-송파': '/cases/?r=서울 송파',
     // 2026-10-12 가격 페이지 폐지 — 비용 안내는 자주 묻는 질문의 '비용' 묶음이 맡는다.
     // 쇼핑몰 주소가 있으면 옛 주소도 쇼핑몰로 보낸다(메뉴·푸터 '가격'과 같은 규칙, 2026-10-19)
     '/price': SITE_CONFIG.SHOP_URL || '/faq/#cat-비용',
