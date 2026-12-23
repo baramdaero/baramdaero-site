@@ -27,12 +27,18 @@ const titles = new Map();
 let cases = 0;
 for (const p of pages) {
   const h = readFileSync(p, 'utf8');
+  // 검색 결과의 사이트 이름 — 홈에만 WebSite 하나
+  const sites = [...h.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1])).filter((d) => d['@type'] === 'WebSite');
+  const isHome = p === path.join(dist, 'index.html');
+  assert.equal(sites.length, isHome ? 1 : 0, `${path.relative(dist, p)}: WebSite JSON-LD ${sites.length}개`);
+  if (isHome) assert.equal(sites[0].name, '바람대로', '홈 WebSite 이름');
   if (/name="robots" content="[^"]*noindex/.test(h) || /http-equiv="refresh"/.test(h)) continue;
   const rel = `/${path.relative(dist, p).replace(/index\.html$/, '')}`;
   const title = decode(h.match(/<title>(.*?)<\/title>/s)?.[1] ?? '').trim();
   const desc = decode(h.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '');
   assert.ok(title, `${rel}: 제목 없음`);
   assert.ok(desc, `${rel}: 설명 없음`);
+  if (isHome) assert.ok(desc.includes('바람대로'), '홈 설명에 바람대로가 없다');
   assert.ok(!titles.has(title), `제목 겹침: ${title}\n  ${titles.get(title)}\n  ${rel}`);
   titles.set(title, rel);
   assert.equal((h.replace(/<(script|style|template)[\s\S]*?<\/\1>/g, '').match(/<h1\b/g) ?? []).length, 1, `${rel}: h1 은 하나`);
@@ -50,4 +56,4 @@ const badDirs = readdirSync(path.join(dist, 'cases/apt')).filter((n) => /[%#?]/.
 assert.deepEqual(badDirs, [], '단지 주소에 % # ? 가 있다');
 assert.ok(!/%23|%3F/i.test(readFileSync(path.join(dist, 'sitemap-0.xml'), 'utf8')), '사이트맵에 깨지는 주소가 있다');
 
-console.log(`seo: 통과 — 색인 페이지 ${titles.size}개 제목 중복 없음, 사례 ${cases}개 제목·설명 길이, 404 noindex, 단지 주소·사이트맵`);
+console.log(`seo: 통과 — 색인 페이지 ${titles.size}개 제목 중복 없음, 사례 ${cases}개 제목·설명 길이, 404 noindex, 홈 사이트 이름·설명, 단지 주소·사이트맵`);

@@ -17,6 +17,7 @@ import StandardsStory from '../components/v2/StandardsStory.astro';
 import ArrowLink from '../components/v2/ArrowLink.astro';
 import BrandLine from '../components/v2/BrandLine.astro';
 import homeRaw from '../content/site/home.json';
+import { SITE_CONFIG } from '../config.js';
 import { loadHome } from '../lib/home.ts';
 import { loadTrust } from '../lib/trust.ts';
 import { RECORDS, COMPLEXES, LOG_UPDATED, fmtDate } from '../lib/caselog';
@@ -51,8 +52,19 @@ const splitEmphasis = (line: string, word: string) => {
   return [before, word, rest.join(word)];
 };
 const cta = home.ctaBand;
+
+// 검색용 설명 — 히어로(Hero3D.astro)의 제목·한 줄·윗줄과 같은 문구. 히어로를 고치면 같이 고친다
+const description = '에어컨 생각, 오늘이 마지막입니다. 당신의 바람은, 당신의 바람대로 불어옵니다. 시스템에어컨 설치·분해세척·관리.';
+// 검색 결과에 나오는 사이트 이름 — 홈에만 둔다. url 은 홈 canonical 과 같은 값
+const siteJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: SITE_CONFIG.SITE_NAME,
+  alternateName: 'BARAMDAERO',
+  url: new URL('/', Astro.site).href,
+};
 ---
-<Base headerVariant="solid">
+<Base headerVariant="solid" description={description} jsonLd={siteJsonLd}>
   <Hero3D />
 
 
