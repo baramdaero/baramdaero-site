@@ -1,10 +1,11 @@
 ---
 // 홈 v2 — 스크롤 스토리텔링 (1뷰포트 1메시지). 구 홈은 src/legacy/index-v1.astro.txt 보존.
-// 순서(2026-10-01): 히어로 3D → 회사소개(약속 셋 + 시공사례 링크) → 서비스 머리 → 설치·세척·상업용 → 내부 구조(분해 3D) → 절차 → 문의 → 바람대로와 함께한 공간(로고 띠)
+// 순서(2026-12-23 작업 지시): 히어로 3D → 시공사례 지도 → 회사소개(약속 셋) → 세척(분해 3D) → 서비스 머리 → 설치·세척·상업용 → 절차 → 끝 밴드 → 바람대로와 함께한 공간(로고 띠)
 // 섹션 문구는 전부 src/content/site/home.json (하드코딩 금지). 히어로·다크구간은 각자 다른 소스.
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Hero3D from '../components/v2/Hero3D.astro';   // 2026-09-18 3D 구성도 히어로 (영상 히어로는 Hero.astro 에 보존)
+import HomeCases from '../components/v2/HomeCases.astro';
 import Exploded from '../components/v2/Exploded.astro';   // 2026-09-21 히어로 다음 분해 3D
 // import DarkScrub from '../components/v2/DarkScrub.astro'; // 위 미노출 주석 참조
 // import Problem from '../components/v2/Problem.astro'; // 구 S2 — DarkScrub이 동일 메시지를 대체 (비포 사진 확보 후 재검토)
@@ -14,7 +15,6 @@ import Process from '../components/v2/Process.astro';
 // import Reviews from '../components/v2/Reviews.astro'; // S9 — [실후기교체] 확보 후 주석 해제
 import CtaBand from '../components/v2/CtaBand.astro';
 import StandardsStory from '../components/v2/StandardsStory.astro';
-import ArrowLink from '../components/v2/ArrowLink.astro';
 import BrandLine from '../components/v2/BrandLine.astro';
 import homeRaw from '../content/site/home.json';
 import { SITE_CONFIG } from '../config.js';
@@ -24,8 +24,9 @@ import { RECORDS, COMPLEXES, LOG_UPDATED, fmtDate } from '../lib/caselog';
 
 // 홈 섹션 문구 — home.json 단일 소스
 const home = loadHome();
-// 공개 사례 — 회사소개 아래 '시공사례 보러가기' 링크를 낼지도 이 수로 정한다
-const photoCases = (await getCollection('cases')).filter((e) => !e.data.sample).length;
+// 공개 사례
+const caseEntries = (await getCollection('cases')).filter((e) => !e.data.sample);
+const photoCases = caseEntries.length;
 
 // 실적 숫자(2026-12-22 대표: 최근 1년 대신 총 대수로) — 총 대수의 바탕값만 trust.json 에 있고, 나머지는 여기서 시공 기록과 사례를 센다.
 // 라벨의 \n 은 좁은 화면에서 줄을 바꾸는 자리
@@ -67,6 +68,8 @@ const siteJsonLd = {
 <Base headerVariant="solid" description={description} jsonLd={siteJsonLd}>
   <Hero3D />
 
+  {/* 시공사례 — 지도가 은은하게 비치고 누르면 /cases/ 로(2026-12-23 작업 지시). 전에는 회사소개 판 아래 링크였다 */}
+  {home.cases && <HomeCases {...home.cases} entries={caseEntries} />}
 
   {/* about 블록 — 2026-10-01 문장은 아래 약속 제목으로 합쳐 비었다. 협력사 로고가 들어오면 다시 나타난다 */}
   {(homeRaw.brand?.lines?.length || homeRaw.brand?.partners?.length) ? <BrandLine lines={homeRaw.brand.lines} partners={homeRaw.brand.partners} /> : null}
@@ -105,10 +108,6 @@ const siteJsonLd = {
         </div>
       {/* 기준 줄(넓은 화면) — 제목 줄 오른쪽 끝, 글자 아래 끝을 제목과 맞춘다(2026-10-06 대표, 맞춤은 StandardsStory). 좁은 화면에는 자리가 없어 위의 숫자 아래 줄이 대신 나온다 */}
       <p slot="title-aside" class="home-stats__asof">{statsNote}</p>
-      {/* 회사소개 판 아래 — 공개된 사례가 한 건이라도 있을 때만(빈 목록으로 보내지 않는다) */}
-      {photoCases > 0 && (
-        <div slot="after" class="home-cases-link"><ArrowLink href="/cases/" label="시공사례 보러가기" /></div>
-      )}
     </StandardsStory>
   )}
 
@@ -224,7 +223,6 @@ const siteJsonLd = {
 <style>
   /* 리드 제목과 첫 카드를 묶는다 — 아래 여백은 카드 사이 간격(ServiceSplit --svc-gap 24/40)과 같은 값.
      카드 사이 간격과 마지막 카드 뒤 섹션 간격은 ServiceSplit 이 갖는다. */
-  .home-cases-link { display: flex; justify-content: flex-end; margin-top: 28px; }
   /* 실적 숫자 — 숫자가 위, 이름이 아래(dt 를 먼저 읽게 두고 보이는 순서만 뒤집는다) */
   .home-stats { margin-top: 24px; }
   /* 숫자 셋을 한 줄에(시공 기록 · 시공 단지 · 사진 사례) — 좁으면 라벨만 두 줄로 접힌다. 숫자는 꺾지 않는다 */
