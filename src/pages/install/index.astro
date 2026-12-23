@@ -73,7 +73,7 @@ const breadcrumbJsonLd = {
   description="시스템에어컨 설치 — 입주 전 아파트부터 살고 있는 집, 교체까지. 방마다 들어갈 실내기 자리부터 정합니다."
   jsonLd={breadcrumbJsonLd}
 >
-  <PageHero eyebrow="시스템에어컨 설치" lead light>
+  <PageHero eyebrow="시스템에어컨 설치" lead>
     천장에 매립해<br />자리를 차지하지 않습니다
     <Fragment slot="sub">벽걸이와 스탠드가 차지하던 자리를 비울 수 있습니다.</Fragment>
     {installHref && (
@@ -274,7 +274,6 @@ const breadcrumbJsonLd = {
   /* 유리 카드 호스트 — 투명해야 앰비언트가 비친다 */
   .install-step--base { background: transparent; }
   .install-step--mist { background: transparent; }
-  .install-step--deep { background: var(--br-teal-deep); }
   /* 회색 섹션 위에 기본색 카드 — 단계 경계를 여백이 아니라 면으로 만든다 */
   .install-steps__list { margin-top: var(--head-gap); list-style: none; display: grid; gap: 16px; }
   .install-step__card {

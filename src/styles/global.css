@@ -15,10 +15,8 @@
   --glass-btn: rgb(255 255 255 / 0.92); /* 구매가 아닌 단추의 면 */
   --br-ink: #0b2027;
   --br-ink-sub: #465d68;     /* 서브 텍스트 — ink 계열 명도 상승 (base 6.57 / mist 5.47) */
-  /* 브랜드 그라디언트(2026-10-02 대표 결정, DESIGN.md §6 예외) — 틸 토큰끼리만 섞는다. 오른쪽 아래 모서리에서 ice 가 번져 올라온다.
-     grad-wide = 서브 히어로처럼 넓은 면(왼쪽 위 제목 자리는 teal-deep 그대로) */
-  --br-grad-wide: radial-gradient(120% 140% at 100% 115%, color-mix(in oklab, var(--br-ice) 38%, var(--br-teal)) 0%, var(--br-teal) 32%, var(--br-teal-deep) 72%);
-  /* grad-light = 밝은 서브 히어로(/faq/, 2026-10-12 대표). base 에서 ice 로 오른쪽으로 짙어지고, 그 위에 비스듬한 흰 띠 한 줄. 글자 자리(왼쪽)는 거의 base */
+  /* 브랜드 그라디언트(2026-10-02 대표 결정, DESIGN.md §6 예외) — 틸 토큰끼리만 섞는다. 오른쪽 아래 모서리에서 ice 가 번져 올라온다. */
+  /* grad-light = 서브 히어로와 끝 띠(2026-12-23 전체 적용). base 에서 ice 로 오른쪽으로 짙어지고, 그 위에 비스듬한 흰 띠 한 줄. 글자 자리(왼쪽)는 거의 base */
   --br-grad-light:
     linear-gradient(118deg, transparent 52%, color-mix(in srgb, #fff 46%, transparent) 64%, transparent 78%),
     linear-gradient(96deg, color-mix(in oklab, var(--br-ice) 16%, var(--br-base)) 0%, color-mix(in oklab, var(--br-ice) 46%, var(--br-base)) 52%, color-mix(in oklab, var(--br-ice) 88%, var(--br-base)) 100%);
@@ -171,15 +169,8 @@ button {
 
 /* 어두운 섹션 — 알약 배경이 하던 대비를 색으로 만든다.
    새로 어두운 섹션을 만들면 여기에 클래스를 추가한다(빠지면 라벨이 배경에 묻힌다). */
-.v2-phero:not(.v2-phero--light),
 .v2-scrub,
-.v2-triage--deep,
-.care-process__story--deep,
-.care-close,
-.install-step--deep,
-.sit-journey__story--deep,
-.sit-close,
-.commercial-services {
+.v2-triage--deep {
   --br-eyebrow-fg: rgba(255, 255, 255, 0.75); /* 어두운 배경 글자는 흰색 두 단계(제목 100% · 보조 75%) */
   --br-slot-line: rgba(255, 255, 255, 0.14);
   --br-slot-bg: rgba(255, 255, 255, 0.04);
@@ -279,15 +270,13 @@ button {
 }
 
 /* 문의 버튼 — 2026-10-02 대표: 'AI 티 나는 동그라미(알약)' 대신 참고 버튼처럼 모서리 12px 사각, 떠오름 + 화살표(선이 나오고 꺾쇠가 민다).
-   빛 번짐은 '밤티'로 반려 — 그림자만. 어두운 구간은 흰 면 + ink 글자(.bd-cta--ondark) */
-.bd-cta--ondark { background: #fff; color: var(--br-ink); } /* ink/흰 17.5:1 */
+   빛 번짐은 '밤티'로 반려 — 그림자만. */
 .br-cta-arrow { flex: none; margin: 1px -4px 0 0; stroke: currentColor; stroke-width: 2; }
 .br-cta-arrow path { transition: opacity var(--dur-ui) ease, transform var(--dur-ui) var(--ease-out); }
 .br-cta-arrow path:first-child { opacity: 0; }
 @media (hover: hover) and (pointer: fine) {
   .bd-cta:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 22px -10px rgba(0, 41, 58, 0.45); }
   .bd-cta:hover:active:not(:disabled) { transform: none; } /* 누르는 동안은 떠오름이 내려앉는다 — 눌림(scale)은 press.ts */
-  .bd-cta--ondark:hover { background: color-mix(in srgb, #fff 72%, var(--br-ice)); color: var(--br-ink); }
   .bd-cta:hover:not(:disabled) .br-cta-arrow path:first-child { opacity: 1; }
   .bd-cta:hover:not(:disabled) .br-cta-arrow path:last-child { transform: translateX(3px); }
 }
@@ -448,9 +437,7 @@ html:active-view-transition { scroll-behavior: auto; }
   /* 4차(2026-09-03) 방향광: 좌상단에서 빛이 온다. 위·왼쪽 모서리는 희게, 아래·오른쪽은 teal로 어두워지고 그림자도 teal로 물든다
      (uiverse 계열 소프트 UI의 문법을 유리에 얹음 — 균일한 1px 백색 림은 '반투명'은 되지만 '만져지는 면'이 안 됐다) */
   --glass-ring: linear-gradient(135deg, color-mix(in srgb, #fff 96%, transparent) 0%, color-mix(in srgb, #fff 40%, transparent) 48%, color-mix(in srgb, var(--br-teal) 34%, transparent) 100%);
-  --glass-ring-on-dark: linear-gradient(135deg, color-mix(in srgb, #fff 55%, transparent) 0%, color-mix(in srgb, #fff 12%, transparent) 50%, color-mix(in srgb, var(--br-teal-deep) 80%, transparent) 100%);
   --glass-shadow: inset 0 1px 0 color-mix(in srgb, #fff 90%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--br-teal) 10%, transparent), 6px 8px 22px color-mix(in srgb, var(--br-teal) 12%, transparent), 0 24px 56px color-mix(in srgb, var(--br-teal) 16%, transparent);
-  --glass-shadow-dark: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 6px 8px 22px color-mix(in srgb, var(--br-teal-deep) 30%, transparent), 0 24px 56px color-mix(in srgb, var(--br-teal-deep) 40%, transparent);
 
   --glass-heavy-bg:   color-mix(in srgb, var(--br-base) 74%, transparent);
   --glass-heavy-fx:   blur(36px) saturate(140%);
@@ -459,8 +446,6 @@ html:active-view-transition { scroll-behavior: auto; }
   --glass-light-bg:   color-mix(in srgb, var(--br-base) 55%, transparent);
   --glass-light-fx:   blur(14px) saturate(120%);
   --glass-flat-bg:    color-mix(in srgb, var(--br-base) 84%, transparent); /* blur 없는 유리 — 긴 본문용 */
-  --glass-dark-bg:    color-mix(in srgb, var(--br-teal-deep) 68%, transparent);
-  --glass-dark-fx:    blur(32px) saturate(140%);
 }
 
 .br-glass {
@@ -483,7 +468,6 @@ html:active-view-transition { scroll-behavior: auto; }
   mask-composite: exclude;
   pointer-events: none;
 }
-.br-glass--dark::before { background: var(--glass-ring-on-dark); }
 
 /* ── Specular 림 (React Bits SpecularButton 이식, 2026-09-03) ────────────────
    scripts/specular.ts 가 [data-specular] 에 --sb-angle·--sb-bright 를 갱신. 빛 방향 양쪽(0°·180°) 모서리에
@@ -587,15 +571,6 @@ html:active-view-transition { scroll-behavior: auto; }
 /* Flat — backdrop-filter 없음. 블로그 포스트처럼 큰 면적에 blur를 걸면 스크롤 비용이 커서 반투명 면+림만으로 유리 문법을 잇는다.
    blur가 없으므로 안에 유리 카드가 와도 '중첩'이 아니다 (chat__panel::before 와 같은 논리) */
 .br-glass--flat   { background: var(--glass-flat-bg); }
-/* Dark 테두리는 스펙(ink 8%)에서 의도적으로 이탈해 white 10%를 쓴다 —
-   ink 8%는 딥틸 위에서 사실상 보이지 않아 테두리가 없는 것과 같다. 유일한 스펙 이탈. */
-.br-glass--dark {
-  background: var(--glass-dark-bg);
-  -webkit-backdrop-filter: var(--glass-dark-fx);
-  backdrop-filter: var(--glass-dark-fx);
-  border-color: transparent; /* 링은 ::before (--glass-ring-on-dark) */
-  box-shadow: var(--glass-shadow-dark);
-}
 
 /* 폴백 ① backdrop-filter 미지원 → 불투명. (블러 없는 반투명은 뒤 내용이 그대로 비쳐 읽기가 깨진다) */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -604,7 +579,6 @@ html:active-view-transition { scroll-behavior: auto; }
     --glass-medium-bg: var(--br-base);
     --glass-light-bg: var(--br-mist);
     --glass-flat-bg: var(--br-base);
-    --glass-dark-bg: var(--br-teal-deep);
   }
 }
 /* 폴백 ② 사용자가 투명도 최소화를 켠 경우 → 같은 불투명 값 */
@@ -614,8 +588,7 @@ html:active-view-transition { scroll-behavior: auto; }
     --glass-medium-bg: var(--br-base);
     --glass-light-bg: var(--br-mist);
     --glass-flat-bg: var(--br-base);
-    --glass-dark-bg: var(--br-teal-deep);
-    --glass-heavy-fx: none; --glass-medium-fx: none; --glass-light-fx: none; --glass-dark-fx: none;
+    --glass-heavy-fx: none; --glass-medium-fx: none; --glass-light-fx: none;
   }
 }
 
@@ -624,15 +597,15 @@ html:active-view-transition { scroll-behavior: auto; }
    레퍼런스는 어두운 배경 '안'에 형체를 두고 유리를 올린다. 같은 방식: 섹션 자체 ::before 에
    ice/teal 블롭 2개. position:relative 는 섹션이 갖고, 콘텐츠는 z-index로 위에.
    애니메이션 없음 · 팔레트 v3 토큰만 · 카드는 여전히 유리 1겹(중첩 아님: ::before 는 blur가 없다) */
-.care-close, .sit-close, .v2-triage--deep { position: relative; isolation: isolate; }
-.care-close::before, .sit-close::before, .v2-triage--deep::before {
+.v2-triage--deep { position: relative; isolation: isolate; }
+.v2-triage--deep::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(34% 40% at 18% 30%, color-mix(in srgb, var(--br-teal) 78%, transparent) 0%, color-mix(in srgb, var(--br-teal) 30%, transparent) 42%, transparent 66%),
     radial-gradient(26% 34% at 82% 68%, color-mix(in srgb, var(--br-ice) 34%, transparent) 0%, color-mix(in srgb, var(--br-ice) 10%, transparent) 40%, transparent 64%),
     radial-gradient(22% 28% at 58% 18%, color-mix(in srgb, var(--br-teal) 46%, transparent) 0%, transparent 60%);
 }
-.care-close > *, .sit-close > *, .v2-triage--deep > * { position: relative; z-index: 0; }
+.v2-triage--deep > * { position: relative; z-index: 0; }
 
 /* ── 앰비언트 배경 — 유리 뒤에 비칠 것을 깐다 (본문 이미지 0장) ──
    body 배경(base) 위, 본문 아래. 불투명 배경을 가진 섹션(다크 구간·mist/base 섹션)은
@@ -676,16 +649,9 @@ html:active-view-transition { scroll-behavior: auto; }
 /* 포커스 링 — 전역 값은 라이트 구간용(teal)이라 딥 구간에서 1.65:1 로 묻힌다.
    딥 표면 위에서는 ice 로 바꾼다 (ice/teal-deep 11.72:1, DESIGN.md §1 대비표) */
 .bd-footer :focus-visible,
-.v2-phero:not(.v2-phero--light) :focus-visible,
-.sit-close :focus-visible,
-.v2-triage--deep :focus-visible,
-.care-close :focus-visible,
-.install-step--deep :focus-visible,
-.sit-journey__story--deep :focus-visible,
-.bd-cta--ondark:focus-visible {
+.v2-triage--deep :focus-visible {
   outline-color: var(--br-ice);
 }
-.bd-cta--ondark:focus-visible { outline-offset: 3px; } /* 흰 면 바깥 — 어두운 바탕 위 ice 링 */
 /* 딥 섹션 안의 밝은 유리 카드는 다시 teal — 카드 면(≈#b7c4ca) 위 ice 링은 1.4:1 로 안 보인다 (teal 5.1:1) */
 .br-glass--heavy :focus-visible,
 .br-glass--medium :focus-visible,

@@ -1,5 +1,6 @@
 ---
-// 서브페이지 짧은 히어로 (teal-deep) — /care/ /install/ /faq/ /cases/ /situation/ 공용.
+// 서브페이지 짧은 히어로 — /care/ /install/ /faq/ /commercial/ /quote/ /privacy/ 공용.
+// 옅은 틸 그라디언트 위에 ink 제목, 높이는 내용만큼. 어두운 판은 2026-12-23 없앴다(DESIGN.md §1).
 // eyebrow는 히어로 맨 위에 붙는 '페이지 라벨'이다. 알약 배지(.br-eyebrow)를 쓰지 않는다 —
 // 배지는 장식으로 읽히고, 이 자리는 메뉴·대제목 층위라서 제목 체계에 속해야 한다 (08-25 판정).
 interface Props {
@@ -7,12 +8,12 @@ interface Props {
   eyebrow?: string;
   /** 페이지 정체를 라벨이 맡는 면(서비스 2면)에서 크게 — /install/ /care/ */
   lead?: boolean;
-  /** 밝은 판 — 옅은 틸 그라디언트 위에 ink 제목, 높이는 내용만큼. /faq/ (2026-10-12 대표: 토스 채용 목록 같은 결) */
+  /** 이제 늘 밝다 — /quote/ 가 아직 넘겨서 받기만 한다 */
   light?: boolean;
 }
-const { eyebrow = '', lead = false, light = false } = Astro.props;
+const { eyebrow = '', lead = false } = Astro.props;
 ---
-<section class:list={['v2-phero', light && 'v2-phero--light']}>
+<section class="v2-phero">
   {eyebrow && (
     <div class="bd-container v2-phero__label">
       <span class:list={['br-eyebrow', lead && 'br-eyebrow--lead']}>{eyebrow}</span>
@@ -27,12 +28,11 @@ const { eyebrow = '', lead = false, light = false } = Astro.props;
 
 <style>
   .v2-phero {
-    background: var(--br-teal-deep) var(--br-grad-wide);
-    min-height: 40vh;
+    background: var(--br-grad-light), var(--br-base);   /* 여러 겹일 때 색은 마지막 겹에만 올 수 있다 */
     display: flex;
     flex-direction: column;
-    padding: 0 0 72px; /* 상단 여백은 라벨 행이 갖는다 */
-    color: #fff;
+    padding: 0 0 48px; /* 상단 여백은 라벨 행이 갖는다 */
+    color: var(--br-ink);
   }
 
   /* 페이지 라벨 — 헤더 바로 아래 층. 헤어라인으로 제목과 갈라 놓는다 */
@@ -44,36 +44,22 @@ const { eyebrow = '', lead = false, light = false } = Astro.props;
   .v2-phero__inner {
     width: 100%;
     flex: 1;
-    padding-top: 76px; /* 라벨 없는 면(/faq/) 기준 — 라벨이 있으면 아래에서 덮어쓴다 */
+    padding-top: 48px; /* 라벨 없는 면(/faq/) 기준 — 라벨이 있으면 아래에서 덮어쓴다 */
     display: flex;
     flex-direction: column;
-    justify-content: center;
   }
-  .v2-phero__label + .v2-phero__inner { padding-top: 44px; }
   /* 페이지 제목 층. .br-h(섹션 28/46px)를 그대로 쓰면 h1 과 h2 가 같은 크기라
      어디가 페이지 제목인지 구분이 안 된다(2026-09-23 실측 둘 다 28px). */
-  .v2-phero__title { color: #fff; margin-top: 0; font-size: clamp(34px, 8vw, 54px); line-height: 1.2; }
-  .v2-phero__sub { margin-top: 18px; font-size: 16px; line-height: 1.7; color: rgba(255, 255, 255, 0.82); max-width: 560px; }
+  .v2-phero__title { color: var(--br-ink); margin-top: 0; font-size: clamp(34px, 8vw, 54px); line-height: 1.2; }
+  .v2-phero__sub { margin-top: 18px; font-size: 16px; line-height: 1.7; color: var(--br-ink-sub); max-width: 560px; }
   .v2-phero__sub:empty, .v2-phero__extra:empty { display: none; }
   .v2-phero__extra { margin-top: 28px; }
 
-  /* 밝은 판 — 글자는 ink 두 단계, 높이는 내용이 정한다(40vh 를 채우지 않는다) */
-  .v2-phero--light {
-    background: var(--br-grad-light), var(--br-base);   /* 여러 겹일 때 색은 마지막 겹에만 올 수 있다 */
-    min-height: 0;
-    padding-bottom: 48px;
-    color: var(--br-ink);
-  }
-  .v2-phero--light .v2-phero__inner { padding-top: 48px; justify-content: flex-start; }
-  .v2-phero--light .v2-phero__title { color: var(--br-ink); }
-  .v2-phero--light .v2-phero__sub { color: var(--br-ink-sub); }
-
   @media (min-width: 768px) {
-    .v2-phero--light { padding-bottom: 64px; }
+    .v2-phero { padding-bottom: 64px; }
     .v2-phero__label { padding-top: 88px; }
     .v2-phero__label + .v2-phero__inner { padding-top: 56px; }
-    .v2-phero:not(:has(.v2-phero__label)) .v2-phero__inner { padding-top: 88px; }
-    .v2-phero--light:not(:has(.v2-phero__label)) .v2-phero__inner { padding-top: 64px; }   /* 위 줄 뒤에 와야 이긴다(같은 무게) */
+    .v2-phero:not(:has(.v2-phero__label)) .v2-phero__inner { padding-top: 64px; }
     .v2-phero__sub { font-size: 17px; }
   }
 </style>
