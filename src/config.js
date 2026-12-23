@@ -113,6 +113,8 @@ export const SITE_CONFIG = {
     { label: '천장형 360·원형', price: 115000 },
     { label: '2in1', price: 170000, unit: '스탠드·벽걸이 1세트' },
   ],
+  // 4실 일반 패널 단배관 선택 추가금(원)
+  GUIDE_SINGLE_PIPE_4: { 삼성: 150000, LG: 160000 },
   // 설치 추가 공사비(원) — 쇼핑몰 설치 상품의 안내와 같은 값(2026-12-22). 설치 페이지와 FAQ 가 여기서만 읽는다. 0 은 무료.
   EXTRA_PRICES: [
     { label: '실외기 1단 받침대', price: 0 },
