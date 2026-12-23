@@ -1,5 +1,5 @@
 ---
-// S10 CTA 밴드 (teal 풀폭) — 상품에서 바로 사는 곳으로 보낸다(2026-12-22 대표: 채팅 접수·견적 문의를 없애고 직접 결제로).
+// S10 CTA 밴드 (밝은 풀폭, 2026-12-23) — 상품에서 바로 사는 곳으로 보낸다(2026-12-22 대표: 채팅 접수·견적 문의를 없애고 직접 결제로).
 // 가는 곳은 셋: 설치 상품·세척 상품·견적·A/S 접수(/quote/). 전화번호와 채팅 버튼은 두지 않는다.
 import { SITE_CONFIG, shopHref } from '../../config.js';
 
@@ -35,7 +35,7 @@ const hasSub = Astro.slots.has('sub');
     {/* 버튼 두 개는 같은 높이로 한 줄(2026-10-05 대표) */}
     <div class="v2-cta__row br-reveal">
       <div class="v2-cta__btns">
-        <a class="bd-cta bd-cta--ondark v2-cta__btn" href={main.href}>{main.text}<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
+        <a class="bd-cta v2-cta__btn" href={main.href}>{main.text}<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
         {second && <a class="br-pill" href={second.href}>{second.text} <span aria-hidden="true">→</span></a>}
       </div>
     </div>
@@ -43,21 +43,12 @@ const hasSub = Astro.slots.has('sub');
 </section>
 
 <style>
-  /* 유리 Dark (글래스 1차). 풀폭 밴드라 radius·그림자 없이 등급 값만 소비 */
-  .v2-cta {
-    background: var(--glass-dark-bg);
-    -webkit-backdrop-filter: var(--glass-dark-fx);
-    backdrop-filter: var(--glass-dark-fx);
-    border-top: 1px solid var(--glass-line-on-dark);
-    text-align: center;
-  }
-  .v2-cta__title { color: #fff; margin-top: 0; }
-  /* 반투명 유리 위 합성색(#4F6C78)에서 흰 75% 는 대비가 모자라 sub 와 같은 base 를 쓴다 */
-  .v2-cta__label { color: var(--br-base); }
+  /* 서브 첫머리와 같은 밝은 판. 바로 아래 푸터가 어두워 띠까지 어두우면 화면 끝이 통째로 남색이 된다 */
+  .v2-cta { background: var(--br-grad-light), var(--br-base); text-align: center; }
+  .v2-cta__title { margin-top: 0; }
+  .v2-cta__title :global(em) { color: inherit; } /* 밝은 면 위 ice 글자 금지, 제목에 teal 금지(DESIGN.md §1) */
   .v2-cta__label + .v2-cta__title { margin-top: 10px; }
-  /* 밴드는 반투명 유리라 실제 합성색이 #4F6C78 이다. 알파 82% 흰색은 그 위에서 4.40:1 로
-     AA(4.5) 미달이었다 — 불투명 base 로 5.32:1. 페이지별 :global 패치 4개를 이걸로 대체. */
-  .v2-cta__sub { margin-top: 18px; font-size: 16px; line-height: 1.7; color: var(--br-base); }
+  .v2-cta__sub { margin-top: 18px; font-size: 16px; line-height: 1.7; color: var(--br-ink-sub); }
   .v2-cta__sub :global(a) { white-space: nowrap; text-decoration: underline; text-underline-offset: 4px; }
   .v2-cta__row {
     margin-top: 36px;
@@ -67,8 +58,8 @@ const hasSub = Astro.slots.has('sub');
     align-items: center;
   }
   .v2-cta__btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: stretch; }
-  /* 밴드 CTA — 흰 면 사각 주 버튼(global.css .bd-cta--ondark + 화살표, 2026-10-02 대표 참고 버튼). 여기서는 크기만.
-     두 버튼은 높이 56·글자 17·모서리 12 로 맞춘다 — 차이는 면 색(흰 면 / 틴트)으로만 낸다 */
+  /* 밴드 CTA — teal 면 사각 주 버튼(global.css .bd-cta + 화살표). 여기서는 크기만.
+     두 버튼은 높이 56·글자 17·모서리 12 로 맞춘다 — 차이는 면 색(teal / 흰 유리)으로만 낸다 */
   .v2-cta__btn,
   .v2-cta__btns .br-pill {
     min-height: 56px; padding: 0 28px; font-size: 17px; font-weight: 700; letter-spacing: -0.01em;
@@ -78,8 +69,6 @@ const hasSub = Astro.slots.has('sub');
   @media (max-width: 479px) {
     .v2-cta__btns { flex-direction: column; width: min(100%, 320px); }
   }
-  /* 보조 알약 — 밴드 합성색(#4F6C78) 위에서 ice 글자는 3.6:1 로 미달. 흰 글자·흰 틴트로 4.5 이상 */
-  .v2-cta { --pill-fg: #fff; --pill-fg-hover: #fff; --pill-bg: rgba(255, 255, 255, 0.08); --pill-bg-hover: rgba(0, 41, 58, 0.2); --pill-dot: rgba(255, 255, 255, 0.14); } /* hover 는 밝히지 않고 어둡게 — 밝히면 4.4:1 */
   @media (min-width: 768px) { .v2-cta__sub { font-size: 17px; } }
 
 </style>

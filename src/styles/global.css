@@ -2,12 +2,17 @@
    틸 토큰 체계(teal/ice). 구 웜우드 토큰은 하단 레거시 별칭으로만 존재한다. */
 :root {
   /* 색 v3 — DESIGN.md §1. CTA=teal(라이트)·ice(다크) / 본문=ink / 섹션 교차=base↔mist */
-  --br-teal: #004e64;        /* 주색: 헤드라인, CTA(라이트 구간), 딥섹션 배경 */
-  --br-teal-deep: #00293a;   /* 다크 구간 배경 (푸터·서브 히어로·스크럽) */
+  --br-teal: #006f86;        /* 주색: 가격·쿠폰·구매 단추, 링크, 선택, 핵심 숫자 — 2026-12-22 대표가 /cases/ 에서 확정, 12-23 전체로 */
+  --br-teal-deep: #00293a;   /* 푸터 바탕, ice 면 위 글자 */
   --br-ice: #bfe9f2;         /* 액센트: 눈썹 칩, 다크 구간 강조·CTA, hover */
   --br-base: #f7f9fa;
   --br-mist: #e0e5e9;        /* 교차 섹션 배경 겸 1px 라인 */
   --br-line: var(--br-mist);
+  /* 유리 단추·판의 그림자 — 테두리 선 없이 이 그림자로만 띄운다(2026-12-22 대표). 가까운 것 하나 + 넓게 퍼지는 것 하나 */
+  --lift-s: 0 1px 2px rgb(8 47 62 / 0.08), 0 4px 12px rgb(8 47 62 / 0.09);
+  --lift-m: 0 1px 3px rgb(8 47 62 / 0.14), 0 8px 20px rgb(8 47 62 / 0.2);
+  --lift-l: 0 2px 6px rgb(8 47 62 / 0.08), 0 16px 40px rgb(8 47 62 / 0.12);
+  --glass-btn: rgb(255 255 255 / 0.92); /* 구매가 아닌 단추의 면 */
   --br-ink: #0b2027;
   --br-ink-sub: #465d68;     /* 서브 텍스트 — ink 계열 명도 상승 (base 6.57 / mist 5.47) */
   /* 브랜드 그라디언트(2026-10-02 대표 결정, DESIGN.md §6 예외) — 틸 토큰끼리만 섞는다. 오른쪽 아래 모서리에서 ice 가 번져 올라온다.
@@ -174,8 +179,7 @@ button {
 .install-step--deep,
 .sit-journey__story--deep,
 .sit-close,
-.commercial-services,
-.v2-cta {
+.commercial-services {
   --br-eyebrow-fg: rgba(255, 255, 255, 0.75); /* 어두운 배경 글자는 흰색 두 단계(제목 100% · 보조 75%) */
   --br-slot-line: rgba(255, 255, 255, 0.14);
   --br-slot-bg: rgba(255, 255, 255, 0.04);
@@ -185,14 +189,16 @@ button {
   --pill-bg-hover: color-mix(in srgb, var(--br-ice) 18%, transparent);
   --pill-dot: color-mix(in srgb, var(--br-ice) 16%, transparent);
   --pill-fg-hover: var(--br-ice);
+  --pill-shadow: none;
 }
 /* 딥 섹션 안의 밝은 유리 카드는 라이트 값으로 — 슬롯 변수 리셋(아래)과 같은 이유 */
 .br-glass--heavy,
 .br-glass--medium,
 .br-glass--light {
   --pill-fg: var(--br-teal);
-  --pill-bg: var(--tint-fill);
-  --pill-bg-hover: var(--tint-strong);
+  --pill-bg: var(--glass-btn);
+  --pill-bg-hover: #fff;
+  --pill-shadow: var(--lift-s);
   --pill-dot: var(--tint-strong);
   /* 딥 위 유리 면은 이미 어두워서(≈#b7c4ca) 틴트가 짙어지는 hover 에서 teal 이 4.3:1 로 떨어진다 — hover 글자만 teal-deep */
   --pill-fg-hover: var(--br-teal-deep);
@@ -264,11 +270,12 @@ button {
   font-size: 17px;
   letter-spacing: -0.01em;
   border-radius: var(--radius-btn);
+  box-shadow: 0 1px 3px rgb(0 80 100 / 0.16), 0 10px 22px rgb(0 80 100 / 0.2);
   /* 떠오름(hover)은 스프링으로 오르내린다(2026-10-06). 눌림은 여기 없다 — 누를 수 있는 것 전부를 src/scripts/press.ts 가 맡는다(2026-11-11) */
   transition: background-color var(--dur-color) ease, color var(--dur-color) ease, transform var(--dur-spring) var(--ease-spring);
 }
 @media (hover: hover) and (pointer: fine) {
-  .bd-cta:hover { background: var(--br-ice); color: var(--br-teal); }
+  .bd-cta:hover { background: var(--br-ice); color: var(--br-teal-deep); } /* teal 글자는 ice 위에서 4.46:1 로 모자란다 */
 }
 
 /* 문의 버튼 — 2026-10-02 대표: 'AI 티 나는 동그라미(알약)' 대신 참고 버튼처럼 모서리 12px 사각, 떠오름 + 화살표(선이 나오고 꺾쇠가 민다).
@@ -300,7 +307,8 @@ button {
   padding: 0 18px;
   border: 0;
   border-radius: 10px;
-  background: var(--pill-bg, var(--tint-fill));
+  background: var(--pill-bg, var(--glass-btn));
+  box-shadow: var(--pill-shadow, var(--lift-s));
   color: var(--pill-fg, var(--br-teal));
   font: inherit;
   font-size: 15px;
@@ -331,7 +339,7 @@ button {
 }
 .br-pill:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) {
-  .br-pill:hover { background: var(--pill-bg-hover, var(--tint-strong)); color: var(--pill-fg-hover, var(--pill-fg, var(--br-teal))); }
+  .br-pill:hover { background: var(--pill-bg-hover, #fff); color: var(--pill-fg-hover, var(--pill-fg, var(--br-teal))); }
   .br-pill:hover > [aria-hidden="true"]:last-child::before { opacity: 1; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -674,7 +682,6 @@ html:active-view-transition { scroll-behavior: auto; }
 .care-close :focus-visible,
 .install-step--deep :focus-visible,
 .sit-journey__story--deep :focus-visible,
-.v2-cta .br-pill:focus-visible,
 .bd-cta--ondark:focus-visible {
   outline-color: var(--br-ice);
 }
@@ -689,6 +696,9 @@ html:active-view-transition { scroll-behavior: auto; }
 /* 가운뎃점이 줄 첫머리로 내려가는 것을 막는다. · 는 줄바꿈 금지 문자가 아니라
    CSS 로는 해결되지 않아 해당 구만 감싼다 */
 .nb { white-space: nowrap; }
+
+/* 사례 당부의 쿠폰 줄 — ice 면 위 teal 글자는 4.46:1 이라 그 안에서만 한 단 어둡게(11.7:1) */
+.case-detail__ask-coupon { --br-teal: var(--br-teal-deep); }
 
 /* ── 제목 글꼴 = 로고와 같은 G마켓 산스 (2026-10-05 확정, DESIGN.md §2) ──
    페이지 제목(h1)·섹션 제목(h2)만. 카드 제목(h3)·본문·버튼·표는 Pretendard 그대로.
