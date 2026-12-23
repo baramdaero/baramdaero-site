@@ -204,7 +204,7 @@ const specs = [
           {couponHref && (
             <div class="case-price__coupon">
               <p><strong>바람대로 시크릿 쿠폰</strong>{couponText}</p>
-              <a class="br-pill" href={couponHref} data-coupon="case">회원가입하고 쿠폰 받기 <span aria-hidden="true">→</span></a>
+              <a class="br-pill" href={couponHref} data-coupon="case">{SITE_CONFIG.SECRET_COUPON_CTA} <span aria-hidden="true">→</span></a>
             </div>
           )}
         </section>

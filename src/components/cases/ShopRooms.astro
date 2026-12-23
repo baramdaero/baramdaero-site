@@ -43,7 +43,7 @@ const coupons = Object.entries(SITE_CONFIG.SECRET_COUPON_AMOUNTS as Record<strin
           {/* '께만'이라고 쓰지 않는다 — 사례 화면·챗봇에서도 같은 쿠폰 화면으로 간다 */}
           <p class="cp__for">광고와 시공사례를 보고 오신 분들께 드리는 특별 혜택</p>
           <h3>바람대로 시크릿 쿠폰팩</h3>
-          <a class="bd-cta" href={couponHref} data-coupon={from}>회원가입하고 쿠폰팩 받기</a>
+          <a class="bd-cta" href={couponHref} data-coupon={from}>{SITE_CONFIG.SECRET_COUPON_CTA}</a>
         </div>
         <ul>
           {coupons.map(([n, won]) => <li><span>{n}대{n === '6' ? ' 이상' : ''} 설치</span><strong>{won}</strong></li>)}
