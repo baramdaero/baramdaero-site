@@ -11,7 +11,7 @@
 ## 스택
 - Astro 정적 사이트 (빌드: `npm run build`). 콘텐츠는 md(Content Collections), 챗봇은 바닐라 JS 컴포넌트
 - 배포: GitHub Actions → GitHub Pages. 루트 도메인 baramdaero.com (public/CNAME)
-- 스토어(예약·구매)는 외부 링크: shop.baramdaero.com (config 값) — 메뉴·푸터 글자는 '스토어'
+- 스토어(예약·구매)는 외부 링크: shop.baramdaero.com (config 값) — 헤더 메뉴 글자는 '스토어', 푸터·`/links/` 는 '바람대로 스토어'(2026-12-23 작업 지시)
 
 ## 절대 규칙
 0. **공개 레포 — 커밋 메시지·주석에 내부 정보(가격 전략·거래처·협의 내용) 기재 금지**
@@ -45,7 +45,8 @@
 - `src/config.js` — 연락처·채널·샵 링크·히어로 영상 경로 (단일 소스)
 - `src/content/cases/` — 시공사례 md (frontmatter: region, space, brand, type, units, date, cover)
 - `src/content/blog/` — 블로그 md
-- `src/lib/metro-spots.ts` — 시공 지도 자료(시·구 묶음, 동네 지도 화면 목록 `AREA_MAPS`). 단지 자리는 `src/content/site/metro-pins.json`(OpenStreetMap), 시·구 경계는 `metro-map.json`. 자리가 없는 새 단지는 지도 없이 목록에만 나온다
+- `src/lib/metro-spots.ts` — 시공 지도 자료(시·구 묶음). 단지 자리는 `src/content/site/metro-pins.json`(OpenStreetMap), 시·구 경계는 `metro-map.json`. 자리가 없는 새 단지는 지도 없이 목록에만 나온다
+- `src/components/v2/HomeCases.astro` — 홈 시공사례 구역. 바탕은 미리 찍어 둔 지도 그림(`public/media/home-cases-map-{wide,phone}.webp`)이고 말풍선은 빌드할 때 `metro-spots.ts` 에서 고른다. `LiveMap.astro` 의 지도 색이나 `src/lib/home-map.js` 의 자리를 바꾸면 `node scripts/shoot-home-map.mjs` 로 다시 찍고 눈으로 본다(안 찍으면 말풍선이 지도와 어긋난다). 검사 `npm run test:stats`(건수·링크)
 - `src/content/site/schedule.json` — `/cases/` 예약 달력 자료. 손으로 고치지 않는다(비공개 저장소의 도구가 만든다). 공개 저장소이므로 동·호수·고객 이름을 넣지 않는다
 - `src/components/Chatbot.astro` — 상품 찾기 챗봇 (4트리: 세척/AS/설치/기타). 접수는 받지 않고 상품이나 `/quote/` 로 보낸다(고른 값은 `/quote/` 폼에 채워진다). 진입점 2개: 플로팅 버튼 + 세션 1회 티저(모바일 8초 / 데스크톱 12초)
 - `src/lib/chat-link.ts` — 주소로 챗봇 열기: `?chat=install|clean|as|etc|menu`, 보던 상품이 `&model=…&name=…` 로 붙어 있으면 챗봇 대신 `/quote/` 로 보내 '가격 문의 상품'과 제품 이름을 채운다(쇼핑몰의 가격 문의가 넘어오는 길). 검사 `npm run test:chat`

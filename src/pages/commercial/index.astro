@@ -52,7 +52,7 @@ const jsonLd = {
     운영 중인 공간의 에어컨,<br />관리까지 맡습니다
     <Fragment slot="sub">정기 점검과 분해세척, 신규·교체 설치를 합니다.</Fragment>
     <div slot="extra" class="commercial-buy">
-      <a class="bd-cta bd-cta--ondark" href="/quote/">상업용 견적 접수<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
+      <a class="bd-cta" href="/quote/">상업용 견적 접수<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
       {cleanHref && <a class="br-pill" href={cleanHref}>매장·사무실 세척 예약하기 <span aria-hidden="true">→</span></a>}
     </div>
   </PageHero>
@@ -158,7 +158,6 @@ const jsonLd = {
 
 <style>
   .commercial-buy { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; }
-  .commercial-buy .br-pill { --pill-bg: rgba(255, 255, 255, 0.14); --pill-fg: #fff; }
   .commercial-care { background: var(--br-mist); }
   .commercial-care__list { display: grid; gap: 0 48px; margin-top: var(--head-gap); }
   .commercial-care__item { border-top: 1px solid var(--br-ink-sub); padding: 22px 0; }
@@ -179,11 +178,10 @@ const jsonLd = {
   .commercial-track { background: var(--br-base); }
   .commercial-track :global(.br-body) { margin-top: 20px; }
   .commercial-track__cta { margin-top: 28px; }
-  .commercial-steps { background: var(--br-teal-deep); color: var(--br-base); }
-  .commercial-steps :global(.br-h) { color: var(--br-base); }
+  .commercial-steps { background: transparent; }
   .commercial-steps__list { margin-top: var(--head-gap); list-style: none; display: grid; gap: 28px; }
-  .commercial-steps__item { border-top: 1px solid var(--br-ice); padding-top: 18px; }
-  .commercial-steps__no { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; color: var(--br-ice); }
+  .commercial-steps__item { border-top: 1px solid var(--br-ink-sub); padding-top: 18px; }
+  .commercial-steps__no { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; color: var(--br-ink-sub); }
   .commercial-steps__item h3 { margin-top: 6px; font-size: 20px; }
   .commercial-steps__item p { margin-top: 8px; line-height: 1.7; }
   @media (min-width: 768px) {

@@ -6,14 +6,12 @@
 interface Props {
   /** 묶어 보기 단추 — span = '서,남,동,북' 경도·위도. 첫 칸이 처음 보이는 자리다 */
   areas: { label: string; span: string; n: number }[];
-  /** 이 배율부터 단지를 보인다. 동네 지도 화면은 처음부터 단지가 보이게 낮춘다 */
-  aptFrom?: number;
 }
-const { areas, aptFrom = 13 } = Astro.props;
+const { areas } = Astro.props;
 ---
 <div class="lm__plain" data-plain hidden><slot /></div>
 <noscript><style is:inline>.lm { display: none; } .lm__plain[hidden] { display: block; }</style></noscript>
-<div class="lm" data-lm data-apt-from={aptFrom}>
+<div class="lm" data-lm>
   <div class="lm__areas" role="group" aria-label="지도에서 볼 곳">{areas.map((a, i) => <button type="button" data-area={a.span} aria-pressed={i === 0 ? 'true' : 'false'}>{a.label} <span>{a.n.toLocaleString('ko-KR')}</span></button>)}</div>
   <div class="lm__stage">
     <div class="lm__map" data-map aria-label="시공 지도"></div>
@@ -53,7 +51,7 @@ const { areas, aptFrom = 13 } = Astro.props;
   const again = async (f: (n: number) => Promise<any>) => { for (let n = 0; ; n++) try { return await f(n); } catch (e) { if (n >= 2) throw e; await new Promise((r) => setTimeout(r, 500 * (n + 1))); } };
 
   const start = async (root: HTMLElement) => {
-    const card = root.querySelector<HTMLElement>('[data-card]')!, aptFrom = +root.dataset.aptFrom!;
+    const card = root.querySelector<HTMLElement>('[data-card]')!;
     let want = new URLSearchParams(location.search).get('r') ?? '', goto = (k: string) => { want = k; };
     document.addEventListener('click', (e) => {
       const a = (e.target as Element).closest<HTMLElement>('[data-mapgo]'); if (root.hidden || !a || e.metaKey || e.ctrlKey || e.shiftKey) return; // 그림 지도로 바뀌었으면 그쪽이 받는다
@@ -78,7 +76,7 @@ const { areas, aptFrom = 13 } = Astro.props;
 
     const shown = new Map<string, { m: any; row: Row }>(); let picked: Row | null = null;
     const key = (r: Row, shot: boolean) => `${r.tier}|${r.slug}|${shot}`;
-    const tier = (z: number) => (z < Math.min(10.6, aptFrom) ? gus : z < aptFrom ? dongs : apts);
+    const tier = (z: number) => (z < 10.6 ? gus : z < 13 ? dongs : apts);
     // 말풍선 크기(화면 px) — 사진이 있는 것과 건수만 있는 것. 좁은 화면은 사진 말풍선도 작게
     const small = () => map.getContainer().clientWidth < 520;
     const wide = (r: Row, shot: boolean) => (shot ? (small() ? 72 : 80) + (r.tier === 'apt' ? 18 : 0) : r.tier === 'apt' ? Math.max(58, Math.min(118, r.name.length * 11.5 + 20)) : Math.max(56, r.name.length * 13 + 24));

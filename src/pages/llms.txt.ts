@@ -50,7 +50,7 @@ export const GET: APIRoute = async ({ site }) => {
     for (const c of COMPLEXES.slice(0, 40)) lines.push(`- [${c.name} (${c.gu} ${c.dong}) 시스템에어컨 설치 사례 ${c.records.length}건](${u(`/cases/apt/${c.slug}/`)})`);
   }
   if (posts.length) {
-    lines.push('', '## 글');
+    lines.push('', '## 에어컨 가이드');
     for (const p of posts) lines.push(`- [${p.data.question || p.data.title}](${u(`/blog/${p.id}/`)}): ${p.data.description}`);
   }
   lines.push('', '## 자주 묻는 질문');

@@ -5,7 +5,7 @@
  *
  * config.js 의 지금 값에 맞춰 dist 를 본다.
  *   SHOP_URL 이 비었으면: '가격'은 /faq/ 의 '비용' 묶음, 오른쪽 위는 견적·A/S 접수(/quote/), '로그인'은 어디에도 없다.
- *   SHOP_URL 이 있으면: 헤더·푸터의 '스토어'는 쇼핑몰 주소, 오른쪽 위는 '로그인' 하나(견적·A/S 접수 버튼 없음), 푸터에도 '로그인' 하나.
+ *   SHOP_URL 이 있으면: 헤더의 '스토어'와 푸터의 '바람대로 스토어'는 쇼핑몰 주소, 오른쪽 위는 '로그인' 하나(견적·A/S 접수 버튼 없음), 푸터에도 '로그인' 하나.
  *     '로그인'에는 referrerpolicy="unsafe-url"(쇼핑몰이 돌아올 화면을 리퍼러로 알아 간다).
  *   SHOP_MYPAGE_PATH 까지 있으면: 로그인한 방문자용 '마이페이지'가 같은 자리에 하나씩 더 있고(쇼핑몰 마이페이지 주소, 기본 숨김 클래스),
  *     '로그인'에는 data-shop-login(로그인한 방문자에겐 숨김)이 붙고, 화면마다 로그인 표시 스크립트(src/scripts/shop-session.js)가
@@ -54,7 +54,7 @@ function check(file, html, cfg) {
   if (!header) return fails;   // 공용 틀을 안 쓰는 화면
   const shop = cfg.SHOP_URL.replace(/\/+$/, '');
   const login = shop && cfg.SHOP_LOGIN_PATH ? shop + cfg.SHOP_LOGIN_PATH : '';
-  const priceHref = cfg.SHOP_URL || '/faq/#cat-비용', priceText = cfg.SHOP_URL ? '스토어' : '가격';   // 쇼핑몰로 가면 글자도 '스토어'(처음엔 '예약·구매', 2026-11-17 변경)
+  const priceHref = cfg.SHOP_URL || '/faq/#cat-비용', storeText = { 헤더: '스토어', 푸터: '바람대로 스토어' };   // 쇼핑몰로 가면 글자도 '스토어'(처음엔 '예약·구매', 2026-11-17 변경)
   const mypage = login && cfg.SHOP_MYPAGE_PATH ? shop + cfg.SHOP_MYPAGE_PATH : '';
   const cart = mypage && cfg.SHOP_CART_PATH ? shop + cfg.SHOP_CART_PATH : '';        // 도구는 로그인 표시 장치(마이페이지)가 있을 때만
   const search = mypage && cfg.SHOP_SEARCH_PATH ? shop + cfg.SHOP_SEARCH_PATH : '';
@@ -71,6 +71,7 @@ function check(file, html, cfg) {
   for (const a of anchors(html)) if (a.href === '' || /undefined|null/.test(a.href ?? '')) fails.push(`${file}: 빈 주소 링크 — "${a.text}"`);
 
   for (const [where, list, myClass] of [['헤더', anchors(header), 'bd-header__mypage'], ['푸터', anchors(block(html, 'footer', 'bd-footer')), 'bd-footer__mypage']]) {
+    const priceText = cfg.SHOP_URL ? storeText[where] : '가격';
     const price = list.filter((a) => a.text === priceText || a.text === priceText + priceText);   // 헤더는 짧은·긴 이름 두 벌
     if (price.length !== 1 || price[0].href !== priceHref) fails.push(`${file}: ${where} '${priceText}' 주소 — ${price.map((a) => a.href).join(', ') || '없음'} (기대 ${priceHref})`);
     if (list.some((a) => a.text.startsWith('가격') && cfg.SHOP_URL)) fails.push(`${file}: ${where} 쇼핑몰로 가는데 '가격' 글자가 남았다`);
@@ -106,7 +107,7 @@ function check(file, html, cfg) {
 const BAND = [   // [화면, 주 버튼이 가는 곳] — 위에서부터 처음 맞는 줄
   [/^care\/index\.html$/, 'SHOP_CLEAN_PATH'],
   [/^commercial\/index\.html$/, ''],
-  [/^((install|faq|cases|blog)\/)?index\.html$|^cases\/(apt|region|log|map)\/|^blog\//, 'SHOP_INSTALL_PATH'],
+  [/^((install|faq|cases|blog)\/)?index\.html$|^cases\/(apt|region|log)\/|^blog\//, 'SHOP_INSTALL_PATH'],
 ];
 function checkBand(file, html, cfg) {
   const rel = file.replace(/\\/g, '/').replace(/^dist\//, '');
@@ -164,7 +165,7 @@ function checkCss(css, tools = false) {
   const on = { ...noMy, SHOP_MYPAGE_PATH: '/shop_mypage' };
   const S = `<script>${SESSION_JS}</script>`;                                   // 로그인 표시 스크립트(원본 본문)
   const page = (h, f, s = '', after = '') => `${s}<header class="bd-header">${h}</header><footer class="bd-footer">${f}</footer>${after}`;
-  const P = (href, t = '가격') => `<a href="${href}">${t}</a>`, PS = (href) => P(href, '스토어');
+  const P = (href, t = '가격') => `<a href="${href}">${t}</a>`, PS = (href) => P(href, '스토어'), PF = (href) => P(href, '바람대로 스토어');   // 헤더 · 푸터
   const A = (extra = '') => `<a href="https://s.example/login" referrerpolicy="unsafe-url"${extra}>로그인</a>`;
   const L = A(' data-shop-login');                                              // 마이페이지가 있을 때의 로그인
   const L1 = A();                                                               // 마이페이지가 없을 때의 로그인
@@ -183,53 +184,54 @@ function checkCss(css, tools = false) {
   assert.equal(n(P('/faq/#cat-비용'), P('/faq/#cat-비용'), off), 1, '빈 값인데 사라진 견적·A/S 접수를 못 잡는다');
   assert.equal(n(P('/faq/#cat-비용') + Q + MH, P('/faq/#cat-비용'), off), 1, '빈 값인데 남은 마이페이지를 못 잡는다');
 
-  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF, on, S), 0);
-  assert.equal(n(PS(U) + L + MH + Q, PS(U) + L + MF, on, S), 1, '오른쪽 위에 둘이 있는 것을 못 잡는다');
-  assert.ok(n(P(U) + L + MH, PS(U) + L + MF, on, S) >= 1, "쇼핑몰로 가는데 글자가 '가격'인 것을 못 잡는다");
-  assert.equal(n(PS(U) + L + MH + P('/x', '가격 안내'), PS(U) + L + MF, on, S), 1, "쇼핑몰로 가는데 남은 '가격' 글자 규칙이 죽어 있다");   // 다른 규칙에 안 걸리게 그 규칙만 건드린다
-  assert.equal(n(PS(U) + PS(U) + L + MH, PS(U) + L + MF, on, S), 1, "'스토어'가 둘인 것을 못 잡는다");
-  assert.equal(n(PS('/faq/#cat-비용') + L + MH, PS(U) + L + MF, on, S), 1, "쇼핑몰로 안 가는 '가격'을 못 잡는다");
-  assert.equal(n(PS(U) + L + MH, PS(U) + L.replace('/login', '/signin') + MF, on, S), 1, '흩어진 주소를 못 잡는다');
-  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF + '<a href="">예약</a>', on, S), 1, '빈 주소 링크를 못 잡는다');
-  assert.equal(n(PS(U) + A() + MH, PS(U) + L + MF, on, S), 1, "'로그인'에서 빠진 data-shop-login 을 못 잡는다");
-  assert.equal(n(PS(U) + L, PS(U) + L + MF, on, S), 1, '헤더에서 빠진 마이페이지를 못 잡는다');
-  assert.equal(n(PS(U) + '<a href="https://s.example/login" data-shop-login>로그인</a>' + MH, PS(U) + L + MF, on, S), 1, "'로그인'에서 빠진 리퍼러 지정을 못 잡는다");
-  assert.equal(n(PS(U) + L + MH.replace('/shop_mypage', '/mypage'), PS(U) + L + MF, on, S), 1, '엉뚱한 마이페이지 주소를 못 잡는다');
-  assert.equal(n(PS(U) + L + MH.replace(' bd-header__mypage', ''), PS(U) + L + MF, on, S), 1, '헤더 마이페이지의 기본 숨김 클래스 누락을 못 잡는다');
-  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF.replace(' class="bd-footer__mypage"', ''), on, S), 1, '푸터 마이페이지의 기본 숨김 클래스 누락을 못 잡는다');
+  assert.equal(n(PS(U) + L + MH, PF(U) + L + MF, on, S), 0);
+  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF, on, S), 1, "푸터 글자가 '바람대로 스토어'가 아닌 것을 못 잡는다");
+  assert.equal(n(PS(U) + L + MH + Q, PF(U) + L + MF, on, S), 1, '오른쪽 위에 둘이 있는 것을 못 잡는다');
+  assert.ok(n(P(U) + L + MH, PF(U) + L + MF, on, S) >= 1, "쇼핑몰로 가는데 글자가 '가격'인 것을 못 잡는다");
+  assert.equal(n(PS(U) + L + MH + P('/x', '가격 안내'), PF(U) + L + MF, on, S), 1, "쇼핑몰로 가는데 남은 '가격' 글자 규칙이 죽어 있다");   // 다른 규칙에 안 걸리게 그 규칙만 건드린다
+  assert.equal(n(PS(U) + PS(U) + L + MH, PF(U) + L + MF, on, S), 1, "'스토어'가 둘인 것을 못 잡는다");
+  assert.equal(n(PS('/faq/#cat-비용') + L + MH, PF(U) + L + MF, on, S), 1, "쇼핑몰로 안 가는 '가격'을 못 잡는다");
+  assert.equal(n(PS(U) + L + MH, PF(U) + L.replace('/login', '/signin') + MF, on, S), 1, '흩어진 주소를 못 잡는다');
+  assert.equal(n(PS(U) + L + MH, PF(U) + L + MF + '<a href="">예약</a>', on, S), 1, '빈 주소 링크를 못 잡는다');
+  assert.equal(n(PS(U) + A() + MH, PF(U) + L + MF, on, S), 1, "'로그인'에서 빠진 data-shop-login 을 못 잡는다");
+  assert.equal(n(PS(U) + L, PF(U) + L + MF, on, S), 1, '헤더에서 빠진 마이페이지를 못 잡는다');
+  assert.equal(n(PS(U) + '<a href="https://s.example/login" data-shop-login>로그인</a>' + MH, PF(U) + L + MF, on, S), 1, "'로그인'에서 빠진 리퍼러 지정을 못 잡는다");
+  assert.equal(n(PS(U) + L + MH.replace('/shop_mypage', '/mypage'), PF(U) + L + MF, on, S), 1, '엉뚱한 마이페이지 주소를 못 잡는다');
+  assert.equal(n(PS(U) + L + MH.replace(' bd-header__mypage', ''), PF(U) + L + MF, on, S), 1, '헤더 마이페이지의 기본 숨김 클래스 누락을 못 잡는다');
+  assert.equal(n(PS(U) + L + MH, PF(U) + L + MF.replace(' class="bd-footer__mypage"', ''), on, S), 1, '푸터 마이페이지의 기본 숨김 클래스 누락을 못 잡는다');
 
   // 쇼핑몰 도구(장바구니·돋보기·검색 줄)
   const T = (h) => PS(U) + L + MH + h;
-  assert.equal(n(T(CT + SB + SF), PS(U) + L + MF, tools, S), 0);
-  assert.equal(n(T(CT + SB + SF), PS(U) + L + MF, on, S), 2, '경로가 빈데 남은 장바구니·돋보기·검색 폼을 못 잡는다');   // 장바구니 한 건 + 돋보기·폼 한 건
-  assert.equal(n(T(SB + SF), PS(U) + L + MF, tools, S), 1, '빠진 장바구니를 못 잡는다');
-  assert.equal(n(T(CT + CT + SB + SF), PS(U) + L + MF, tools, S), 1, '장바구니가 둘인 것을 못 잡는다');
-  assert.equal(n(T(CT.replace('/shop_cart', '/cart') + SB + SF), PS(U) + L + MF, tools, S), 1, '엉뚱한 장바구니 주소를 못 잡는다');
-  assert.equal(n(T(CT.replace('bd-header__tool ', '') + SB + SF), PS(U) + L + MF, tools, S), 1, '장바구니의 기본 숨김 클래스 누락을 못 잡는다');
-  assert.equal(n(T(CT.replace(' aria-label="장바구니"', '') + SB + SF), PS(U) + L + MF, tools, S), 1, '장바구니 이름표 누락을 못 잡는다');
-  assert.equal(n(T(CT + SF), PS(U) + L + MF, tools, S), 1, '빠진 돋보기를 못 잡는다');
-  assert.equal(n(T(CT + SB), PS(U) + L + MF, tools, S), 1, '빠진 검색 폼을 못 잡는다');
-  assert.equal(n(T(CT + SB + SF.replace('/search', '/find')), PS(U) + L + MF, tools, S), 1, '엉뚱한 검색 주소를 못 잡는다');
-  assert.equal(n(T(CT + SB + SF.replace('method="get"', 'method="post"')), PS(U) + L + MF, tools, S), 1, '검색이 POST 인 것을 못 잡는다');
-  assert.equal(n(T(CT + SB + SF.replace('name="keyword"', 'name="q"')), PS(U) + L + MF, tools, S), 1, '쇼핑몰과 다른 검색 입력 이름을 못 잡는다');
-  assert.equal(n(T(CT + SB.replace(' hidden', '') + SF), PS(U) + L + MF, tools, S), 1, '돋보기의 hidden 누락을 못 잡는다');
-  assert.equal(n(T(CT + SB.replace('bd-header__tool ', '') + SF), PS(U) + L + MF, tools, S), 1, '돋보기의 기본 숨김 클래스 누락을 못 잡는다');
-  assert.equal(n(T(CT + SB.replace('site-search', 'other') + SF), PS(U) + L + MF, tools, S), 1, '돋보기와 검색 줄이 안 이어진 것을 못 잡는다');
-  assert.equal(n(PS(U) + L + CT + SB + SF, PS(U) + L + MF, tools, S), 1, '마이페이지 없이 도구만 있는 것은 마이페이지 규칙이 잡는다');   // 도구 규칙이 아니라 마이페이지 누락 한 건
-  assert.equal(n(PS(U) + L1 + CT + SB + SF, PS(U) + L1, { ...noMy, SHOP_CART_PATH: '/shop_cart', SHOP_SEARCH_PATH: '/search' }), 2, '마이페이지 경로가 비었는데 도구가 남은 것을 못 잡는다');
+  assert.equal(n(T(CT + SB + SF), PF(U) + L + MF, tools, S), 0);
+  assert.equal(n(T(CT + SB + SF), PF(U) + L + MF, on, S), 2, '경로가 빈데 남은 장바구니·돋보기·검색 폼을 못 잡는다');   // 장바구니 한 건 + 돋보기·폼 한 건
+  assert.equal(n(T(SB + SF), PF(U) + L + MF, tools, S), 1, '빠진 장바구니를 못 잡는다');
+  assert.equal(n(T(CT + CT + SB + SF), PF(U) + L + MF, tools, S), 1, '장바구니가 둘인 것을 못 잡는다');
+  assert.equal(n(T(CT.replace('/shop_cart', '/cart') + SB + SF), PF(U) + L + MF, tools, S), 1, '엉뚱한 장바구니 주소를 못 잡는다');
+  assert.equal(n(T(CT.replace('bd-header__tool ', '') + SB + SF), PF(U) + L + MF, tools, S), 1, '장바구니의 기본 숨김 클래스 누락을 못 잡는다');
+  assert.equal(n(T(CT.replace(' aria-label="장바구니"', '') + SB + SF), PF(U) + L + MF, tools, S), 1, '장바구니 이름표 누락을 못 잡는다');
+  assert.equal(n(T(CT + SF), PF(U) + L + MF, tools, S), 1, '빠진 돋보기를 못 잡는다');
+  assert.equal(n(T(CT + SB), PF(U) + L + MF, tools, S), 1, '빠진 검색 폼을 못 잡는다');
+  assert.equal(n(T(CT + SB + SF.replace('/search', '/find')), PF(U) + L + MF, tools, S), 1, '엉뚱한 검색 주소를 못 잡는다');
+  assert.equal(n(T(CT + SB + SF.replace('method="get"', 'method="post"')), PF(U) + L + MF, tools, S), 1, '검색이 POST 인 것을 못 잡는다');
+  assert.equal(n(T(CT + SB + SF.replace('name="keyword"', 'name="q"')), PF(U) + L + MF, tools, S), 1, '쇼핑몰과 다른 검색 입력 이름을 못 잡는다');
+  assert.equal(n(T(CT + SB.replace(' hidden', '') + SF), PF(U) + L + MF, tools, S), 1, '돋보기의 hidden 누락을 못 잡는다');
+  assert.equal(n(T(CT + SB.replace('bd-header__tool ', '') + SF), PF(U) + L + MF, tools, S), 1, '돋보기의 기본 숨김 클래스 누락을 못 잡는다');
+  assert.equal(n(T(CT + SB.replace('site-search', 'other') + SF), PF(U) + L + MF, tools, S), 1, '돋보기와 검색 줄이 안 이어진 것을 못 잡는다');
+  assert.equal(n(PS(U) + L + CT + SB + SF, PF(U) + L + MF, tools, S), 1, '마이페이지 없이 도구만 있는 것은 마이페이지 규칙이 잡는다');   // 도구 규칙이 아니라 마이페이지 누락 한 건
+  assert.equal(n(PS(U) + L1 + CT + SB + SF, PF(U) + L1, { ...noMy, SHOP_CART_PATH: '/shop_cart', SHOP_SEARCH_PATH: '/search' }), 2, '마이페이지 경로가 비었는데 도구가 남은 것을 못 잡는다');
 
   // 로그인 표시 스크립트: 있음·한 번·헤더 앞·원본 본문
-  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF, on, ''), 1, '로그인 표시 스크립트 누락을 못 잡는다');
-  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF, on, S + S), 1, '스크립트가 둘인 것을 못 잡는다');
-  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF, on, '', S), 1, '헤더 뒤로 밀린 스크립트를 못 잡는다');
-  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF, on, S.replace('bd-member', 'bd-memb')), 1, '스크립트 본문이 달라진 것을 못 잡는다');
-  assert.equal(n(PS(U) + L + MH, PS(U) + L + MF, on, S.replace("addEventListener('pageshow', sync)", '0')), 1, '뒤로 가기 처리가 빠진 스크립트를 못 잡는다');
+  assert.equal(n(PS(U) + L + MH, PF(U) + L + MF, on, ''), 1, '로그인 표시 스크립트 누락을 못 잡는다');
+  assert.equal(n(PS(U) + L + MH, PF(U) + L + MF, on, S + S), 1, '스크립트가 둘인 것을 못 잡는다');
+  assert.equal(n(PS(U) + L + MH, PF(U) + L + MF, on, '', S), 1, '헤더 뒤로 밀린 스크립트를 못 잡는다');
+  assert.equal(n(PS(U) + L + MH, PF(U) + L + MF, on, S.replace('bd-member', 'bd-memb')), 1, '스크립트 본문이 달라진 것을 못 잡는다');
+  assert.equal(n(PS(U) + L + MH, PF(U) + L + MF, on, S.replace("addEventListener('pageshow', sync)", '0')), 1, '뒤로 가기 처리가 빠진 스크립트를 못 잡는다');
 
   // 마이페이지 경로가 비었을 때: 마이페이지·표시·스크립트가 모두 없어야 한다(로그인한 방문자에게 로그인이 사라지지 않게)
-  assert.equal(n(PS(U) + L1, PS(U) + L1, noMy), 0);
-  assert.equal(n(PS(U) + L, PS(U) + L1, noMy), 1, '마이페이지가 없는데 남은 data-shop-login 을 못 잡는다');
-  assert.equal(n(PS(U) + L1, PS(U) + L1, noMy, S), 1, '마이페이지가 없는데 남은 스크립트를 못 잡는다');
-  assert.equal(n(PS(U) + L1 + MH, PS(U) + L1, noMy), 1, '마이페이지가 없는데 남은 마이페이지를 못 잡는다');
+  assert.equal(n(PS(U) + L1, PF(U) + L1, noMy), 0);
+  assert.equal(n(PS(U) + L, PF(U) + L1, noMy), 1, '마이페이지가 없는데 남은 data-shop-login 을 못 잡는다');
+  assert.equal(n(PS(U) + L1, PF(U) + L1, noMy, S), 1, '마이페이지가 없는데 남은 스크립트를 못 잡는다');
+  assert.equal(n(PS(U) + L1 + MH, PF(U) + L1, noMy), 1, '마이페이지가 없는데 남은 마이페이지를 못 잡는다');
 
   // 빌드 CSS
   const CSS = '.bd-header__login[a]{display:inline-flex;align-items:center}.bd-header__mypage[a]{display:none}html.bd-member .bd-header__mypage[a]{display:inline-flex}'
@@ -291,4 +293,4 @@ if (fails.length) {
   console.error(fails.slice(0, 40).map((f) => `  FAIL ${f}`).join('\n') + (fails.length > 40 ? `\n  … 외 ${fails.length - 40}건` : ''));
   process.exit(1);
 }
-console.log(`shop links: ${SITE_CONFIG.SHOP_URL ? "쇼핑몰 주소 있음 — '스토어'는 쇼핑몰, 오른쪽 위는 로그인 하나(회원에겐 마이페이지 + 장바구니·돋보기)" : "쇼핑몰 주소 빔 — '가격'은 /faq/ 비용 묶음, 오른쪽 위는 견적·A/S 접수, 로그인 0"} — 화면 ${pages.length}개 통과`);
+console.log(`shop links: ${SITE_CONFIG.SHOP_URL ? "쇼핑몰 주소 있음 — 헤더 '스토어'·푸터 '바람대로 스토어'는 쇼핑몰, 오른쪽 위는 로그인 하나(회원에겐 마이페이지 + 장바구니·돋보기)" : "쇼핑몰 주소 빔 — '가격'은 /faq/ 비용 묶음, 오른쪽 위는 견적·A/S 접수, 로그인 0"} — 화면 ${pages.length}개 통과`);
