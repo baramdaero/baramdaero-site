@@ -35,6 +35,7 @@ const nav = [
   { href: '/commercial/', label: '상업용', full: '상업용' },
   // 시공사례 — 실제(sample 아닌) 사례 3건부터 메뉴에 나타난다(홈 '말보다 현장으로.'와 같은 기준)
   ...(realCases >= 3 ? [{ href: '/cases/', label: '사례', full: '시공사례', name: '시공사례' }] : []),
+  { href: '/blog/', label: '가이드', full: '에어컨 가이드', name: '에어컨 가이드', wide: true },
   // wide: JS 가 안 도는 모바일(한 줄 메뉴 폴백)에서만 숨는다 — 6칸이면 390px 에서 54px 넘친다(2026-09-24 실측).
   // JS 가 돌면 640px 이하는 '메뉴' 버튼 펼침 목록이라 가격도 들어간다
   // 가격 페이지는 없앴다(2026-10-12 박민혁: /faq/ 에서 비용도 알려 주면 된다, 가격은 쇼핑몰 화면으로).
@@ -219,6 +220,10 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
   .bd-header__links {
     display: flex;
     gap: 22px;
+  }
+  @media (min-width: 801px) and (max-width: 1050px) {
+    .bd-header__links { gap: 8px; }
+    .bd-header__inner { gap: 12px; padding-inline: 16px; }
   }
   .bd-header__link {
     display: inline-flex;
@@ -492,6 +497,16 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     .bd-header__inner { gap: 10px; padding: 0 8px; height: 56px; }
     .bd-header__links { gap: 10px; }
     .bd-header__link { font-size: 12px; padding: 12px 0; }
+  }
+  @media (min-width: 801px) and (max-width: 960px) {
+    .bd-header__label--short { display: inline; }
+    .bd-header__label--full { display: none; }
+    .bd-header__actions { margin-left: 0; }
+  }
+  @media (max-width: 359px) {
+    .bd-header__actions { gap: 2px; margin-left: 0; }
+    .bd-header__inner { gap: 4px; }
+    .bd-header__quote { padding-inline: 10px; }
   }
 </style>
 

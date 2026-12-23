@@ -63,6 +63,10 @@ const blog = defineCollection({
     date: z.coerce.date(),
     cover: z.string().optional(),
     sample: z.boolean().default(false),
+    guide: z.object({
+      key: z.string(), label: z.string(), subtitle: z.string(), keywords: z.string(),
+      toc: z.record(z.string(), z.string()),
+    }).optional(),
     // ---- GEO 확장 ----
     question: z.string().default(''), // 검색어형 제목 (비면 title 사용)
     answer: z.string().default(''), // 결론 2~3문장 — 본문 최상단 별도 블록
