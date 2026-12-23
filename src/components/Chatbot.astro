@@ -1281,22 +1281,22 @@ const TEASER = [
     height: 56px;
     padding: 0 18px 0 15px;
     border-radius: 18px; /* 원형 → 스쿼클 (SpecularButton 기본 radius) */
-    border: 1px solid color-mix(in srgb, #fff 12%, transparent); /* 원본 baseColor 스트로크 */
-    background: var(--br-teal-deep);
-    color: #fff;
+    border: 0;
+    background: rgb(255 255 255 / 0.95);
+    color: var(--br-teal);
     display: inline-flex;
     align-items: center;
     justify-content: center; /* 좁은 화면 원형(패딩 0)에서 아이콘이 왼쪽에 붙던 것 */
     gap: 8px;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent), 0 2px 6px rgba(0, 41, 58, 0.18), 0 10px 26px rgba(0, 41, 58, 0.28);
+    box-shadow: var(--lift-m);
     transition: background-color var(--dur-color) ease, transform var(--dur-spring) var(--ease-spring);
   }
   @media (hover: hover) and (pointer: fine) {
-    .chat__fab:hover { background: var(--br-teal); transform: translateY(-2px); } /* .bd-cta 와 같은 떠오름 — 빛 테두리(specular)는 뺐다(2026-10-02 '밤티') */
+    .chat__fab:hover { background: #fff; transform: translateY(-2px); } /* .bd-cta 와 같은 떠오름 — 빛 테두리(specular)는 뺐다(2026-10-02 '밤티') */
     .chat__fab:hover:active { transform: none; }   /* 누르는 동안은 내려앉는다 — 눌림(scale)은 press.ts */
   }
   .chat__fab-label { font-size: 15px; font-weight: 700; letter-spacing: 0.01em; }
-  /* 포커스: 흰 링 + teal 바깥 링 — 짙은 구간(푸터·다크 히어로) 위에서도 보이게(teal 단색 링은 1.65:1) */
+  /* 포커스: 흰 링 + teal 바깥 링 — 밝은 구간과 푸터 위에서 모두 보이게(teal 단색 링은 1.65:1) */
   .chat__fab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--br-teal); }
   /* 좁은 화면: 라벨을 빼고 원형 56px. 91px 폭이 본문 글자를 덮었다(44x44 하한은 그대로 만족) */
   @media (max-width: 640px) {
@@ -1344,12 +1344,11 @@ const TEASER = [
   .chat__teaser-x {
     pointer-events: auto; display: grid; place-items: center;
     width: 44px; height: 44px; padding: 0; border-radius: 999px;
-    background: color-mix(in srgb, var(--br-teal-deep) 88%, transparent);
-    border: 1px solid var(--glass-line-on-dark); color: #fff;
+    background: rgb(255 255 255 / 0.95); border: 0; color: var(--br-ink-sub); box-shadow: var(--lift-m);
     opacity: 0; transition: opacity 240ms ease;
   }
   .chat__teaser.is-on .chat__teaser-x { opacity: 1; transition-delay: 380ms; }
-  .chat__teaser-x:focus-visible { outline: 2px solid var(--br-ice); outline-offset: 2px; }
+  .chat__teaser-x:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
   /* 좁은 화면: 세 줄을 한 줄로 — 덮는 높이 153px → 36px */
   @media (max-width: 640px) {
     .chat__teaser { left: 20px; display: flex; justify-content: flex-end; gap: 6px; bottom: 82px; }
@@ -1458,8 +1457,7 @@ const TEASER = [
   }
   .chat__msg--user {
     align-self: flex-end;
-    /* 흰 글자 AA(4.5) 확보 위해 Dark 등급(68%)보다 진한 86% — 밝은 히어로/패널 위 최악 케이스 실측 */
-    background: color-mix(in srgb, var(--br-teal-deep) 86%, transparent);
+    background: var(--br-teal); /* 흰 글자 5.8:1 — 반투명으로 두면 4.5 아래로 내려간다 */
     color: #fff;
     border: 1px solid var(--glass-line-on-dark);
     box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 6px 18px color-mix(in srgb, var(--br-teal-deep) 24%, transparent);

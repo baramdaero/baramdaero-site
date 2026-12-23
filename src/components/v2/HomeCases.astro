@@ -98,18 +98,18 @@ const MAP = '/media/home-cases-map';
   .hc__in a, .hc__src a, .hc__pins a { pointer-events: auto; }
   .hc__txt .br-sec-lead { max-width: 19em; text-wrap: balance; }
   .hc__go { margin-top: 24px; }
-  @media (hover: hover) and (pointer: fine) { .hc__all:hover ~ .hc__in .br-pill { background: var(--tint-strong); } }
+  @media (hover: hover) and (pointer: fine) { .hc__all:hover ~ .hc__in .br-pill { background: var(--pill-bg-hover, #fff); } }
 
   /* 말풍선 — /cases/ 지도의 사진+건수 말풍선(LiveMap .is-shot + cases-light.css)과 같은 모양 */
   .hc__pins { z-index: 3; pointer-events: none; }
   .hc__pins ul { list-style: none; margin: 0; padding: 0; }
   .hc__pins li { position: absolute; left: var(--px); top: var(--py); translate: -50% calc(-100% - 7px); }
   .hc__pins li.is-wide { display: none; }
-  .hc__pins a { position: relative; display: grid; grid-template-columns: minmax(0, auto) auto; align-items: baseline; gap: 4px 3px; width: 72px; padding-bottom: 7px; border-radius: 12px; background: rgb(255 255 255 / 0.93); color: var(--br-ink); line-height: 1.2; text-decoration: none; box-shadow: 0 1px 3px rgb(8 47 62 / 0.14), 0 8px 20px rgb(8 47 62 / 0.2); }
+  .hc__pins a { position: relative; display: grid; grid-template-columns: minmax(0, auto) auto; align-items: baseline; gap: 4px 3px; width: 72px; padding-bottom: 7px; border-radius: 12px; background: rgb(255 255 255 / 0.93); color: var(--br-ink); line-height: 1.2; text-decoration: none; box-shadow: var(--lift-m); }
   .hc__pins a::after { content: ''; position: absolute; top: calc(100% - 1px); left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 7px solid rgb(255 255 255 / 0.93); }
   .hc__pins img { grid-column: 1 / -1; width: 100%; height: 42px; border-radius: 12px 12px 0 0; object-fit: cover; background: var(--br-mist); }
   .hc__pins span { justify-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; }
-  .hc__pins strong { justify-self: start; white-space: nowrap; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: #006f86; }
+  .hc__pins strong { justify-self: start; white-space: nowrap; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--br-teal); }
   .hc a:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
 
   .hc__src { align-self: end; padding-bottom: 12px; text-align: right; }

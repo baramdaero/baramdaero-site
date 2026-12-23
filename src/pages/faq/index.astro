@@ -115,7 +115,7 @@ if (items.length) {
 }
 ---
 <Base title="시스템에어컨 자주 묻는 질문" description="시스템에어컨 비용, 고장 증상, 세척, 사용·관리, 설치 절차까지 자주 묻는 질문과 답을 한곳에 모았습니다." jsonLd={jsonLd}>
-  <PageHero light>
+  <PageHero>
     자주 묻는 질문
     <Fragment slot="extra">
       {items.length > 0 && (
@@ -621,13 +621,13 @@ if (items.length) {
   .faq-ex__chip:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
 
   /* ── 묻고 답하기 ─────────────────────────────────────────────
-     내 질문은 오른쪽 말풍선(teal-deep), 답은 왼쪽 유리 카드 — 목록의 문항 카드와 같은 재질 */
+     내 질문은 오른쪽 말풍선(teal), 답은 왼쪽 유리 카드 — 목록의 문항 카드와 같은 재질 */
   .faq-chat { max-width: 760px; margin-bottom: 64px; display: grid; gap: 14px; scroll-margin-top: 88px; }
   .faq-chat__me {
     justify-self: end; max-width: 85%;
     padding: 12px 18px;
     border-radius: 20px 20px 6px 20px;
-    background: var(--br-teal-deep); color: #fff;
+    background: var(--br-teal); color: #fff;
     font-size: 16px; font-weight: 600; line-height: 1.55;
     overflow-wrap: anywhere;
   }
@@ -764,7 +764,7 @@ if (items.length) {
   .faq-guide__open {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 60px; padding: 14px 20px; border-radius: 999px;
-    background: var(--br-teal-deep); color: #fff;
+    background: var(--glass-btn); color: var(--br-teal); box-shadow: var(--lift-s);
     font-size: 19px; font-weight: 700; cursor: pointer; list-style: none;
   }
   .faq-guide__open::-webkit-details-marker { display: none; }
