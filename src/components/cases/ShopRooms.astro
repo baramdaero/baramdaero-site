@@ -1,0 +1,100 @@
+---
+// 실 수별 쇼핑몰 설치 상품 카드 + 시크릿 쿠폰팩 — 시공사례 첫 화면과 동네 지도 화면이 같이 쓴다. 상품 금액은 적지 않는다(사례 상세 상품 카드와 같은 규칙).
+// 제품 사진·로고·배지는 사례 상세 상품 카드(cases/[id].astro)와 같은 것(2026-12-22 대표). 상품 번호·평형·배지·쿠폰 금액은 config.js 한 곳에서 읽는다
+import { SITE_CONFIG, shopHref } from '../../config.js';
+import { ready, productPath, type Combos } from '../../lib/install-combos';
+interface Props { from: string }
+const { from } = Astro.props;
+const BRAND: Record<string, { key: string; logo: [number, number]; photo: [number, number] }> = {
+  삼성: { key: 'samsung', logo: [300, 52], photo: [720, 480] },
+  LG: { key: 'lg', logo: [200, 88], photo: [720, 720] },
+};
+const combos = SITE_CONFIG.SHOP_INSTALL_COMBOS as Combos;
+const sizes = SITE_CONFIG.SHOP_INSTALL_SIZES as Record<number, string>;
+const badges = SITE_CONFIG.SHOP_INSTALL_BADGES as Record<number, string[]>;
+const cards = [2, 3, 4, 5, 6].flatMap((n) => Object.keys(BRAND).flatMap((b) => {
+  const c = combos[b]?.[n]; const href = ready(c) ? shopHref(productPath(c.idx)) : '';
+  return href ? [{ n, b, ...BRAND[b], href, sizes: sizes[n], badges: badges[n] ?? [] }] : [];
+}));
+const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);
+const coupons = Object.entries(SITE_CONFIG.SECRET_COUPON_AMOUNTS as Record<string, string>);
+---
+<section class="bd-section gm-sec" id="price">
+  <div class="bd-container">
+    <h2 class="br-h">실 수에 맞는 구성과<br />가격을 안내합니다</h2>
+    <ul class="sr">
+      {cards.map((c) => (
+        <li>
+          <a class:list={['sr__card', `is-${c.key}`]} href={c.href}>
+            <span class="sr__badges">{c.badges.map((t) => <span class:list={{ 'is-best': t === '베스트' }}>{t}</span>)}</span>
+            <span class="sr__photo"><img src={`/media/ac-1way-${c.key}-angle.webp`} alt="" width={c.photo[0]} height={c.photo[1]} loading="lazy" decoding="async" /></span>
+            <img class="sr__logo" src={`/media/brands/${c.key}.webp`} alt={c.b} width={c.logo[0]} height={c.logo[1]} loading="lazy" decoding="async" />
+            <span class="sr__n">{c.n}실</span>
+            <span class="sr__spec">{c.sizes}평형<br />실외기 1대</span>
+            <span class="sr__go">가격 보기 <i aria-hidden="true"></i></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+
+    {couponHref && (
+      <div class="cp">
+        <div class="cp__head">
+          {/* '께만'이라고 쓰지 않는다 — 사례 화면·챗봇에서도 같은 쿠폰 화면으로 간다 */}
+          <p class="cp__for">광고와 시공사례를 보고 오신 분들께 드리는 특별 혜택</p>
+          <h3>바람대로 시크릿 쿠폰팩</h3>
+          <a class="bd-cta" href={couponHref} data-coupon={from}>회원가입하고 쿠폰팩 받기</a>
+        </div>
+        <ul>
+          {coupons.map(([n, won]) => <li><span>{n}대{n === '6' ? ' 이상' : ''} 설치</span><strong>{won}</strong></li>)}
+          <li><span>분해세척 2대부터</span><strong>10%</strong><em>최대 10만 원</em></li>
+        </ul>
+        <p class="cp__note">주문 한 건에 한 장 사용 · 3대 이상 설치 쿠폰과 세척 쿠폰은 발급일부터 30일</p>
+      </div>
+    )}
+  </div>
+</section>
+
+<style>
+  .gm-sec { padding-block: 56px; background: var(--br-base); scroll-margin-top: 56px; }
+  /* 휴대폰은 한 줄에 삼성·LG 두 장, PC 는 실 수마다 한 칸(위 삼성, 아래 LG) */
+  .sr { list-style: none; margin: var(--head-gap) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .sr__card { position: relative; display: grid; justify-items: start; height: 100%; padding: 14px; border-radius: 16px; background: #fff; color: var(--br-ink); text-decoration: none; word-break: keep-all;
+    box-shadow: 0 1px 3px rgb(8 47 62 / 0.07), 0 8px 22px rgb(8 47 62 / 0.08); transition: transform var(--dur-ui) var(--ease-out); }
+  /* 제품 사진 — 투명 여백을 잘라 두 브랜드가 같은 크기로 보이게(값은 cases/[id].astro 상품 카드와 같다) */
+  .sr__photo { justify-self: center; align-self: center; position: relative; width: 92%; aspect-ratio: 654 / 344; margin: 26px 0 16px; }
+  .sr__photo img { position: absolute; max-width: none; height: auto; width: calc(100% * 720 / 654); left: calc(-100% * 32 / 654); top: calc(-100% * 76 / 344); filter: drop-shadow(0 5px 6px rgb(8 47 62 / 0.16)); }
+  .is-lg .sr__photo { width: 79%; aspect-ratio: 605 / 371; }
+  .is-lg .sr__photo img { width: calc(100% * 720 / 605); left: calc(-100% * 58 / 605); top: calc(-100% * 157 / 371); }
+  .sr__logo { width: auto; height: 12px; margin-block: 5px; }
+  .is-lg .sr__logo { height: 22px; margin-block: 0; }
+  .sr__n { margin-top: 8px; font-size: 26px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+  .sr__spec { margin-top: 6px; font-size: 14px; line-height: 1.45; color: var(--br-ink-sub); }
+  .sr__go { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 15px; font-weight: 700; color: var(--br-teal); }
+  .sr__go i { width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .sr__badges { position: absolute; left: 12px; top: 12px; z-index: 1; display: flex; gap: 4px; }
+  .sr__badges span { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--tint-strong); color: var(--br-ink); font-size: 12px; font-weight: 700; line-height: 1.45; }
+  .sr__badges .is-best { background: var(--br-ink); color: #fff; }
+  .sr__card:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { .sr__card:hover { transform: translateY(-3px); } }
+
+  .cp { margin-top: 28px; padding: 24px 18px; border-radius: 20px; background: linear-gradient(120deg, #fff 20%, #e1f2f6); box-shadow: 0 2px 6px rgb(8 47 62 / 0.07), 0 16px 40px rgb(8 47 62 / 0.11); word-break: keep-all; }
+  .cp__for { font-size: 15px; font-weight: 700; color: var(--br-teal); }
+  .cp h3 { margin: 6px 0 16px; font-size: 24px; line-height: 1.25; color: var(--br-ink); }
+  .cp ul { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  /* 쿠폰 한 장 — 왼쪽 색 띠와 점선 자리 */
+  .cp li { position: relative; padding: 12px 10px 12px 24px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgb(8 47 62 / 0.08), 0 4px 12px rgb(8 47 62 / 0.08); overflow: hidden; }
+  .cp li::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 12px; background: radial-gradient(circle at 0 50%, #eaf5f8 4px, transparent 4.5px) 0 0 / 12px 14px, var(--br-teal); }
+  .cp li span { display: block; font-size: 14px; color: var(--br-ink-sub); }
+  .cp li strong { font-size: 22px; line-height: 1.3; letter-spacing: -0.02em; color: var(--br-ink); }
+  .cp li em { display: block; font-size: 13px; font-style: normal; color: var(--br-ink-sub); white-space: nowrap; }
+  .cp__note { margin-top: 14px; font-size: 13.5px; line-height: 1.5; color: var(--br-ink-sub); }
+  @media (max-width: 599px) { .cp .bd-cta { width: 100%; justify-content: center; } }
+  @media (min-width: 700px) { .cp { padding: 32px; } .cp ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 960px) {
+    .gm-sec { padding-block: 88px; }
+    .sr { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: 16px; }
+    .cp__head { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 24px; } .cp__head .bd-cta { grid-area: 1 / 2 / 3 / 3; } .cp h3 { margin-bottom: 0; font-size: 28px; }
+    .cp ul { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
+</style>

@@ -1,0 +1,154 @@
+---
+// 시공 일정 달력 — 타임트리 월 화면처럼 일정 막대로 찬 달력(2026-12-22 대표). 막대는 현장팀이 적는 순서대로 '단계 단지 ▒동 ▒호 대수'(단지를 못 맞추면 시·구).
+// 동·호수 자리의 모자이크는 진짜 숫자를 가린 것이 아니라 무늬다 — 자료(schedule.json)에 동·호수가 없다. 여기에 진짜 값을 넣고 흐리게 하지 말 것(페이지 원본에서 보인다).
+// 만드는 곳: baramdaero-field/tools/case-log/schedule.py (손으로 고치지 않는다). 막대는 배경 그림 역할이라 화면낭독기에는 숨기고 숫자는 글(dl)로 읽힌다.
+// 틀은 바람대로 벽걸이 달력 — 스프링 고리, 로고와 큰 달 숫자가 있는 머리판(바람 줄무늬는 로고 심볼), 아래 겹친 종이와 회사 띠(2026-12-22 대표)
+// 자료가 STALE 일보다 오래되면 구역째 숨긴다 — 지난 예약을 지금 예약처럼 보이지 않게
+import logo from '../../assets/logo/baramdaero-lockup-anim.svg?raw';
+import data from '../../content/site/schedule.json';
+const STALE = 14;
+const days = data.days as unknown as Record<string, { n: number; e: [string, number, number][] }>;
+const counts = data.months as Record<string, number>;
+// 양력 공휴일만 — 음력(설·추석·부처님오신날)과 대체 공휴일은 해마다 달라 넣지 않는다
+const HOLIDAY: Record<string, string> = { '01-01': '신정', '03-01': '삼일절', '05-05': '어린이날', '06-06': '현충일', '08-15': '광복절', '10-03': '개천절', '10-09': '한글날', '12-25': '성탄절' };
+const months = Object.keys(counts).map((ym) => {
+  const [y, m] = ym.split('-').map(Number), lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  // 앞뒤 달 날짜로 주를 채운다(타임트리와 같다)
+  const cells = Array.from({ length: Math.ceil((lead + last) / 7) * 7 }, (_, i) => { const d = new Date(Date.UTC(y, m - 1, i - lead + 1)), key = d.toISOString().slice(0, 10); return { key, d: d.getUTCDate(), w: i % 7, out: d.getUTCMonth() !== m - 1, hol: HOLIDAY[key.slice(5)] }; });
+  return { ym, y, m, n: counts[ym], cells, bars: cells.length > 35 ? 4 : 5 };   // 여섯 주인 달은 칸이 낮아 막대를 하나 줄인다(달력 키는 그대로)
+});
+// 막대가 좁아 끝의 '아파트'는 뗀다(남는 이름이 세 글자 이상일 때만)
+const short = (t: string) => { const s = t.replace(/\s*아파트$/, ''); return s.replace(/\s/g, '').length >= 3 ? s : t; };
+const STAGE = ['마감', '후시공', '선배관', '제품', '판넬', '설치'];   // schedule.py STAGES 순서
+const [, um, ud] = data.updated.split('-').map(Number);
+---
+<section class="bd-section sc-sec" id="schedule" data-sc={data.updated} data-stale={STALE}>
+  <div class="bd-container sc">
+    <div class="sc__txt">
+      <h2 class="br-h">시공 예약 현황을<br />날짜별로 공개합니다</h2>
+      <dl>
+        <div class="is-all"><dt>현재 예약된 시공</dt><dd>{data.total.toLocaleString('ko-KR')}<span>건</span></dd></div>
+        {months.map((x) => <div><dt>{x.m}월 시공</dt><dd>{x.n}<span>건</span></dd></div>)}
+      </dl>
+      <a class="br-pill" href="#price">실 수별 상품 보기 <span aria-hidden="true">→</span></a>
+      <p class="sc__at">{um}월 {ud}일 기준</p>
+    </div>
+    <div class="sc__cal">
+      {months.map((x, i) => (
+        <div data-month hidden={i > 0}>
+          <div class="sc__bar">
+            <svg class="sc__wind" viewBox="-26 83 263 156" aria-hidden="true"><path d="M116.26 83.5h120l-13.33 33h-120zM12.02 143.5h200l-13.33 33h-200zM-12.22 203.5h110l-13.33 33h-110zM124.9 201.19h37.62l-15.2 37.62H109.7z" /></svg>
+            <p class="sc__ym" aria-live="polite"><strong>{x.m}<span>월</span></strong> <em>{x.y}</em></p>
+            <span class="sc__logo" aria-hidden="true" set:html={logo} />
+            <button type="button" data-go="-1" aria-label="이전 달" disabled={i === 0}><i aria-hidden="true"></i></button>
+            <button type="button" data-go="1" aria-label="다음 달" disabled={i === months.length - 1}><i aria-hidden="true"></i></button>
+          </div>
+          <div class="sc__view" aria-hidden="true">
+            <div class="sc__week">{['일', '월', '화', '수', '목', '금', '토'].map((d, w) => <span class={`w${w}`}>{d}</span>)}</div>
+            <div class:list={['sc__grid', { 'is-6': x.bars === 4 }]}>
+              {x.cells.map((c) => { const v = days[c.key]; return (
+                <div class:list={['sc__day', `w${c.hol ? 0 : c.w}`, { 'is-out': c.out }]} data-day={c.key}>
+                  <i>{c.d}</i>
+                  {c.hol && <b class="is-hol"><span>{c.hol}</span></b>}
+                  {v?.e.slice(0, x.bars - (c.hol ? 1 : 0)).map(([t, k, u]) => <b class={`t${k}`}><small>{STAGE[k]}</small><span>{short(t)}</span><q><s></s>동 <s class="is-ho"></s>호</q>{u > 0 && short(t).length <= 6 && <u>{u}대</u>}</b>)}
+                  {v && v.n > Math.min(v.e.length, x.bars) && <em>+{v.n - Math.min(v.e.length, x.bars)}</em>}
+                </div>
+              ); })}
+            </div>
+          </div>
+        </div>
+      ))}
+      <p class="sc__foot" aria-hidden="true"><strong>시스템에어컨 설치 · 분해세척</strong><span>baramdaero.com</span></p>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-sc]').forEach((root) => {
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+    if ((Date.parse(today) - Date.parse(root.dataset.sc!)) / 864e5 > Number(root.dataset.stale)) { root.hidden = true; return; }
+    const ms = [...root.querySelectorAll<HTMLElement>('[data-month]')];
+    const cell = (m: HTMLElement) => m.querySelector(`[data-day="${today}"]:not(.is-out)`);
+    const show = (i: number) => ms.forEach((m, k) => { m.hidden = k !== i; });
+    // 달이 바뀐 뒤에 열어도 이번 달을 보인다
+    const now = ms.findIndex(cell); if (now >= 0) { show(now); cell(ms[now])!.classList.add('is-today'); }
+    root.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-go]'); if (!b) return;
+      const i = ms.indexOf(b.closest<HTMLElement>('[data-month]')!) + Number(b.dataset.go); show(i);
+      (ms[i].querySelector<HTMLElement>(`[data-go="${b.dataset.go}"]:not(:disabled)`) ?? ms[i].querySelector<HTMLElement>('[data-go]:not(:disabled)'))?.focus({ preventScroll: true });
+    });
+  });
+</script>
+
+<style>
+  .sc-sec { overflow: hidden; padding: 56px 0 72px; background: #fff; scroll-margin-top: 56px; }
+  .sc dl { display: grid; grid-template-columns: repeat(2, max-content); gap: 14px 40px; margin: 24px 0 20px; }
+  .sc .is-all { grid-column: 1 / -1; }
+  .sc dt { font-size: 15px; color: var(--br-ink-sub); }
+  .sc dd { margin: 2px 0 0; font-size: 24px; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; color: var(--br-ink); font-variant-numeric: tabular-nums; }
+  .sc .is-all dd { font-size: 52px; color: var(--br-teal); }
+  .sc dd span { margin-left: 2px; font-size: 0.55em; }
+  .sc__at { margin-top: 12px; font-size: 13px; color: var(--br-ink-sub); }
+
+  /* 달력 판 — 아래로 겹친 종이 두 장 */
+  .sc__cal { --cell: 103px; --bar: 14px; --fs: 9.5px; --mz: 8px; --hole: 25px; position: relative; margin: 44px -8px 0; border-radius: 14px; background: #fff; color: var(--br-ink);
+    box-shadow: 0 0 0 1px #d3e2e7, 0 6px 0 -1px #fff, 0 6px 0 0 #cfdfe4, 0 12px 0 -4px #fff, 0 12px 0 -3px #d8e5e9, 0 26px 50px rgb(8 47 62 / 0.2); }
+  /* 스프링 고리 — 종이 구멍과 두 줄 고리를 한 칸 무늬로 되풀이한다 */
+  .sc__cal::before { content: ''; position: absolute; z-index: 1; inset: -8px 12px auto; height: 19px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 34'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='0'%3E%3Cstop stop-color='%238fa3ab'/%3E%3Cstop offset='.45' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%237c929b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='8' y='21' width='18' height='10' rx='5' fill='%2300394a'/%3E%3Crect x='11' y='1' width='4.5' height='27' rx='2.25' fill='url(%23g)'/%3E%3Crect x='18.5' y='1' width='4.5' height='27' rx='2.25' fill='url(%23g)'/%3E%3C/svg%3E") 0 0 / var(--hole) 19px round no-repeat; }
+  .sc__bar { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 92px; padding: 16px 6px 4px 16px; border-radius: 14px 14px 0 0; background: linear-gradient(105deg, #006f86 35%, #2490a6); color: #fff; }
+  .sc__wind { position: absolute; right: -6%; top: 8px; height: 150%; fill: #fff; opacity: 0.1; }
+  .sc__ym { position: relative; display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sc__ym strong { font-family: 'GmarketSans', var(--sans); font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+  .sc__ym strong span { margin-left: 2px; font-size: 0.5em; letter-spacing: 0; } .sc__ym em { font-style: normal; }
+  .sc__logo { position: relative; margin: 0 auto 0 12px; padding-left: 12px; border-left: 1px solid rgb(255 255 255 / 0.35); color: #fff; --logo-accent: #fff; }
+  .sc__logo :global(svg) { display: block; height: 18px; width: auto; }
+  .sc__bar button { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: #fff; cursor: pointer; }
+  .sc__bar button:disabled { opacity: 0.35; cursor: default; }
+  .sc__bar button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+  .sc__bar button i { width: 10px; height: 10px; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateX(-2px) rotate(45deg); }
+  .sc__bar [data-go='-1'] i { transform: translateX(2px) rotate(-135deg); }
+  .sc__foot { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 2px solid #006f86; font-size: 12.5px; color: var(--br-ink-sub); }
+  .sc__foot strong { color: #006f86; }
+  .sc__view { user-select: none; }
+  .sc__week, .sc__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .sc__week span { padding: 5px 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--br-ink-sub); }
+  .sc__grid { height: calc(var(--cell) * 5); grid-auto-rows: minmax(0, 1fr); border-top: 1px solid #d6e3e7; -webkit-mask-image: linear-gradient(#000 66%, rgb(0 0 0 / 0.3)); mask-image: linear-gradient(#000 66%, rgb(0 0 0 / 0.3)); }
+  .sc__day { min-width: 0; overflow: hidden; padding: 4px 1px 0; border-right: 1px solid #e4edf0; border-bottom: 1px solid #d6e3e7; }
+  .sc__day:nth-child(7n) { border-right: 0; }
+  .sc__day > i { display: grid; place-items: center; width: 22px; height: 18px; margin: 0 auto 3px; border-radius: 99px; font-size: 12px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sc__week .w0, .w0 > i { color: #c8452f; } .sc__week .w6, .w6 > i { color: #2f6fb3; }
+  .sc__day.is-today { background: #eef8fa; } .sc__day.is-today > i { background: var(--br-teal); color: #fff; }
+  .sc__day.is-out { opacity: 0.38; }
+  .sc__day b { display: flex; align-items: center; gap: 2px; height: var(--bar); margin-bottom: 1px; padding: 0 3px; border-radius: 3px; font-size: var(--fs); font-weight: 600; line-height: var(--bar); white-space: nowrap; color: #fff; opacity: 0.86; }
+  .sc__day b span { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .sc__day b small { flex: none; font-size: inherit; opacity: 0.8; } .sc__day b u { flex: none; margin-left: auto; text-decoration: none; }
+  .sc__day b q { flex: none; quotes: none; } .sc__day b q::before, .sc__day b q::after { content: none; }
+  /* 동·호수 자리의 모자이크 무늬(글자 없음) */
+  .sc__day b s { display: inline-block; vertical-align: -1px; width: var(--mz); height: 8px; margin-right: 1px; border-radius: 1px; background: conic-gradient(rgb(255 255 255 / 0.75) 25%, rgb(255 255 255 / 0.3) 0 50%, rgb(255 255 255 / 0.55) 0 75%, rgb(255 255 255 / 0.15) 0) 0 0 / 6px 6px; }
+  .sc__day b .is-ho { width: calc(var(--mz) * 1.35); }
+  .sc__day .is-hol { background: #fbe9e5; color: #a8351f; opacity: 1; }
+  .sc__day em { display: block; padding-right: 3px; text-align: right; font-size: var(--fs); font-style: normal; line-height: 1.3; color: var(--br-ink-sub); }
+  .t0 { background: #006f86; } .t1 { background: #2e8fa3; } .t2 { background: #4a9bab; } .t3 { background: #0c5566; } .t4, .t5 { background: #6d8b96; }
+  /* 휴대폰 — 칸이 좁아 두 줄(단지 / 동·호)로 세 건씩 */
+  @media (max-width: 959px) {
+    .sc__cal { --cell: 106px; --mz: 7px; --fs: 9.5px; }
+    .sc__day em, .sc__day b small, .sc__day b u, .sc__day b:nth-of-type(n + 4):nth-of-type(n) { display: none; }
+    .is-6 .sc__day b:nth-of-type(n + 3):nth-of-type(n) { display: none; }
+    .sc__day b:not(.is-hol) { display: block; height: 25px; padding-top: 2px; line-height: 11px; }
+    .sc__day b span, .sc__day b q { display: block; overflow: hidden; } .sc__day b q { font-size: 8px; line-height: 10px; letter-spacing: -0.02em; }
+    .sc__day b s { height: 6px; vertical-align: 0; background-size: 4px 4px; margin-right: 0; }
+  }
+  /* PC — 글과 숫자를 위에 한 줄로 두고 달력은 본문보다 조금 넓게 편다 */
+  @media (min-width: 960px) {
+    .sc-sec { padding: 88px 0 112px; }
+    .sc__txt { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 40px; }
+    .sc__txt .br-h { grid-row: 1 / 3; } .sc dl { display: flex; align-items: end; gap: 36px; margin: 0; } .sc .is-all dd { font-size: 64px; line-height: 1; } .sc dd { font-size: 30px; }
+    .sc__txt .br-pill { display: none; } .sc__at { margin-top: 10px; text-align: right; }
+    .sc__cal { --cell: 136px; --bar: 17px; --fs: 11.5px; --mz: 13px; --hole: 32px; width: min(1240px, 100vw - 64px); margin: 48px 0 0 50%; transform: translateX(-50%); }
+    .sc__cal::before { inset: -10px 18px auto; height: 24px; background-size: var(--hole) 24px; }
+    .sc__bar { min-height: 122px; padding: 22px 16px 6px 28px; } .sc__ym { font-size: 21px; gap: 12px; } .sc__ym strong { font-size: 72px; }
+    .sc__logo { margin-left: 24px; padding-left: 24px; } .sc__logo :global(svg) { height: 27px; } .sc__foot { padding: 14px 24px; font-size: 14px; }
+    .sc__day { padding-inline: 2px; } .sc__day > i { font-size: 13px; width: 26px; height: 20px; } .sc__day b { gap: 4px; padding-inline: 6px; border-radius: 4px; }
+  }
+</style>
