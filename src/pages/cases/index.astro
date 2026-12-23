@@ -9,11 +9,17 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import CaseCard from '../../components/CaseCard.astro';
-import PageHero from '../../components/v2/PageHero.astro';
+import CaseMap from '../../components/cases/CaseMap.astro';
+import LiveMap from '../../components/cases/LiveMap.astro';
+import ShopRooms from '../../components/cases/ShopRooms.astro';
+import Schedule from '../../components/cases/Schedule.astro';
+import metro from '../../content/site/metro-map.json';
+import { metroMap } from '../../lib/metro-spots';
+import '../../styles/cases-light.css';
 import CtaBand from '../../components/v2/CtaBand.astro';
 import { normFaq } from '../../scripts/faq-rank';
 import LogTable from '../../components/cases/LogTable.astro';
-import { RECORDS, COMPLEXES, MONTHS, REGIONS, KINDS, kindOf, fmtYm, fmtDate, regionSlug, LOG_UPDATED } from '../../lib/caselog';
+import { RECORDS, COMPLEXES, MONTHS, REGIONS, KINDS, kindOf, stats, ymOf, fmtYm, fmtDate, regionSlug, LOG_UPDATED } from '../../lib/caselog';
 
 // sample: true 사례는 비공개(사람이 사진 확인 뒤 줄을 지우면 자동 노출)
 const entries = (await getCollection('cases'))
@@ -45,6 +51,16 @@ const haystack = (e: (typeof entries)[number]) => normFaq([
   e.data.title, e.data.region, e.data.space, e.data.brand, e.data.type, e.data.model, e.data.building, ...e.data.tags, e.data.live ? '거주 중 설치 거주중 보양' : '',
 ].filter(Boolean).join(' '));
 
+const { onMap, mapTotal, mapSpots, mapAreas } = metroMap(entries);
+// 최근 사진 6건 — 지역이 겹치지 않게
+const seenRegion = new Set<string>();
+const recent = entries.filter((e) => e.data.cover && e.data.type === '설치' && !seenRegion.has(e.data.region) && seenRegion.add(e.data.region)).slice(0, 6);
+const INTRO = [
+  { t: '바람대로 소개', d: '시공 원칙과 작업 방식', h: '/' },
+  { t: '설치 절차', d: '실측부터 마감까지 단계별 안내', h: '/install/' },
+  { t: '자주 묻는 질문', d: '천장 조건과 배관, 비용 산정 기준', h: '/faq/' },
+];
+
 const siteUrl = Astro.site?.href.replace(/\/$/, '') ?? '';
 const jsonLd = [
   {
@@ -67,16 +83,64 @@ const jsonLd = [
 ];
 ---
 <Base title="시스템에어컨 시공사례" description="바람대로 시스템에어컨 설치·세척 시공사례. 아파트명이나 지역으로 찾을 수 있습니다." jsonLd={jsonLd}>
-  {/* 제목은 '시공사례' 그대로(2026-10-06 대표: '기록을 쌓는 중입니다' 폐기) — 제목이 분류를 말하므로 라벨 행은 뺀다 */}
-  <PageHero>
-    시공사례
-    <Fragment slot="sub">시공 기록 {n(RECORDS.length)}건 · 단지 {n(COMPLEXES.length)}곳 · <span class="nb">사진 사례 {n(entries.length)}건</span></Fragment>
-  </PageHero>
+  {/* 광고 첫 화면 순서(2026-12-22 대표): 지도 → 사진 → 회사 소개 → 예약 달력 → 실 수별 상품·쿠폰 → 전체 기록 찾기 → 견적 문의 */}
+  <section class="bd-section cl">
+    <div class="bd-container cl__grid">
+      <header class="cl__head">
+        <p class="cl__crumb">시스템에어컨 시공사례</p>
+        {/* 광고 주소에 ?r=서울 송파 가 붙으면 '송파 시공 실적 220건, / 단지별로 공개합니다' 로 바뀐다(아래 스크립트) */}
+        <h1 class="cl__title" data-hook>시스템에어컨 시공 실적,<br />단지별로 공개합니다</h1>
+        <p class="cl__sub">서울 {onMap.filter((g) => g.region.startsWith('서울')).length}개 구 전체와 경기·인천, 누적 <strong>{mapTotal.toLocaleString('ko-KR')}건</strong>.<br />거주하시는 단지의 시공 기록을 확인하실 수 있습니다.</p>
+      </header>
+      <div class="cl__map">
+        <LiveMap areas={mapAreas}>
+          <CaseMap map={metro} spots={mapSpots} areas={mapAreas} />
+        </LiveMap>
+      </div>
+      <div class="cl__side">
+        <div class="cl__go">
+          <a class="bd-cta" href="#price">실 수별 설치 가격 보기</a>
+          <a class="br-pill" href="#photos">시공 사진 보기 <span aria-hidden="true">→</span></a>
+        </div>
+        <form class="cl__find" role="search" action="/cases/#find" method="get" data-quick>
+          <label for="cl-q">단지 검색</label>
+          <div><input id="cl-q" name="q" type="search" placeholder="예) 잠실엘스, 성남" autocomplete="off" enterkeyhint="search" /><button type="submit">찾기</button></div>
+        </form>
+        <p class="cl__top-h">주요 시공 지역</p>
+        <ul class="cl__top">
+          {mapSpots.slice(0, 6).map((s) => <li><a href={s.href} data-mapgo={s.key}>{s.name} <span>{s.n}건</span></a></li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="bd-section cl-sec" id="photos">
+    <div class="bd-container">
+      <h2 class="br-h">시공 품질은<br />현장 사진으로 보여드립니다</h2>
+      <div class="case-grid cl-photos">{recent.map((e) => <CaseCard entry={e} />)}</div>
+      <a class="br-pill cl-more" href="#find">사진 사례 {entries.length.toLocaleString('ko-KR')}건에서 찾기 <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+
+  <section class="bd-section cl-sec cl-sec--base">
+    <div class="bd-container cl-intro">
+      <div>
+        <h2 class="br-h">문의부터 A/S까지<br />한 팀이 맡습니다</h2>
+        <p class="br-body">삼성·LG 공식 설치 파트너로, 시공은 자사 기술진이 직접 합니다.</p>
+      </div>
+      <ul>{INTRO.map((x) => <li><a href={x.h}><strong>{x.t}</strong><span>{x.d}</span><i aria-hidden="true"></i></a></li>)}</ul>
+    </div>
+  </section>
+
+  <Schedule />
+
+  <ShopRooms from="cases" />
 
   {/* 사진 사례도 기록도 없으면 섹션째 그리지 않는다 */}
   {(entries.length > 0 || RECORDS.length > 0) && (
-  <section class="bd-section cases">
+  <section class="bd-section cases" id="find">
     <div class="bd-container">
+      <h2 class="br-h cases__h">{onMap.reduce((n, g) => n + g.complexes.length, 0).toLocaleString('ko-KR')}개 단지의<br />시공 기록을 조회합니다</h2>
       <form class="case-find" role="search" data-case-find action="/cases/" method="get">
         <label class="case-find__label" for="case-q">아파트명이나 지역으로 찾기</label>
         <input class="case-find__input" id="case-q" name="q" type="search" placeholder="예) 봇들마을, 성남" autocomplete="off" enterkeyhint="search" />
@@ -177,7 +241,7 @@ const jsonLd = [
   </section>
   )}
 
-  <CtaBand>
+  <CtaBand also="quote">
     우리 집 실 수에 맞는<br /><em>가격</em>을 확인해 보세요
     <Fragment slot="sub">상품마다 기본 설치비와 부가세가 포함된 가격이 있습니다.</Fragment>
   </CtaBand>
@@ -362,10 +426,71 @@ const jsonLd = [
       gust(fresh); // 새로 열린 줄이 차례로 온다
     });
     apply(false);
+    // 지역 광고로 들어온 사람에게는 그 동네 이름과 건수로 말한다. 20건이 안 되는 곳은 숫자 없이
+    const hook = document.querySelector<HTMLElement>('[data-hook]');
+    const spot = (JSON.parse(document.querySelector('[data-spots]')?.textContent || '[]') as { key: string; n: number }[]).find((s) => s.key === new URLSearchParams(location.search).get('r'));
+    if (hook && spot) {
+      const num = document.createElement('em'); num.textContent = `${spot.n}건`;
+      hook.replaceChildren(`${spot.key.split(' ').slice(1).join(' ')} 시공 실적`, ...(spot.n >= 20 ? [' ', num] : []), ',', document.createElement('br'), '단지별로 공개합니다');
+    }
+    // 첫 화면의 '우리 단지 찾기' — 새로 열지 않고 아래 찾기로 넘긴다
+    const quick = document.querySelector<HTMLFormElement>('[data-quick]');
+    quick?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      input.value = quick.querySelector('input')!.value; apply();
+      document.querySelector('#find')!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      input.focus({ preventScroll: true });
+    });
   }
 </script>
 
 <style>
+  .cl { padding-block: 28px 56px; background: var(--br-base); }
+  .cl__grid { display: grid; gap: 18px; }
+  .cl__grid > * { min-width: 0; }
+  .cl__crumb { font-size: 14px; font-weight: 700; color: var(--br-ink-sub); }
+  .cl__title { margin-top: 6px; font-size: clamp(29px, 4.4vw, 46px); line-height: 1.28; letter-spacing: -0.02em; }
+  .cl__title :global(em) { font-style: normal; color: var(--br-teal); font-variant-numeric: tabular-nums; }
+  .cl__sub { margin-top: 8px; font-size: 15px; color: var(--br-ink-sub); font-variant-numeric: tabular-nums; }
+  .cl__sub { line-height: 1.6; }
+  .cl__sub strong { color: var(--br-ink); font-weight: 700; }
+  .cl__go { display: grid; gap: 10px; }
+  .cl__go > a { justify-content: center; text-align: center; }
+  .cl__find { margin-top: 26px; }
+  .cl__find label, .cl__top-h { display: block; font-size: 16px; font-weight: 700; color: var(--br-ink); }
+  .cl__find div { display: flex; gap: 8px; margin-top: 8px; }
+  .cl__find input { flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border: 1px solid color-mix(in srgb, var(--br-ink-sub) 45%, #fff); border-radius: var(--radius); background: #fff; font: inherit; font-size: 16px; color: var(--br-ink); }
+  .cl__find input::placeholder { color: var(--br-ink-sub); }
+  .cl__find button { flex: none; min-width: 68px; border: 1px solid var(--br-line); border-radius: var(--radius); background: #fff; font: inherit; font-size: 16px; font-weight: 700; color: var(--br-teal); cursor: pointer; }
+  .cl :is(input, button, .cl__top a):focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
+  .cl__top-h { margin-top: 26px; }
+  .cl__top { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .cl__top a { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid var(--br-line); font-size: 15px; font-weight: 600; color: var(--br-ink); text-decoration: none; }
+  .cl__top span { font-weight: 700; color: var(--br-teal); font-variant-numeric: tabular-nums; }
+  .cl-sec { padding-block: 56px; scroll-margin-top: 56px; }
+  .cl-sec--base { background: #fff; }
+  .cl-photos { margin-top: var(--head-gap); }
+  .cl-more { margin-top: 24px; }
+  .cl-intro { display: grid; gap: 28px; }
+  .cl-intro .br-body { margin-top: 16px; }
+  .cl-intro ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--br-line); }
+  .cl-intro li { border-bottom: 1px solid var(--br-line); }
+  .cl-intro a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; padding: 18px 4px; color: inherit; text-decoration: none; }
+  .cl-intro strong { font-size: 18px; color: var(--br-ink); }
+  .cl-intro span { grid-column: 1; font-size: 15px; color: var(--br-ink-sub); }
+  .cl-intro i { grid-area: 1 / 2 / 3 / 3; width: 9px; height: 9px; margin-right: 6px; border: solid var(--br-teal); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .cl-intro a:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
+  .cases { scroll-margin-top: 56px; }
+  .cases__h { margin-bottom: var(--head-gap); }
+  @media (max-width: 600px) { .cl-photos > :nth-child(n + 4) { display: none; } } /* 휴대폰은 세 장 — 가격까지 가는 길을 짧게 */
+  @media (min-width: 960px) {
+    .cl { padding-block: 48px 80px; }
+    .cl__grid { grid-template-columns: 372px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 26px 40px; }
+    .cl__title { font-size: 38px; }
+    .cl__head { grid-area: 1 / 1; } .cl__side { grid-area: 2 / 1; } .cl__map { grid-area: 1 / 2 / 3 / 3; }
+    .cl-sec { padding-block: 88px; }
+    .cl-intro { grid-template-columns: 1fr 1fr; align-items: center; gap: 64px; }
+  }
   .cases { background: transparent; } /* 유리 카드 호스트 */
   .case-find { margin-bottom: 32px; display: grid; gap: 12px; }
   .case-find__label { font-size: 14px; font-weight: 700; color: var(--br-ink-sub); }

@@ -2,7 +2,7 @@ import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 
 // 시공사례 — md 1건 = 사례 레코드 1건. 글이 아니라 데이터로 쌓아
-// 사례 목록·상세·블로그 related_cases·llms.txt·홈 '시공사례 보러가기' 노출 조건에서 쓴다.
+// 사례 목록·상세·블로그 related_cases·llms.txt·홈 시공사례 지도에서 쓴다.
 // 신규 필드는 전부 선택 — 기존 사례 md와 소비처(목록·상세)는 그대로 동작한다.
 // ⚠️ 개인정보 규칙은 src/content/cases/README.txt 참조 (동호수·상세주소·고객명·업체명 기재 금지 — 단지명·평형 타입은 허용, 2026-09-30).
 const cases = defineCollection({
@@ -63,6 +63,10 @@ const blog = defineCollection({
     date: z.coerce.date(),
     cover: z.string().optional(),
     sample: z.boolean().default(false),
+    guide: z.object({
+      key: z.string(), label: z.string(), subtitle: z.string(), keywords: z.string(),
+      toc: z.record(z.string(), z.string()),
+    }).optional(),
     // ---- GEO 확장 ----
     question: z.string().default(''), // 검색어형 제목 (비면 title 사용)
     answer: z.string().default(''), // 결론 2~3문장 — 본문 최상단 별도 블록

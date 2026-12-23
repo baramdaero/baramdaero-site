@@ -1,0 +1,195 @@
+---
+// 실제 지도 위의 시공 지도(2026-12-22 대표: 호갱노노처럼 건수 + 시공 사진). 시·구 → 동 → 단지로 나뉜다. 손가락·휠·단추로 확대·축소.
+// 바탕은 OpenFreeMap(키 없음, OpenStreetMap 자료), 그리는 도구는 MapLibre(BSD-3) — public/vendor/maplibre.
+// 그래픽 기능(WebGL2)이 꺼진 브라우저·자바스크립트 없는 화면에서는 안쪽(slot)에 넣은 그림 지도(CaseMap)가 대신 나온다.
+// 한 손가락·휠은 화면을 넘기고, 지도를 한 번 누른 뒤부터 지도를 움직인다 — 광고로 들어온 사람이 지도에 걸려 아래 상품까지 못 내려가면 안 된다.
+interface Props {
+  /** 묶어 보기 단추 — span = '서,남,동,북' 경도·위도. 첫 칸이 처음 보이는 자리다 */
+  areas: { label: string; span: string; n: number }[];
+}
+const { areas } = Astro.props;
+---
+<div class="lm__plain" data-plain hidden><slot /></div>
+<noscript><style is:inline>.lm { display: none; } .lm__plain[hidden] { display: block; }</style></noscript>
+<div class="lm" data-lm>
+  <div class="lm__areas" role="group" aria-label="지도에서 볼 곳">{areas.map((a, i) => <button type="button" data-area={a.span} aria-pressed={i === 0 ? 'true' : 'false'}>{a.label} <span>{a.n.toLocaleString('ko-KR')}</span></button>)}</div>
+  <div class="lm__stage">
+    <div class="lm__map" data-map aria-label="시공 지도"></div>
+    <div class="lm__zoom"><button type="button" data-z="1" aria-label="확대">+</button><button type="button" data-z="-1" aria-label="축소">−</button></div>
+    <div class="lm__card" data-card hidden aria-live="polite">
+      <img alt="" width="84" height="84" hidden /><div><p class="lm__name"></p><p class="lm__dong"></p><p class="lm__n"></p></div>
+      <a class="br-pill" href="#"><span></span> <span aria-hidden="true">→</span></a>
+      <button type="button" class="lm__x">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  type Row = { at: [number, number]; name: string; n: number; slug: string; where: string; ph: number; face: string; tier: 'gu' | 'dong' | 'apt' };
+  // 지도 색 — 네이버 지도처럼 밝은 바탕, 노란 길, 연두 공원, 하늘색 물
+  const paintLand = (style: any) => {
+    for (const l of style.layers) {
+      const set = (k: string, v: string) => { l.paint = { ...l.paint, [k]: v }; };
+      if (l.layout?.['text-field']) l.layout['text-field'] = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
+      if (l.type === 'background') set('background-color', '#f7f7f3');
+      if (/^water($|-inter)/.test(l.id)) set('fill-color', '#a9d5f5');
+      if (/^waterway/.test(l.id) && l.type === 'line') set('line-color', '#a9d5f5');
+      if (/^(park|landcover-(grass|wood))/.test(l.id) && l.type === 'fill') { set('fill-color', '#cfe9bd'); if (l.id === 'landcover-wood') l.paint['fill-opacity'] = 0.7; }
+      if (/^landuse-(residential|suburb|industrial|commercial)/.test(l.id)) set('fill-color', '#f1efe9');
+      if (/motorway/.test(l.id) && l.type === 'line') set('line-color', /casing/.test(l.id) ? '#e8a94a' : '#ffcf6b');
+      else if (/(primary|trunk|secondary|link)/.test(l.id) && l.type === 'line') set('line-color', /casing/.test(l.id) ? '#ead9a0' : '#fff3bf');
+    }
+    // 도로 번호판·버스 정류장·가게는 빼고, 지역 이름은 말풍선과 겹쳐 함께 뺀다. 지하철역은 남긴다
+    for (const l of style.layers) if (/transit/.test(l.id)) l.filter = ['match', ['get', 'class'], ['railway', 'rail'], true, false];
+    style.layers = style.layers.filter((l: any) => !/shield|disputed|ferry|oneway/.test(l.id) && l['source-layer'] !== 'place' && (l['source-layer'] !== 'poi' || /transit/.test(l.id)));
+    return style;
+  };
+  const LIB = `${location.origin}/vendor/maplibre/maplibre-gl.mjs`; // 전체 주소라야 개발 서버가 소스로 착각하지 않는다
+
+  const getJson = (u: string) => fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); });
+  /** 잠깐 끊긴 것이면 조금 뒤 다시 — 세 번까지 */
+  const again = async (f: (n: number) => Promise<any>) => { for (let n = 0; ; n++) try { return await f(n); } catch (e) { if (n >= 2) throw e; await new Promise((r) => setTimeout(r, 500 * (n + 1))); } };
+
+  const start = async (root: HTMLElement) => {
+    const card = root.querySelector<HTMLElement>('[data-card]')!;
+    let want = new URLSearchParams(location.search).get('r') ?? '', goto = (k: string) => { want = k; };
+    document.addEventListener('click', (e) => {
+      const a = (e.target as Element).closest<HTMLElement>('[data-mapgo]'); if (root.hidden || !a || e.metaKey || e.ctrlKey || e.shiftKey) return; // 그림 지도로 바뀌었으면 그쪽이 받는다
+      e.preventDefault(); goto(a.dataset.mapgo!);
+      const top = root.getBoundingClientRect().top;
+      if (top < 60 || top > innerHeight * 0.5) root.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+    if (!document.querySelector('link[data-ml]')) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/vendor/maplibre/maplibre-gl.css' }));
+    // 지도 색 설정은 우리 사이트에 둔다. 바깥 지도 서버가 멈춰도 시공 건수·단지 표시는 떠야 한다(12-22 대표 화면에서 통째로 안 뜬 일)
+    const [ml, data, style] = await Promise.all([again((n) => import(/* @vite-ignore */ n ? `${LIB}?${n}` : LIB)), again(() => getJson('/cases/live.json')), again(() => getJson('/vendor/maplibre/style-color.json'))]);
+    const row = (tier: Row['tier']) => ([x, y, name, n, slug, where, ph, face]: any[]): Row => ({ at: [x, y], name, n, slug, where, ph, face: face ?? (ph ? slug : ''), tier });
+    const by = (a: Row, b: Row) => b.n - a.n;
+    const gus = data.gus.map(row('gu')).sort(by), dongs = data.dongs.map(row('dong')).sort(by), apts: Row[] = data.apts.map(row('apt')).sort(by);
+    const areas = [...root.querySelectorAll<HTMLButtonElement>('[data-area]')], span = (s: string) => s.split(',').map(Number) as [number, number, number, number];
+    const map = new ml.Map({ container: root.querySelector('[data-map]'), style: paintLand(style), bounds: span(areas[0].dataset.area!), fitBoundsOptions: { padding: 8 }, minZoom: 7.5, maxZoom: 17,
+      maxBounds: [125.4, 36.4, 128.6, 38.6], cooperativeGestures: true, dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: { compact: false }, localIdeographFontFamily: '"Pretendard Variable", sans-serif' });
+    map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
+    (root as any).map = map; // 점검용
+    const stage = root.querySelector<HTMLElement>('.lm__stage')!;
+    stage.addEventListener('click', () => map.cooperativeGestures.disable());
+    document.addEventListener('pointerdown', (e) => { if (!stage.contains(e.target as Node)) map.cooperativeGestures.enable(); });
+
+    const shown = new Map<string, { m: any; row: Row }>(); let picked: Row | null = null;
+    const key = (r: Row, shot: boolean) => `${r.tier}|${r.slug}|${shot}`;
+    const tier = (z: number) => (z < 10.6 ? gus : z < 13 ? dongs : apts);
+    // 말풍선 크기(화면 px) — 사진이 있는 것과 건수만 있는 것. 좁은 화면은 사진 말풍선도 작게
+    const small = () => map.getContainer().clientWidth < 520;
+    const wide = (r: Row, shot: boolean) => (shot ? (small() ? 72 : 80) + (r.tier === 'apt' ? 18 : 0) : r.tier === 'apt' ? Math.max(58, Math.min(118, r.name.length * 11.5 + 20)) : Math.max(56, r.name.length * 13 + 24));
+    const tall = (shot: boolean) => (shot ? (small() ? 77 : 89) : 51);
+    const node = (r: Row, shot: boolean) => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = `lm-m ${shot ? 'is-shot' : r.n >= 10 || r.tier === 'gu' ? '' : r.n >= 3 ? 'is-mid' : 'is-pale'}`; b.style.width = shot ? `${wide(r, shot)}px` : '';
+      b.setAttribute('aria-label', `${r.name} 시공 ${r.n}건`);
+      const t = (tag: string, s: string) => { const e = document.createElement(tag); e.textContent = s; return e; };
+      if (shot) b.append(Object.assign(document.createElement('img'), { src: `/cases/pin/${encodeURIComponent(r.face)}.webp`, alt: '', width: 88, height: 66 }));
+      b.append(t('span', r.name), t('strong', `${r.n.toLocaleString('ko-KR')}건`));
+      b.addEventListener('click', (e) => { e.stopPropagation(); map.cooperativeGestures.disable(); choose(r); });
+      return b;
+    };
+    // 건수 많은 곳부터 건수 말풍선 자리를 주고, 그다음 큰 곳부터 사진으로 바꾼다.
+    // 사진은 건수가 적은 이웃(뒤쪽 순위)만 밀어낼 수 있다 — 큰 동네의 건수가 사진에 가려 빠지면 안 된다. 자리가 없는 곳은 점으로 남는다
+    const draw = () => {
+      const z = map.getZoom(), { clientWidth: w, clientHeight: h } = map.getContainer(), list = tier(z), keep = new Set<string>();
+      const fixed = [[w - 60, 8, w, 106], [w - 310, h - 18, w, h]]; // 확대·축소 단추, 지도 출처
+      const hit = (a: number[], b: number[]) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+      const boxOf = (r: Row, shot: boolean) => { const p = map.project(r.at), half = wide(r, shot) / 2 + 3; return [p.x - half, p.y - tall(shot), p.x + half, p.y + 1]; };
+      const inside = (q: number[]) => q[0] >= 0 && q[2] <= w && q[1] >= 0 && q[3] <= h && !fixed.some((o) => hit(q, o));
+      let put: { r: Row; q: number[]; shot: boolean }[] = [];
+      for (const r of picked && list === apts ? [picked, ...list.filter((x) => x !== picked)] : list) {
+        const q = boxOf(r, false); if (r === picked || (inside(q) && !put.some((o) => hit(q, o.q)))) put.push({ r, q, shot: false });
+      }
+      const firm = new Set(put.slice(0, Math.max(7, Math.round(w * h / 33000))));
+      let shots = Math.max(5, Math.round(w * h / 38000));
+      for (const o of list === apts || small() ? [...put] : put.slice(0, Math.ceil(put.length * 0.6))) {
+        if (!shots) break; if (!o.r.face || !put.includes(o)) continue;
+        const q = boxOf(o.r, true), near = put.filter((x) => x !== o && hit(q, x.q));
+        if (!inside(q) || near.some((x) => x.shot || firm.has(x) || x.r === picked)) continue;
+        put = put.filter((x) => !near.includes(x)); o.q = q; o.shot = true; shots--;
+      }
+      for (const { r, shot } of put) {
+        const k = key(r, shot); keep.add(k);
+        if (!shown.has(k)) shown.set(k, { row: r, m: new ml.Marker({ element: node(r, shot), anchor: 'bottom', offset: [0, -7] }).setLngLat(r.at).addTo(map) });
+        shown.get(k)!.m.getElement().classList.toggle('is-on', r === picked);
+      }
+      for (const [k, v] of shown) if (!keep.has(k)) { v.m.remove(); shown.delete(k); }
+    };
+    const choose = (r: Row) => {
+      if (r.tier !== 'apt') { map.flyTo({ center: r.at, zoom: r.tier === 'gu' ? 11.8 : 14.2, duration: 700 }); return; }
+      picked = r; card.hidden = false;
+      const img = card.querySelector('img')!; img.hidden = !r.face; if (r.face) img.src = `/cases/pin/${encodeURIComponent(r.face)}.webp`;
+      card.querySelector('.lm__name')!.textContent = r.name; card.querySelector('.lm__dong')!.textContent = r.where; card.querySelector('.lm__n')!.textContent = `설치 ${r.n}건`;
+      const a = card.querySelector('a')!; a.href = `/cases/apt/${r.slug}/`; a.firstElementChild!.textContent = r.ph ? `시공 사진 ${r.ph}건 보기` : '시공 기록 보기';
+      document.querySelector<HTMLButtonElement>('[data-chat-teaser-close]')?.click();
+      map.easeTo({ center: r.at, offset: [0, -card.offsetHeight / 2 + 20], duration: 400 }); draw();
+    };
+    const close = () => { picked = null; card.hidden = true; draw(); };
+    root.querySelector('.lm__x')!.addEventListener('click', close);
+    root.querySelectorAll<HTMLButtonElement>('[data-z]').forEach((b) => b.addEventListener('click', () => map.zoomTo(map.getZoom() + +b.dataset.z! * 1.2, { duration: 300 })));
+    areas.forEach((b) => b.addEventListener('click', () => { close(); areas.forEach((o) => o.setAttribute('aria-pressed', String(o === b))); map.fitBounds(span(b.dataset.area!), { padding: 8, duration: 700 }); }));
+
+    map.once('style.load', () => {
+      // 모든 단지는 점으로 깔려 있다 — 표시가 겹쳐 빠진 곳도 '여기도 했다'가 보인다
+      map.addSource('apts', { type: 'geojson', data: { type: 'FeatureCollection', features: apts.map((a, i) => ({ type: 'Feature', id: i, properties: { i }, geometry: { type: 'Point', coordinates: a.at } })) } });
+      map.addLayer({ id: 'apts', type: 'circle', source: 'apts', paint: { 'circle-color': getComputedStyle(root).getPropertyValue('--br-teal').trim(), 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.42, 13, 0.75], 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 1.9, 11, 3.2, 14, 6], 'circle-stroke-color': '#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, 0, 13, 1.5] } });
+      map.on('click', (e: any) => {
+        const f = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ['apts'] });
+        if (map.getZoom() >= 11.5 && f.length) choose(apts[f[0].properties.i]); else close();
+      });
+      let t = 0; map.on('move', () => { if (performance.now() - t > 120) { t = performance.now(); draw(); } }); map.on('moveend', draw);
+      map.on('dragstart', () => areas.forEach((o) => o.setAttribute('aria-pressed', 'false')));
+      goto = (k) => { const a = apts.find((x) => x.slug === k); if (a) { if (map.getZoom() < 14) map.jumpTo({ zoom: 14 }); choose(a); return; } const g = gus.find((x: Row) => x.slug === k); if (!g) return; close(); areas.forEach((o) => o.setAttribute('aria-pressed', 'false')); map.flyTo({ center: g.at, zoom: 11.6, duration: root.dataset.ready ? 700 : 0 }); };
+      if (want) goto(want);
+      draw(); root.dataset.ready = '1';
+    });
+  };
+  const plain = (root: HTMLElement) => {
+    const box = root.parentElement!.querySelector<HTMLElement>('[data-plain]')!; root.hidden = true; box.hidden = false;
+  };
+  const canDraw = !!document.createElement('canvas').getContext('webgl2'); // 안 되면 도구(0.4MB)를 받지도 않는다
+  document.querySelectorAll<HTMLElement>('[data-lm]').forEach((r) => (canDraw ? start(r) : Promise.reject(new Error('WebGL2 없음'))).catch((e) => { console.warn('지도', e); plain(r); }));
+</script>
+
+<style>
+  .lm__areas { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 10px; }
+  .lm__areas::-webkit-scrollbar { display: none; }
+  .lm__areas button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--br-line); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; font-weight: 600; color: var(--br-ink); cursor: pointer; }
+  .lm__areas button span { margin-left: 2px; color: var(--br-ink-sub); font-variant-numeric: tabular-nums; }
+  .lm__areas button[aria-pressed='true'] span { color: inherit; }
+  .lm__areas button[aria-pressed='true'] { background: var(--br-teal); border-color: var(--br-teal); color: #fff; }
+  .lm__stage { position: relative; aspect-ratio: 1 / 1; border: 1px solid var(--br-line); border-radius: var(--radius); overflow: hidden; background: #f2f3f0; }
+  .lm__map { position: absolute; inset: 0; }
+  .lm__zoom { position: absolute; top: 12px; right: 12px; display: grid; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 2px 10px color-mix(in srgb, var(--br-teal-deep) 20%, transparent); }
+  .lm__zoom button { width: 44px; height: 44px; border: 0; background: none; font-size: 24px; line-height: 1; color: var(--br-ink); cursor: pointer; }
+  .lm__zoom button + button { border-top: 1px solid var(--br-line); }
+  .lm__card { position: absolute; inset: auto 10px 30px; z-index: 5; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; padding: 14px; border-radius: var(--radius); background: #fff; box-shadow: 0 6px 24px color-mix(in srgb, var(--br-teal-deep) 22%, transparent); }
+  .lm__card[hidden], .lm__card img[hidden] { display: none; }
+  .lm__card img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; }
+  .lm__card img[hidden] + div { grid-column: 1 / -1; }
+  .lm__name { padding-right: 52px; font-size: 18px; font-weight: 700; line-height: 1.35; color: var(--br-ink); }
+  .lm__dong { font-size: 13.5px; color: var(--br-ink-sub); }
+  .lm__n { margin-top: 6px; font-size: 16px; font-weight: 700; color: var(--br-teal); }
+  .lm__card .br-pill { grid-column: 1 / -1; justify-content: center; }
+  .lm__x { position: absolute; top: 2px; right: 4px; min-width: 44px; min-height: 44px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--br-ink-sub); cursor: pointer; }
+  .lm :is(button, a):focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
+  .lm :global(.maplibregl-ctrl-attrib) { font-size: 11px; }
+  .lm :global(.maplibregl-cooperative-gesture-screen) { display: none; } /* 넘기는 손가락마다 뜨는 안내 막 */
+  /* 말풍선 */
+  .lm :global(.lm-m) { display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 5px 9px 6px; border: 0; border-radius: 9px; background: var(--br-teal); color: #fff; font-family: inherit; line-height: 1.2; box-shadow: 0 2px 6px rgb(0 40 52 / 0.28); cursor: pointer; }
+  .lm :global(.lm-m::after) { content: ''; position: absolute; top: calc(100% - 1px); left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 7px solid var(--br-teal); }
+  .lm :global(.lm-m span) { max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+  .lm :global(.lm-m strong) { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lm :global(.is-mid) { background: #2f7488; } .lm :global(.is-mid::after) { border-top-color: #2f7488; }
+  .lm :global(.is-pale) { background: #fff; color: var(--br-teal); } .lm :global(.is-pale::after) { border-top-color: #fff; }
+  .lm :global(.is-shot) { grid-template-columns: minmax(0, auto) auto; justify-content: center; align-items: baseline; gap: 5px 4px; padding: 3px 3px 6px; border-radius: 11px; }
+  .lm :global(.is-shot img) { grid-column: 1 / -1; width: 100%; height: 52px; border-radius: 8px; object-fit: cover; background: #2f7488; }
+  .lm :global(.is-shot strong) { font-size: 13px; }
+  .lm :global(.is-shot span) { max-width: 100%; padding-left: 4px; } .lm :global(.is-shot strong) { padding-right: 4px; }
+  @media (max-width: 559px) { .lm :global(.is-shot) { gap: 4px 3px; } .lm :global(.is-shot img) { height: 42px; } .lm :global(.is-shot span) { font-size: 11.5px; } .lm :global(.is-shot strong) { font-size: 12px; } }
+  .lm :global(.lm-m.is-on) { z-index: 4; background: var(--br-ink); color: #fff; } .lm :global(.lm-m.is-on::after) { border-top-color: var(--br-ink); }
+  @media (min-width: 960px) { .lm__stage { aspect-ratio: auto; height: min(680px, calc(100dvh - 290px)); min-height: 480px; } .lm__card { inset: auto auto 16px 16px; width: 360px; } }
+</style>

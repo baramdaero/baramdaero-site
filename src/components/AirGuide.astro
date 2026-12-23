@@ -1,0 +1,132 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { SITE_CONFIG, shopHref } from '../config.js';
+import GuideCosts from './GuideCosts.astro';
+import '../styles/guide.css';
+
+interface Props { post?: CollectionEntry<'blog'> }
+const { post } = Astro.props;
+const guide = post?.data.guide;
+const posts = (await getCollection('blog')).filter(p => !p.data.sample)
+  .sort((a,b) => a.id.localeCompare(b.id,'en'));
+const categories = [...new Set(posts.map(p => p.data.guide?.label || p.data.topic).filter(Boolean))];
+const tracking = 'utm_source=baramdaero_guide&utm_content=' + encodeURIComponent(guide?.key || 'index');
+const tracked = (path: string) => path + (path.includes('?') ? '&' : '?') + tracking;
+const cost = guide?.key === 'install-cost';
+const site = cost ? '잠실엘스' : '잠실 트리지움';
+const caseId = cost ? '2026-12-01-잠실엘스-설치' : '2026-09-18-트리지움-설치';
+const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
+---
+<div class:list={['air-guide', {story: post}]}>
+  <div class="hero">
+    <svg viewBox="0 0 600 300" fill="none" stroke="currentColor" aria-hidden="true">
+      {Array.from({length:12},(_,i) => <path d={`M0 ${330+i*9} C400 ${330+i*9} 320 ${35+i*12} 620 ${35+i*12}`}/>)}
+    </svg>
+    {guide && <small><a href="/blog/">에어컨 가이드</a>　/　{guide.label}</small>}
+    <h1>{post?.data.title || '에어컨 가이드'}</h1>
+    <p>{guide?.subtitle || '설치비부터 실외기 용량까지, 우리 집 견적을 읽는 법'}</p>
+  </div>
+  {!post ? <div class="wrap">
+    <div class="bar" hidden>
+      <div class="tags">{['전체', ...categories].map((c,i) => <button aria-pressed={i===0}>{c}</button>)}</div>
+      <input type="search" placeholder="궁금한 내용을 검색하세요" aria-label="가이드 검색"/>
+    </div>
+    <p hidden id="empty" role="status">검색 결과가 없어요. 다른 검색어나 주제를 선택해 보세요.</p>
+    <div class="grid" id="all">
+      {posts.map(({id,data}) => <a class="card" id={data.topic && posts.find(p => p.data.topic === data.topic)?.id === id ? 'topic-'+data.topic : undefined} data-cat={data.guide?.label || data.topic} data-keywords={data.guide?.keywords} href={`/blog/${id}/`}>
+        {data.cover && <img src={data.cover} alt=""/>}
+        <div class="copy">
+          <span class="tag">{data.guide?.label || data.topic}</span>
+          <h2>{data.question || data.title}</h2>
+          <p>{data.description}</p>
+          <div class="go">가이드 읽기<span>→</span></div>
+        </div>
+      </a>)}
+    </div>
+    <a class="jump" href="/cases/">우리 아파트에도 설치했을까요? <span>시공사례 검색 ↗</span></a>
+  </div> : guide && <div class="wrap layout">
+    <aside>
+      <b>이 글에서 확인할 내용</b>
+      {Object.entries(guide.toc).map(([anchor,label]) => <a href={'#'+anchor}>{label}</a>)}
+      <a class="pill" href="#price">설치 포함가 보기 ↓</a>
+    </aside>
+    <article>
+      <slot/>
+      {cost && <GuideCosts/>}
+      <div class="related"><b>함께 읽어보세요</b>
+        {posts.filter(p=>p.id!==post.id).map(p=><a href={`/blog/${p.id}/`}>{p.data.title}<span>→</span></a>)}
+      </div>
+      {guide.key !== 'compare' && <section id="s4">
+        <img class="banner" loading="lazy" width="1200" height="651" src="/media/guide/installation-total.webp" alt="2026년 12월 18일 기준 바람대로 누적 시공 약 29,090대"/>
+        <p><b>약 29,090대의 시공 경험을 쌓아온 바람대로.</b><br/>
+        {cost ? '배관이 지날 길은 견적서에 표시하고, 천장을 마감하기 전에는 실제 배관을 사진으로 남겨 드립니다.' : '잠실 트리지움에서는 기존 배관이 지나던 구멍을 그대로 활용해 실외기 한 대와 실내기 네 대를 연결했습니다.'}</p>
+        <p>{cost ? '잠실엘스에서 창가 쪽 천장을 어떻게 마감했는지 사진으로 확인해 보세요.' : '잠실 트리지움의 창가와 조명 옆 실내기 마감을 사진으로 담았어요.'}</p>
+        <a class="notice" href={tracked('/cases/'+caseId+'/')}>{site} 시공 사진 보기 ↗</a>
+      </section>}
+      <a class="jump" href={tracked('/cases/')}>우리 아파트에도 설치했을까요? <span>단지 검색 ↗</span></a>
+      {SITE_CONFIG.SHOP_URL && <>
+        <section id="s5">
+        <h2>설치할 때도, 세척할 때도</h2>
+        <a href={tracked(shopHref(SITE_CONFIG.SECRET_COUPON_PATH))}>
+        <img class="banner" loading="lazy" width="1200" height="336" src="/media/guide/pack-100.webp" alt="바람대로 시크릿 쿠폰팩 받기"></a>
+        <details class="wash">
+        <summary><span class="wash-copy"><span>바람대로 설치 고객 혜택</span><strong>분해세척 50% 할인</strong><span>최대 10만 원 · 발급일부터 1년</span></span><span class="wash-action"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>받는 방법</span></span></summary>
+        <div class="wash-steps"><h3>세척 쿠폰은 어떻게 받나요?</h3>
+        <ol>
+        <li><strong>바람대로에서 설치 완료</strong>
+        <p>실측 후 설치 일정을 잡고, 에어컨 설치와 시운전을 마쳐요.</p></li>
+        <li><strong>구매 계정으로 로그인</strong>
+        <p>설치 상품을 주문한 계정으로 바람대로에 로그인해 주세요.</p>
+        <a href={tracked(shopHref(SITE_CONFIG.COUPON_PATH))} target="_blank" rel="noopener">회원 쿠폰팩 보기 ↗</a></li>
+        <li><strong>분해세척 50% 쿠폰 받기</strong>
+        <p>회원 쿠폰팩에서 설치 고객용 쿠폰을 받아 다음 분해세척 결제 때 사용하세요.</p></li>
+        </ol></div></details>
+        </section>
+        <section id="price">
+        <h2>4대 설치하면 얼마일까요?</h2>
+        <p>거실과 방 세 곳에 실내기 네 대, 4마력 실외기 한 대를 설치하는 구성으로 <b>삼성·LG 기본 설치 포함가</b>를 비교해 보세요.</p>
+        <img class="banner" loading="lazy" width="1062" height="216" src="/media/guide/units4.webp" alt="18·6·5·5평형, 실외기 4마력 1대">
+        <a href={tracked(shopHref('/shop_view/?idx='+products.삼성[4].idx))}>
+        <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/samsung-price.webp" alt="삼성 무풍 4실 가격 확인하기"></a>
+        <a href={tracked(shopHref('/shop_view/?idx='+products.LG[4].idx))}>
+        <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/lg-price.webp" alt="LG 휘센 4실 가격 확인하기"></a></section>
+      </>}
+      <div class="jump"><a href="/blog/">← 가이드 목록</a><a href="#main">맨 위로 ↑</a></div>
+    </article>
+  </div>}
+</div>
+<script>
+  function openLinkedCost() {
+    const id = new URLSearchParams('id=' + location.hash.slice(1)).get('id');
+    const target = id && document.getElementById(id);
+    if (target instanceof HTMLDetailsElement && target.closest('.air-guide')) target.open = true;
+  }
+  openLinkedCost();
+  window.addEventListener('hashchange', openLinkedCost);
+  const bar = document.querySelector<HTMLElement>('.air-guide .bar');
+  if (bar) {
+    const buttons = bar.querySelectorAll('button');
+    const search = bar.querySelector('input')!;
+    const cards = document.querySelectorAll<HTMLElement>('.air-guide .card');
+    let selected = buttons[0];
+    function filter() {
+      const compact = (s: string) => s.replace(/\s/g, '').toLowerCase();
+      let count = 0;
+      for (const card of cards) {
+        const text = (card.textContent || '') + (card.dataset.keywords || '');
+        card.hidden = (selected !== buttons[0] && selected.textContent !== card.dataset.cat) ||
+          !compact(text).includes(compact(search.value));
+        if (!card.hidden) count++;
+      }
+      document.getElementById('empty')!.hidden = count > 0;
+    }
+    for (const button of buttons) button.onclick = () => {
+      selected.setAttribute('aria-pressed','false');
+      selected = button;
+      selected.setAttribute('aria-pressed','true');
+      filter();
+    };
+    search.oninput = filter;
+    bar.hidden = false;
+  }
+</script>

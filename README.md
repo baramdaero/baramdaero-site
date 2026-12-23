@@ -11,7 +11,7 @@ npm run build   # dist/ 정적 빌드
 
 ## 구조
 - `/` 홈 — 풀스크린 영상 히어로 + 하단 글래스 패널(챗봇 진입 3행) + 최신 시공사례 3건
-- `/cases/` 시공사례 (md 1건 = 사례 1건, region/type 필터)
+- `/cases/` 시공사례 — 시공 지도·예약 달력·실 수별 상품·전체 기록 찾기 (md 1건 = 사례 1건), 지역을 고른 채 열기 `/cases/?r=서울 송파`
 - `/care/` 세척·유지관리 정보, `/story/` 브랜드이야기, `/blog/` 블로그
 - 챗봇: 4트리(세척/AS/설치/기타) — `src/components/Chatbot.astro`
 - `/quote/` 견적·A/S 접수 — 상품으로 바로 살 수 없는 것만 받는다(`src/lib/intake.ts`)

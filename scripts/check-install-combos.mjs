@@ -175,9 +175,10 @@ for (const [공간, 대수, kind] of [['상업공간·오피스', undefined, '�
   assert.deepEqual(q.chips[0], ['견적 접수하기', '/quote/', { kind, units: 대수 ?? '', memo: 공간 === home.공간 ? `${공간} · 브랜드: 삼성` : 공간 }], `${공간} ${대수 ?? ''} → /quote/`);
 }
 assert.deepEqual(screen('install.units').chips, [['잘 모르겠어요', 'install.browse', '']]);
-for (const 브랜드 of ['삼성', lib.ANY_BRAND]) {
-  assert.deepEqual(screen('install.browse', { ...home, 브랜드, 대수: '모름' }).chips, [['설치 상품·가격 보기', shopHref(SITE_CONFIG.SHOP_INSTALL_PATH), ''],
-    ['견적 접수하기', '/quote/', { kind: '', units: '', memo: `${home.공간} · 브랜드: ${브랜드}` }]], `${브랜드}, 대수를 모르면 쇼핑몰 설치 상품 목록`);
+// 견적 접수는 붙이지 않는다(2026-12-22 대표). '6대 이상'처럼 하나로 못 읽은 답도 여기로 오므로 '처음으로'에서 첫 메뉴의 '7대 이상 견적 접수'로 간다
+for (const 브랜드 of ['삼성', lib.ANY_BRAND]) for (const 대수 of ['모름', '6대 이상']) {
+  assert.deepEqual(screen('install.browse', { ...home, 브랜드, 대수 }).chips, [['설치 상품·가격 보기', shopHref(SITE_CONFIG.SHOP_INSTALL_PATH), ''],
+    ['처음으로', 'home', '']], `${브랜드} ${대수}: 쇼핑몰 설치 상품 목록과 처음으로, 둘뿐`);
 }
 // 세척 — 기종을 고르면 바로 가격과 예약. 대수·지역은 묻지 않는다. 값은 config 한 곳
 assert.equal(SITE_CONFIG.SHOP_CLEAN_PATH, '/shop_view/?idx=24');
@@ -218,6 +219,7 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
   const closed = load({ SHOP_URL: '' });
   assert.equal(closed.nodes['install.units'].input.next(one), 'install.browse', '쇼핑몰 주소가 비면 추천 없음');
   for (const [id, d] of [['install.browse', one], ['clean.price', { 기종: '벽걸이' }]]) assert.equal(screen(id, d, closed).chips[0][1], '/quote/', `쇼핑몰 주소가 빔: ${id} → /quote/`);
+  assert.deepEqual(screen('install.browse', { ...home, 대수: '모름' }, closed).chips, [['견적 접수하기', '/quote/', { kind: '', units: '', memo: `${home.공간} · 브랜드: 삼성` }]], '쇼핑몰 주소가 비면 고른 값을 넘기는 견적 접수');
   assert.equal(screen('clean.price', {}, load({ SHOP_CLEAN_PATH: '' })).chips[0][1], '/quote/', '세척 상품 경로가 빔 → /quote/');
 }
 // 배선 — 고른 값은 주소가 아니라 sessionStorage 로, 보던 상품이 있는 주소는 /quote/ 로, 나머지 옛 주소는 새 흐름을 연다

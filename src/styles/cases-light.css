@@ -1,0 +1,16 @@
+/* 시공사례 첫 화면의 지도·지역 단추·찾기만 남긴다. 색(--br-teal)·그림자(--lift-*)·쿠폰 띠·머리말·챗봇 단추의 밝은 유리는 global.css 와 각 부품으로 옮겼다(2026-12-23) */
+/* 지도 말풍선 — 여러 개가 같이 움직이므로 흐림 효과 없이 반투명 흰 면 */
+html:has(.cl__head) .lm .lm-m { background: rgb(255 255 255 / 0.93); color: var(--br-ink); border-radius: 12px; box-shadow: var(--lift-m); }
+html:has(.cl__head) .lm .lm-m::after { border-top-color: rgb(255 255 255 / 0.93); }
+html:has(.cl__head) .lm .lm-m strong { color: var(--br-teal); }
+html:has(.cl__head) .lm .is-shot { padding: 0 0 7px; justify-content: stretch; }
+html:has(.cl__head) .lm .is-shot span { justify-self: end; } html:has(.cl__head) .lm .is-shot strong { justify-self: start; }
+html:has(.cl__head) .lm .is-shot img { border-radius: 12px 12px 0 0; }
+html:has(.cl__head) .lm .lm-m.is-on { background: var(--br-teal); color: #fff; } html:has(.cl__head) .lm .lm-m.is-on strong { color: #fff; } html:has(.cl__head) .lm .lm-m.is-on::after { border-top-color: var(--br-teal); }
+/* 지도 판·지역 단추·찾기 */
+html:has(.cl__head) :is(.lm .lm__stage, .gm__map .gm__stage) { border: 0; border-radius: 18px; box-shadow: var(--lift-l); }
+html:has(.cl__head) :is(.lm .lm__zoom, .lm .lm__card) { box-shadow: var(--lift-m); }
+html:has(.cl__head) :is(.lm .lm__areas, .gm__map .gm__areas) { margin: -6px -20px 0 -8px; padding: 8px 20px 18px 8px; }
+html:has(.cl__head) :is(.lm .lm__areas, .gm__map .gm__areas) button { border-color: transparent; border-radius: 12px; box-shadow: var(--lift-s); }
+html:has(.cl__head) :is(.lm .lm__areas, .gm__map .gm__areas) button[aria-pressed='true'] { background: #cfe9ef; border-color: transparent; color: #00586b; } html:has(.cl__head) :is(.lm .lm__areas, .gm__map .gm__areas) button[aria-pressed='true'] span { color: inherit; }
+html:has(.cl__head) .cl .cl__find button { border-color: transparent; box-shadow: var(--lift-s); }

@@ -45,7 +45,7 @@ export const fmtDay = (d: string) => { const [, m, dd] = d.split('-').map(Number
 export const fmtYm = (ym: string) => { const [y, m] = ym.split('-').map(Number); return `${y}년 ${m}월`; };
 export const regionSlug = (r: string) => r.replace(/\s+/g, '-');
 
-const group = <T, K extends string>(a: T[], key: (x: T) => K | undefined) => {
+export const group = <T, K extends string>(a: T[], key: (x: T) => K | undefined) => {
   const m = new Map<K, T[]>();
   for (const x of a) { const k = key(x); if (k == null) continue; (m.get(k) ?? m.set(k, []).get(k)!).push(x); }
   return m;

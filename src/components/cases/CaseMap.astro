@@ -1,0 +1,276 @@
+---
+// 그림 시공 지도 — 실제 지도(LiveMap)를 못 그리는 브라우저와 자바스크립트 없는 화면에 대신 나온다. 시·구 경계 위에 사진·건수 말풍선을 얹는다. 외부 지도 스크립트·키 없음.
+// 지도 자료는 OpenStreetMap(출처 표시 필수). 화면낭독기·키보드는 지도 옆의 목록으로 같은 일을 한다(svg 는 aria-hidden).
+// 지도 밖의 링크에 data-mapgo="{시·구 이름 또는 단지 주소}" 를 달면 누를 때 지도가 그 자리로 간다(자바스크립트가 없으면 그냥 링크).
+export interface Spot { key: string; name: string; label: string; about: string; n: number; stat: string; last: string; cover: string; face?: string; pos?: [number, number] | null; href: string; go: string; x: number; y: number; d: string }
+interface Props { map: { w: number; h: number; rest: string }; spots: Spot[]; areas: { label: string; box: string; n: number }[] }
+const { map, spots, areas } = Astro.props;
+const step = (n: number) => (n >= 160 ? 5 : n >= 100 ? 4 : n >= 50 ? 3 : n >= 20 ? 2 : 1);
+const num = (n: number) => n.toLocaleString('ko-KR');
+const [x0, y0, x1, y1] = areas[0].box.split(' ').map(Number);
+---
+<div class="gm__map" data-gm data-w={map.w} data-h={map.h}>
+  <div class="gm__areas" role="group" aria-label="지도에서 볼 곳">
+    {areas.map((a, i) => <button type="button" data-box={a.box} aria-pressed={i === 0 ? 'true' : 'false'}>{a.label} <span>{num(a.n)}</span></button>)}
+  </div>
+  <div class="gm__stage">
+    <svg class="gm__svg" viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path class="gm-gu" d={map.rest} />
+      <g class="gm-shapes">{spots.map((p) => <path d={p.d} data-shape={p.key} class={`s${step(p.n)}`} />)}</g>
+      {[...spots].reverse().map((p) => (
+        <g transform={`translate(${p.x} ${p.y})`} data-pin={p.key}>
+          <g class:list={['gm-k gm-tag', { 'is-dark': step(p.n) >= 4 }]}><text y="-2">{p.label}</text><text class="gm-tag__n" y="13">{num(p.n)}</text></g>
+        </g>
+      ))}
+    </svg>
+    <canvas class="gm__pins" aria-hidden="true"></canvas>
+    <div class="gm__bubs"></div>
+    <div class="gm__card" data-card hidden aria-live="polite">
+      <img data-c="cover" alt="" width="96" height="96" hidden />
+      <div>
+        <p class="gm__card-name" data-c="name"></p>
+        <p class="gm__card-about" data-c="about"></p>
+        <p class="gm__card-n"><strong data-c="stat"></strong> <span data-c="last"></span></p>
+      </div>
+      <a class="br-pill gm__card-go" data-c="go" href="#"><span data-c="goText"></span> <span aria-hidden="true">→</span></a>
+      <button type="button" class="gm__card-x" data-close>닫기</button>
+    </div>
+  </div>
+  <p class="gm__note">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+  <script type="application/json" data-spots set:html={JSON.stringify(spots.map(({ d, label, face, pos, ...p }) => p)).replace(/</g, '\\u003c')} />
+</div>
+
+<script>
+  type Spot = { key: string; name: string; about: string; n: number; stat: string; last: string; cover: string; href: string; go: string; x: number; y: number };
+  document.querySelectorAll<HTMLElement>('[data-gm]').forEach((root) => {
+  const spots: Spot[] = JSON.parse(root.querySelector('[data-spots]')!.textContent!);
+  const W = +root.dataset.w!, H = +root.dataset.h!;
+  const svg = root.querySelector<SVGSVGElement>('.gm__svg')!, stage = root.querySelector<HTMLElement>('.gm__stage')!;
+  const card = root.querySelector<HTMLElement>('[data-card]')!;
+  const areaBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-box]')];
+  const c = (k: string) => card.querySelector<HTMLElement>(`[data-c="${k}"]`)!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // 보는 자리 = 가운데(x, y)와 폭(w). 높이는 지도 칸 비율을 따라간다
+  let view = { x: W / 2, y: H / 2, w: W }, raf = 0;
+  const size = () => ({ cw: stage.clientWidth || 1, ch: stage.clientHeight || 1 });
+  const paint = () => {
+    const { cw, ch } = size(), h = view.w * ch / cw;
+    svg.setAttribute('viewBox', `${view.x - view.w / 2} ${view.y - h / 2} ${view.w} ${h}`);
+    svg.style.setProperty('--k', String(view.w / cw));
+    drawPins();
+  };
+  // 전체 지도의 단지 — 1,400곳이라 점은 캔버스 한 장에 그리고, 그 위에 '사진 + 건수' 말풍선을 자리가 넉넉한 만큼만 얹는다(LiveMap 과 같은 모양, 12-22 대표)
+  type Pin = { x: number; y: number; name: string; slug: string; dong: string; n: number; ph: number; cover: string; region: string };
+  type Bub = { id: string; name: string; n: number; face: string; x: number; y: number; on: boolean; tap: () => void };
+  const layer = root.querySelector<HTMLCanvasElement>('.gm__pins'), pen = layer?.getContext('2d') ?? null, bubs = root.querySelector<HTMLElement>('.gm__bubs');
+  const teal = getComputedStyle(root).getPropertyValue('--br-teal').trim();
+  let pins: Pin[] = [], drawn: { p: Pin; x: number; y: number }[] = [], picked: Pin | null = null, regionOn = '';
+  const faceOf = new Map<string, string>(), nodes = new Map<string, HTMLButtonElement>();
+  const isNear = () => size().cw / view.w >= (regionOn ? 2 : 3.6); // 구 하나가 화면을 채울 만큼 가깝거나 구를 골랐으면 단지, 그보다 멀면 시·구
+  const bubble = (b: Bub, shot: boolean) => {
+    const el = document.createElement('button'), add = (tag: string, s: string) => el.append(Object.assign(document.createElement(tag), { textContent: s }));
+    el.type = 'button'; el.className = `gm-b${shot ? ' has-shot' : ''}`; el.setAttribute('aria-label', `${b.name} 시공 ${b.n}건`);
+    if (shot) el.append(Object.assign(document.createElement('img'), { src: `/cases/pin/${encodeURIComponent(b.face)}.webp`, alt: '', width: 88, height: 66 }));
+    add('span', b.name); add('strong', `${b.n.toLocaleString('ko-KR')}건`);
+    return el;
+  };
+  function drawPins() {
+    if (!layer || !pen || !bubs || !pins.length) return;
+    const { cw, ch } = size(), dpr = Math.min(2, devicePixelRatio || 1), k = view.w / cw, left = view.x - view.w / 2, top = view.y - ch * k / 2, near = isNear(), small = cw < 520;
+    if (layer.width !== Math.round(cw * dpr) || layer.height !== Math.round(ch * dpr)) { layer.width = Math.round(cw * dpr); layer.height = Math.round(ch * dpr); }
+    pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.clearRect(0, 0, cw, ch); pen.fillStyle = teal; pen.globalAlpha = near ? 0.6 : 0.42;
+    drawn = pins.map((p) => ({ p, x: (p.x - left) / k, y: (p.y - top) / k })).filter((d) => d.x > -6 && d.x < cw + 6 && d.y > -6 && d.y < ch + 6);
+    for (const d of drawn) { pen.beginPath(); pen.arc(d.x, d.y, (near ? 3.2 : 1.7) + Math.min(near ? 3 : 1.6, Math.sqrt(d.p.n) * 0.4), 0, 7); pen.fill(); }
+    const all: Bub[] = near
+      ? drawn.map(({ p, x, y }) => ({ id: p.slug, name: p.name.replace(/\s*아파트$/, ''), n: p.n, face: p.ph ? p.slug : '', x, y, on: p === picked, tap: () => pickPin(p) }))
+      : spots.map((s) => ({ id: s.key, name: s.key.split(' ').slice(1).join(' '), n: s.n, face: faceOf.get(s.key) ?? '', x: (s.x - left) / k, y: (s.y - top) / k, on: s.key === regionOn, tap: () => pick(s.key) }));
+    all.sort((a, b) => +b.on - +a.on || b.n - a.n);
+    // 건수 많은 곳부터 작은 말풍선 자리를 주고, 큰 곳을 가리지 않는 만큼만 사진 말풍선으로 키운다
+    const wide = (b: Bub, shot: boolean) => (shot ? (small ? 72 : 80) + (near ? 18 : 0) : Math.max(56, Math.min(118, b.name.length * 12.5 + 24)));
+    const box = (b: Bub, shot: boolean) => { const w = wide(b, shot) / 2 + 2, h = shot ? (small ? 77 : 89) : 51; return [b.x - w, b.y - h - 7, b.x + w, b.y]; };
+    const hit = (a: number[], b: number[]) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], fits = (b: number[]) => b[0] > 4 && b[2] < cw - 4 && b[1] > 4 && b[3] < ch - 2;
+    let put: { b: Bub; at: number[]; shot: boolean }[] = [];
+    for (const b of all) { const at = box(b, false); if (fits(at) && !put.some((o) => hit(at, o.at))) put.push({ b, at, shot: false }); }
+    const firm = new Set(put.slice(0, Math.max(7, Math.round(cw * ch / 33000)))); let shots = Math.max(5, Math.round(cw * ch / 38000));
+    for (const o of [...put]) {
+      if (!shots || !o.b.face || !put.includes(o)) continue;
+      const at = box(o.b, true); if (!fits(at) || put.some((q) => q !== o && (q.shot || firm.has(q)) && hit(at, q.at))) continue;
+      put = put.filter((q) => q === o || !hit(at, q.at)); o.at = at; o.shot = true; shots--;
+    }
+    const keep = new Set<string>();
+    for (const { b, shot } of put) {
+      const id = `${b.id}|${shot}`; keep.add(id); let el = nodes.get(id);
+      if (!el) { el = bubble(b, shot); nodes.set(id, el); bubs.append(el); }
+      el.onclick = b.tap; el.classList.toggle('is-on', b.on); el.style.width = shot ? `${wide(b, true)}px` : ''; el.style.transform = `translate(${b.x.toFixed(1)}px, ${(b.y - 7).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    for (const [id, el] of nodes) if (!keep.has(id)) { el.remove(); nodes.delete(id); }
+  }
+  const pickPin = (p: Pin) => {
+    picked = p; card.hidden = false; card.classList.remove('is-region');
+    fill({ name: p.name, about: p.dong, stat: `설치 ${p.n}건`, last: '', cover: p.cover, href: `/cases/apt/${p.slug}/`, go: p.ph ? `시공 사진 ${p.ph}건 보기` : '시공 기록 보기' });
+    const w = Math.min(view.w, 60); go({ x: p.x, y: p.y + (card.offsetHeight / 2 - 10) * w / size().cw, w });
+  };
+  const pinsByN = [...spots].sort((a, b) => b.n - a.n).map((s) => svg.querySelector<SVGGElement>(`[data-pin="${CSS.escape(s.key)}"]`)!);
+  const declutter = () => {
+    { // 단지 자료를 못 받았을 때의 시·구 이름 — 건수 많은 곳부터 자리를 준다. 고른 곳은 늘 보인다
+      const put: DOMRect[] = [], st = stage.getBoundingClientRect();
+      for (const p of [...pinsByN].sort((a, b) => +b.classList.contains('is-on') - +a.classList.contains('is-on'))) {
+        const tag = p.querySelector('.gm-tag')!, b = tag.getBoundingClientRect();
+        const cut = b.left < st.left + 2 || b.right > st.right - 2 || b.top < st.top + 2 || b.bottom > st.bottom - 2; // 지도 끝에 잘린 이름은 숨긴다
+        const hit = cut || put.some((o) => b.left < o.right + 3 && b.right + 3 > o.left && b.top < o.bottom && b.bottom > o.top);
+        tag.classList.toggle('is-hid', hit); if (!hit) put.push(b);
+      }
+    }
+  };
+  const go = (to: typeof view) => {
+    cancelAnimationFrame(raf);
+    if (calm.matches || document.hidden) { view = to; paint(); declutter(); return; }
+    const from = { ...view }, t0 = performance.now(), ms = 520;
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - t0) / ms)), e = 1 - (1 - p) ** 4;
+      view = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e };
+      paint(); if (p < 1) raf = requestAnimationFrame(step); else declutter();
+    };
+    raf = requestAnimationFrame(step);
+  };
+  // 상자가 다 들어오게 — 가장자리 여백은 화면 px 기준
+  const fit = (b: number[], pad = 46) => {
+    const { cw, ch } = size(), w = Math.max((b[2] - b[0]) * cw / Math.max(1, cw - pad * 2), (b[3] - b[1]) * cw / Math.max(1, ch - pad * 2), 40);
+    return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, w };
+  };
+  const whole = () => fit(areaBtns[0].dataset.box!.split(' ').map(Number), 6);
+  const boxView = (b: string) => fit(b.split(' ').map(Number), 6);
+
+  const fill = (s: Omit<Spot, 'key' | 'n' | 'x' | 'y'>) => {
+    c('name').textContent = s.name;
+    c('about').textContent = s.about;
+    c('stat').textContent = s.stat;
+    c('last').textContent = s.last;
+    document.querySelector<HTMLButtonElement>('[data-chat-teaser-close]')?.click(); // 첫 방문 문의 안내가 카드의 버튼을 가리지 않게
+    c('goText').textContent = s.go;
+    (c('go') as HTMLAnchorElement).href = s.href;
+    const img = c('cover') as HTMLImageElement; img.hidden = !s.cover; if (s.cover) img.src = s.cover; else img.removeAttribute('src');
+  };
+  const pick = (key: string | null, move = true) => {
+    root.querySelectorAll('.is-on').forEach((el) => el.classList.remove('is-on'));
+    const s = spots.find((p) => p.key === key);
+    picked = null; regionOn = s ? s.key : ''; card.hidden = !s; card.classList.add('is-region'); drawPins();
+    if (!s) return;
+    const pin = root.querySelector<SVGGElement>(`[data-pin="${CSS.escape(s.key)}"]`)!;
+    pin.classList.add('is-on');
+    const shape = root.querySelector(`[data-shape="${CSS.escape(s.key)}"]`)!; shape.classList.add('is-on'); shape.parentNode!.appendChild(shape);
+    fill(s);
+    if (move) { // 카드가 아래를 가리므로 고른 단지를 보이는 부분의 가운데에
+      const { cw, ch } = size(), box = (shape as SVGPathElement).getBBox();
+      const w = Math.min(W * 0.6, Math.max(box.width * 1.25, box.height * (card.offsetHeight + 40 < ch ? 1.2 * cw / (ch - card.offsetHeight) : 3), 40));
+      go({ x: s.x, y: s.y + (card.offsetHeight / 2) * w / cw, w });
+      areaBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    }
+  };
+
+  areaBtns.forEach((b) => b.addEventListener('click', () => {
+    pick(null); areaBtns.forEach((o) => o.setAttribute('aria-pressed', String(o === b))); go(boxView(b.dataset.box!));
+  }));
+  // 작은 점도 손가락으로 눌리게 — 누른 자리에서 화면 24px 안의 가장 가까운 단지, 없으면 누른 시·구
+  svg.addEventListener('click', (e) => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
+    const shape = (e.target as Element).closest<SVGElement>('[data-shape]')?.dataset.shape;
+    if (isNear()) { // 가까이 왔을 때만 핀을 누른다. 멀리서는 동네부터
+      const box = svg.getBoundingClientRect(), cx = e.clientX - box.left, cy = e.clientY - box.top;
+      const hit = drawn.map((d) => ({ d, r: Math.hypot(d.x - cx, d.y - cy) })).sort((a, b) => a.r - b.r)[0];
+      if (hit && hit.r <= 24) { pickPin(hit.d.p); return; }
+      if (shape && shape === regionOn && view.w > 30) { card.hidden = true; go({ x: p.x, y: p.y, w: view.w / 1.8 }); return; } // 고른 동네의 빈 곳 — 그 자리로 더 가까이
+    }
+    pick(shape ?? null);
+  });
+  root.querySelector('[data-close]')!.addEventListener('click', () => { if (picked) { picked = null; card.hidden = true; drawPins(); return; } if (pins.length) { card.hidden = true; return; } pick(null); areaBtns[0].click(); });
+
+  const want = new URLSearchParams(location.search).get('r'); // 광고 주소 ?r=서울 송파 — 그 동네를 고른 채로 연다
+  const open = () => {
+    view = whole(); paint();
+    fetch('/cases/pins.json').then((r) => r.json()).then((rows: [number, number, string, string, string, number, number, string, string][]) => {
+      pins = rows.map(([x, y, name, slug, dong, n, ph, cover, region]) => ({ x, y, name, slug, dong, n, ph, cover, region })).sort((a, b) => b.n - a.n);
+      for (const p of pins) if (p.ph && !faceOf.has(p.region)) faceOf.set(p.region, p.slug); // 지역 대표 사진 — 시공이 가장 많은 단지
+      root.classList.add('is-pinned'); drawPins();
+    }).catch(() => { /* 못 받으면 시·구 건수 지도 그대로 */ });
+    if (want && spots.some((s) => s.key === want)) pick(want);
+  };
+  // 다른 지도 뒤에 숨어 있으면(LiveMap) 보이게 될 때 연다
+  let opened = !!stage.clientWidth; if (opened) open();
+  // 처음 튀어나오는 움직임이 끝난 뒤의 크기로 한 번 더 맞춘다
+  new ResizeObserver(() => { if (!stage.clientWidth) return; if (!opened) { opened = true; open(); } paint(); declutter(); }).observe(stage);
+  setTimeout(declutter, 1400);
+  // 지도 밖(목록·찾기)에서 고르기
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest<HTMLElement>('[data-mapgo]');
+    if (!opened || !a || e.metaKey || e.ctrlKey || e.shiftKey || !(spots.some((s) => s.key === a.dataset.mapgo) || pins.some((p) => p.slug === a.dataset.mapgo))) return;
+    const apt = pins.find((p) => p.slug === a.dataset.mapgo);
+    e.preventDefault(); if (apt) pickPin(apt); else pick(a.dataset.mapgo!);
+    const top = stage.getBoundingClientRect().top;
+    if (top < 60 || top > innerHeight * 0.5) root.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
+  });
+  });
+</script>
+
+<style>
+  .gm__map { scroll-margin-top: 76px; }
+  .gm__areas { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gm-edge, 0px) * -1); padding: 2px var(--gm-edge, 0px) 10px; }
+  .gm__areas::-webkit-scrollbar { display: none; }
+  .gm__areas button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--br-line); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; font-weight: 600; color: var(--br-ink); cursor: pointer; transition: background-color var(--dur-color) ease, color var(--dur-color) ease; }
+  .gm__areas button span { margin-left: 2px; color: var(--br-ink-sub); font-variant-numeric: tabular-nums; }
+  .gm__areas button[aria-pressed='true'] { background: var(--br-teal); border-color: var(--br-teal); color: #fff; }
+  .gm__areas button[aria-pressed='true'] span { color: inherit; }
+  .gm__stage { position: relative; aspect-ratio: 1 / 1.06; border: 1px solid var(--br-line); border-radius: var(--radius); overflow: hidden; background: var(--br-mist); }
+  .gm__svg { display: block; width: 100%; height: 100%; --k: 2.9; cursor: pointer; }
+  .gm-gu { fill: #fff; }
+  .gm-k { transform: scale(var(--k)); }
+  .gm__svg .is-hid { visibility: hidden; }
+  .gm__card { position: absolute; inset: auto 10px 10px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; padding: 14px; border-radius: var(--radius); background: #fff; box-shadow: 0 6px 24px color-mix(in srgb, var(--br-teal-deep) 20%, transparent); }
+  .gm__card[hidden], .gm__card img[hidden] { display: none; }
+  .gm__card img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; }
+  .gm__card img[hidden] + div { grid-column: 1 / -1; }
+  .gm__card-name { padding-right: 52px; font-size: 18px; font-weight: 700; line-height: 1.35; color: var(--br-ink); }
+  .gm__card-about { margin-top: 2px; font-size: 13.5px; color: var(--br-ink-sub); }
+  .gm__card-n { margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--br-ink-sub); font-variant-numeric: tabular-nums; }
+  .gm__card-n strong { display: block; font-size: 16px; color: var(--br-teal); }
+  .gm__card-go { grid-column: 1 / -1; justify-content: center; }
+  .gm__card-x { position: absolute; top: 2px; right: 4px; min-width: 44px; min-height: 44px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--br-ink-sub); cursor: pointer; }
+  .gm__note { margin-top: 4px; text-align: right; font-size: 12px; line-height: 1.6; color: var(--br-ink-sub); }
+  .gm__note a { color: var(--br-teal); text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 959px) { .gm__stage { aspect-ratio: 1 / 1; } } /* 휴대폰 첫 화면에 가격 버튼까지 들어오게 */
+  .gm-shapes path { stroke: #fff; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+  .s1 { fill: color-mix(in srgb, var(--br-teal) 12%, #fff); }
+  .s2 { fill: color-mix(in srgb, var(--br-teal) 26%, #fff); }
+  .s3 { fill: color-mix(in srgb, var(--br-teal) 42%, #fff); }
+  .s4 { fill: color-mix(in srgb, var(--br-teal) 78%, #fff); }
+  .s5 { fill: var(--br-teal); }
+  .gm-tag { pointer-events: none; }
+  .gm-tag text { text-anchor: middle; font-size: 12.5px; font-weight: 700; fill: var(--br-ink); }
+  .gm-tag .gm-tag__n { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .gm-tag text { paint-order: stroke; stroke: color-mix(in srgb, #fff 82%, transparent); stroke-width: 3px; stroke-linejoin: round; }
+  .gm-tag.is-dark text { fill: #fff; stroke: var(--br-teal); }
+  .gm__svg { user-select: none; }
+  /* 단지 점·말풍선을 얹은 지도 — 바탕은 옅게, 시·구 이름은 말풍선에 다시 쓴다 */
+  .gm__pins { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .is-pinned .gm-tag { display: none; }
+  .gm__bubs { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .gm__bubs :global(.gm-b) { position: absolute; top: 0; left: 0; display: grid; justify-items: center; gap: 1px; min-width: 52px; padding: 5px 9px 6px; border: 0; border-radius: 12px; background: rgb(255 255 255 / 0.93); color: var(--br-ink); font-family: inherit; line-height: 1.2; box-shadow: 0 1px 3px rgb(8 47 62 / 0.14), 0 8px 20px rgb(8 47 62 / 0.2); cursor: pointer; pointer-events: auto; }
+  .gm__bubs :global(.gm-b::after) { content: ''; position: absolute; top: calc(100% - 1px); left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 7px solid rgb(255 255 255 / 0.93); }
+  .gm__bubs :global(.gm-b span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+  .gm__bubs :global(.gm-b strong) { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--br-teal); }
+  .gm__bubs :global(.has-shot) { grid-template-columns: minmax(0, auto) auto; align-items: baseline; gap: 5px 4px; padding: 0 0 7px; }
+  .gm__bubs :global(.has-shot span) { justify-self: end; padding-left: 4px; } .gm__bubs :global(.has-shot strong) { justify-self: start; padding-right: 4px; font-size: 13px; }
+  .gm__bubs :global(.has-shot img) { grid-column: 1 / -1; width: 100%; height: 52px; border-radius: 12px 12px 0 0; object-fit: cover; background: var(--br-mist); }
+  @media (max-width: 559px) { .gm__bubs :global(.has-shot) { gap: 4px 3px; } .gm__bubs :global(.has-shot img) { height: 42px; } .gm__bubs :global(.has-shot span) { font-size: 11.5px; } .gm__bubs :global(.has-shot strong) { font-size: 12px; } }
+  .gm__bubs :global(.gm-b.is-on) { z-index: 2; background: var(--br-teal); color: #fff; } .gm__bubs :global(.gm-b.is-on strong) { color: #fff; } .gm__bubs :global(.gm-b.is-on::after) { border-top-color: var(--br-teal); }
+  .is-pinned .gm-shapes path { fill: #fff; stroke: color-mix(in srgb, var(--br-teal) 22%, #fff); }
+  .gm-shapes path.is-on { stroke: var(--br-teal); stroke-width: 2px; }
+  @media (max-width: 959px) { .gm__card.is-region { gap: 8px; padding: 12px; } .gm__card.is-region :is(img, .gm__card-about, [data-c='last']) { display: none; } .gm__card.is-region .gm__card-n { margin-top: 0; } }
+  .gm__map :is(button, a):focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
+  @media (min-width: 960px) {
+    .gm__stage { aspect-ratio: auto; height: min(680px, calc(100dvh - 290px)); min-height: 480px; }
+    .gm__svg { --k: 1.45; }
+    .gm__card { inset: auto auto 16px 16px; width: 380px; }
+  }
+</style>

@@ -1,0 +1,133 @@
+---
+// 홈 시공사례 구역 — 히어로 바로 아래(2026-12-23 작업 지시: 지도가 은은하게 비치고, 누르면 /cases/ 로 들어간다). 문구 home.json(cases)
+// 바탕은 /cases/ 지도와 같은 색의 그림이다(scripts/shoot-home-map.mjs) — 첫 화면 3D 와 그래픽을 나눠 쓰지 않게 실제 지도(LiveMap)는 띄우지 않는다.
+// 말풍선은 /cases/ 의 사진+건수 말풍선과 같은 모양이고, 누르면 그 지역을 고른 채 /cases/ 가 열린다. 건수·자리·사진은 metroMap() 에서 읽는다.
+// 총 건수는 적지 않는다 — /cases/ 는 수도권만, 바로 아래 회사소개는 전체 기록이라 숫자가 다르다.
+import type { CollectionEntry } from 'astro:content';
+import type { HomeCases } from '../../lib/home.ts';
+import { metroMap } from '../../lib/metro-spots';
+import { HOME_MAP, place } from '../../lib/home-map.js';
+
+interface Props extends HomeCases { entries: CollectionEntry<'cases'>[] }
+const { eyebrow, heading, body, cta, entries } = Astro.props;
+
+const spots = metroMap(entries).mapSpots.filter((s) => s.face && s.pos); // 건수 많은 순
+/** 건수 많은 곳부터 — 지도가 가장 작게 그려질 때(size)도 말풍선(bub)끼리 겹치지 않고, 글자·출처·화면 끝을 피한 자리(zone)에 드는 곳만 */
+const pick = (view: (typeof HOME_MAP)['wide'], count: number, size: number[], bub: number[], zone: number[]) => {
+  const put = new Map<string, number[]>();
+  for (const s of spots) {
+    if (put.size === count) break;
+    const [x, y] = place(view, s.pos!);
+    if (x < zone[0] || y < zone[1] || x > zone[2] || y > zone[3]) continue;
+    if ([...put.values()].some(([a, b]) => Math.abs(a - x) * size[0] < bub[0] && Math.abs(b - y) * size[1] < bub[1])) continue;
+    put.set(s.key, [x, y]);
+  }
+  return put;
+};
+// size·zone 은 아래 CSS 의 구역 높이(600 · 680px)와 짝이다 — 높이를 바꾸면 같이 본다
+const wide = pick(HOME_MAP.wide, 6, [1200, 600], [88, 94], [0.66, 0.26, 0.95, 0.9]);
+const phone = pick(HOME_MAP.phone, 4, [490, 680], [76, 82], [0.25, 0.57, 0.75, 0.93]);
+const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
+const pins = spots.filter((s) => wide.has(s.key) || phone.has(s.key)).map((s) => {
+  const w = wide.get(s.key), p = phone.get(s.key);
+  return { ...s, only: !w ? 'is-phone' : !p ? 'is-wide' : '', at: [w && `--x:${pct(w[0])};--y:${pct(w[1])}`, p && `--px:${pct(p[0])};--py:${pct(p[1])}`].filter(Boolean).join(';') };
+});
+const MAP = '/media/home-cases-map';
+---
+<section class="hc" aria-labelledby="hc-h" data-after-hero data-nosnippet>
+  <div class="hc__pic br-reveal br-reveal--fade">
+    <div class="hc__stage">
+      <picture>
+        <source media="(max-width: 767px)" data-srcset={`${MAP}-phone.webp`} width="980" height="1360" />
+        <img class="hc__map" data-src={`${MAP}-wide.webp`} width="2160" height="1080" alt="" loading="lazy" decoding="async" />
+      </picture>
+      <noscript>
+        <picture>
+          <source media="(max-width: 767px)" srcset={`${MAP}-phone.webp`} width="980" height="1360" />
+          <img class="hc__map" src={`${MAP}-wide.webp`} width="2160" height="1080" alt="" loading="lazy" />
+        </picture>
+      </noscript>
+    </div>
+  </div>
+  {/* 구역 전체를 누르는 자리 — 링크 안에 링크를 두지 않으려고 글자·말풍선 뒤에 따로 깐다. 키보드·화면낭독기는 아래 버튼으로 간다 */}
+  <a class="hc__all" href={cta.href} tabindex="-1" aria-hidden="true" data-press="off"></a>
+  <div class="bd-container hc__in">
+    <div class="hc__txt">
+      {eyebrow && <p class="br-sec-label">{eyebrow}</p>}
+      <h2 class="br-h" id="hc-h">{heading.map((l, i) => <Fragment>{i > 0 && <br />}{l}</Fragment>)}</h2>
+      {body && <p class="br-sec-lead">{body}</p>}
+      <p class="hc__go"><a class="br-pill" href={cta.href}>{cta.label} <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+  <div class="hc__stage hc__pins">
+    <ul class="hc__map">
+      {pins.map((s) => (
+        <li class:list={[s.only]} style={s.at}>
+          <a href={`/cases/?r=${encodeURIComponent(s.key)}`} aria-label={`${s.name} 시공 ${s.n}건`}>
+            <img src={`/cases/pin/${encodeURIComponent(s.face)}.webp`} alt="" width="88" height="66" loading="lazy" decoding="async" />
+            <span>{s.label}</span><strong>{s.n.toLocaleString('ko-KR')}건</strong>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+  <div class="bd-container hc__src">
+    <p><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p>
+  </div>
+</section>
+
+<script>import '../../scripts/after-hero';</script>
+
+<style>
+  /* 지도 그림과 말풍선은 같은 상자(.hc__map)를 쓴다 — 상자는 늘 그림과 같은 비율로 구역을 덮으므로 화면 폭이 바뀌어도 자리가 어긋나지 않는다.
+     휴대폰은 아래에 붙이고(위는 글자 자리), 768px 부터는 오른쪽에 붙인다(왼쪽은 글자 자리) */
+  .hc { --veil: var(--br-base); position: relative; isolation: isolate; display: grid; min-height: max(680px, 112vw); }
+  .hc__pic, .hc__stage { position: absolute; inset: 0; }
+  .hc__stage { container-type: size; overflow: hidden; }
+  .hc__map { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: max(100cqw, 100cqh * 490 / 680); max-width: none; height: auto; aspect-ratio: 490 / 680; }
+  /* 위아래 가장자리는 히어로와 회사소개로 녹인다 — 막까지 함께 옅어져 뒤의 바탕이 그대로 이어진다 */
+  .hc__pic { -webkit-mask-image: linear-gradient(180deg, transparent, #000 88px, #000 calc(100% - 88px), transparent); mask-image: linear-gradient(180deg, transparent, #000 88px, #000 calc(100% - 88px), transparent); }
+  /* 바탕색 막 — 글자 쪽은 거의 가리고 반대쪽으로 갈수록 지도가 드러난다 */
+  .hc__pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--veil) 96%, transparent) 0 36%, color-mix(in srgb, var(--veil) 46%, transparent) 56%, color-mix(in srgb, var(--veil) 22%, transparent)); }
+  /* 화면에 들어올 때 지도가 한 번 또렷해진다(공용 리빌, motion.ts) — 빈 화면에서 시작하지 않게 흐린 상태에서 출발한다 */
+  @media (prefers-reduced-motion: no-preference) { :global(html.br-js .hc__pic:not(.br-in)) { opacity: 0.35; } }
+
+  .hc__all { position: absolute; inset: 0; z-index: 1; }
+  .hc__in, .hc__src { position: relative; z-index: 2; width: 100%; pointer-events: none; }
+  .hc__in { padding-top: 72px; }
+  .hc__in a, .hc__src a, .hc__pins a { pointer-events: auto; }
+  .hc__txt .br-sec-lead { max-width: 19em; text-wrap: balance; }
+  .hc__go { margin-top: 24px; }
+  @media (hover: hover) and (pointer: fine) { .hc__all:hover ~ .hc__in .br-pill { background: var(--pill-bg-hover, #fff); } }
+
+  /* 말풍선 — /cases/ 지도의 사진+건수 말풍선(LiveMap .is-shot + cases-light.css)과 같은 모양 */
+  .hc__pins { z-index: 3; pointer-events: none; }
+  .hc__pins ul { list-style: none; margin: 0; padding: 0; }
+  .hc__pins li { position: absolute; left: var(--px); top: var(--py); translate: -50% calc(-100% - 7px); }
+  .hc__pins li.is-wide { display: none; }
+  .hc__pins a { position: relative; display: grid; grid-template-columns: minmax(0, auto) auto; align-items: baseline; gap: 4px 3px; width: 72px; padding-bottom: 7px; border-radius: 12px; background: rgb(255 255 255 / 0.93); color: var(--br-ink); line-height: 1.2; text-decoration: none; box-shadow: var(--lift-m); }
+  .hc__pins a::after { content: ''; position: absolute; top: calc(100% - 1px); left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top: 7px solid rgb(255 255 255 / 0.93); }
+  .hc__pins img { grid-column: 1 / -1; width: 100%; height: 42px; border-radius: 12px 12px 0 0; object-fit: cover; background: var(--br-mist); }
+  .hc__pins span { justify-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; }
+  .hc__pins strong { justify-self: start; white-space: nowrap; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--br-teal); }
+  .hc a:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
+
+  .hc__src { align-self: end; padding-bottom: 12px; text-align: right; }
+  .hc__src p { display: inline-block; padding: 2px 6px; border-radius: 6px; background: rgb(255 255 255 / 0.8); font-size: 11px; line-height: 1.5; }
+  .hc__src a { color: var(--br-ink-sub); text-decoration: none; }
+
+  @media (min-width: 768px) {
+    .hc { min-height: max(600px, 31vw, min(44vw, 800px)); } /* 31vw = 아주 넓은 화면에서도 위아래 말풍선이 잘리지 않는 높이 */
+    .hc__map { left: auto; right: 0; bottom: auto; top: 50%; translate: 0 -50%; width: max(100cqw, 200cqh); aspect-ratio: 2; }
+    .hc__pic::after { background: linear-gradient(90deg, color-mix(in srgb, var(--veil) 96%, transparent) 0 30%, color-mix(in srgb, var(--veil) 80%, transparent) 46%, color-mix(in srgb, var(--veil) 34%, transparent) 66%, color-mix(in srgb, var(--veil) 18%, transparent)); }
+    .hc__in { align-self: center; padding-top: 0; }
+    .hc__src { position: absolute; inset: auto 0 0; }
+    .hc__txt .br-h { white-space: nowrap; }
+    .hc__pins li { left: var(--x); top: var(--y); }
+    .hc__pins li.is-wide { display: block; } .hc__pins li.is-phone { display: none; }
+    .hc__pins a { gap: 5px 4px; width: 80px; }
+    .hc__pins img { height: 52px; }
+    .hc__pins span { font-size: 12px; } .hc__pins strong { font-size: 13px; }
+  }
+  @media (min-width: 1024px) { .hc__txt .br-sec-lead { max-width: none; } }
+</style>
