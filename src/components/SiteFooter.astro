@@ -23,8 +23,8 @@ const biz = SITE_CONFIG.BUSINESS;
       <a href="/care/">세척</a>
       <a href="/commercial/">상업용</a>
       {realCases >= 3 && <a href="/cases/">시공사례</a>}
-      {/* 쇼핑몰 주소가 있으면 '가격'은 쇼핑몰로, 비면 자주 묻는 질문의 '비용' 묶음으로 — 헤더 메뉴와 같은 규칙 */}
-      <a href={SITE_CONFIG.SHOP_URL || '/faq/#cat-비용'} rel={SITE_CONFIG.SHOP_URL ? 'noopener' : undefined}>{SITE_CONFIG.SHOP_URL ? '스토어' : '가격'}</a>
+      {/* 쇼핑몰 주소가 있으면 '가격'은 쇼핑몰로, 비면 자주 묻는 질문의 '비용' 묶음으로 — 헤더 메뉴와 같은 규칙. 글자는 가는 곳의 이름 그대로(2026-12-23 작업 지시, 헤더는 자리가 좁아 '스토어') */}
+      <a href={SITE_CONFIG.SHOP_URL || '/faq/#cat-비용'} rel={SITE_CONFIG.SHOP_URL ? 'noopener' : undefined}>{SITE_CONFIG.SHOP_URL ? '바람대로 스토어' : '가격'}</a>
       <a href="/faq/">자주 묻는 질문</a>
       <a href="/quote/">견적·A/S 접수</a>
       {realPosts >= 3 && <a href="/blog/">에어컨 가이드</a>}
