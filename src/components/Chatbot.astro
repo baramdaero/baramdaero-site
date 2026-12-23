@@ -779,10 +779,8 @@ const TEASER = [
     },
     'install.browse': {
       text: COPY.install_browse,
-      options: (d) => [
-        ...(installHref ? [{ label: COPY.install_browse_go, href: installHref }] : []),
-        { label: COPY.quote_go, quote: installQuote(d), sub: !!installHref },
-      ],
+      // 견적 접수는 쇼핑몰 주소가 빈 때만. '6대 이상'처럼 못 읽은 답도 여기로 와서, 7대 이상은 '처음으로'에서 첫 메뉴의 견적 접수로 간다
+      options: (d) => (installHref ? [{ label: COPY.install_browse_go, href: installHref }, TO_HOME] : [{ label: COPY.quote_go, quote: installQuote(d) }]),
     },
     'install.quote': {
       text: COPY.install_quote,
