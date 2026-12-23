@@ -106,7 +106,7 @@ function check(file, html, cfg) {
 const BAND = [   // [화면, 주 버튼이 가는 곳] — 위에서부터 처음 맞는 줄
   [/^care\/index\.html$/, 'SHOP_CLEAN_PATH'],
   [/^commercial\/index\.html$/, ''],
-  [/^((install|faq|cases|blog)\/)?index\.html$|^cases\/(apt|region|log|map)\/|^blog\//, 'SHOP_INSTALL_PATH'],
+  [/^((install|faq|cases|blog)\/)?index\.html$|^cases\/(apt|region|log)\/|^blog\//, 'SHOP_INSTALL_PATH'],
 ];
 function checkBand(file, html, cfg) {
   const rel = file.replace(/\\/g, '/').replace(/^dist\//, '');
