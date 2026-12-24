@@ -11,7 +11,8 @@ const posts = (await getCollection('blog')).filter(p => !p.data.sample)
   .sort((a,b) => a.id.localeCompare(b.id,'en'));
 const categories = [...new Set(posts.map(p => p.data.guide?.label || p.data.topic).filter(Boolean))];
 const tracking = 'utm_source=baramdaero_guide&utm_content=' + encodeURIComponent(guide?.key || 'index');
-const tracked = (path: string) => path + (path.includes('?') ? '&' : '?') + tracking;
+// 꼬리표는 # 앞에 붙인다 — 뒤에 붙으면 쿠폰 화면의 절차 자리로 가지 못한다
+const tracked = (path: string) => { const [url, hash] = path.split('#'); return url + (url.includes('?') ? '&' : '?') + tracking + (hash ? '#' + hash : ''); };
 const cost = guide?.key === 'install-cost';
 const site = cost ? '잠실엘스' : '잠실 트리지움';
 const caseId = cost ? '2026-12-01-잠실엘스-설치' : '2026-09-18-트리지움-설치';
@@ -67,8 +68,7 @@ const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
       {SITE_CONFIG.SHOP_URL && <>
         <section id="s5">
         <h2>설치할 때도, 세척할 때도</h2>
-        <a href={tracked(shopHref(SITE_CONFIG.SECRET_COUPON_PATH))}>
-        <img class="banner" loading="lazy" width="1200" height="336" src="/media/guide/pack-100.webp" alt="바람대로 시크릿 쿠폰팩 받기"></a>
+        <a class="pack" href={tracked(shopHref(SITE_CONFIG.SECRET_COUPON_PATH))}><span class="wash-copy"><span>바람대로 콘텐츠를 보고 오신 분들을 위한</span><strong><em>{SITE_CONFIG.SECRET_COUPON_TOTAL}</em> 쿠폰팩</strong></span><span class="wash-action"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>쿠폰 받기</span></span></a>
         <details class="wash">
         <summary><span class="wash-copy"><span>바람대로 설치 고객 혜택</span><strong>분해세척 50% 할인</strong><span>최대 10만 원 · 발급일부터 1년</span></span><span class="wash-action"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>받는 방법</span></span></summary>
         <div class="wash-steps"><h3>세척 쿠폰은 어떻게 받나요?</h3>

@@ -125,7 +125,7 @@ const TEASER = [
   const FAQ: FaqItem[] = JSON.parse(root.querySelector('[data-chat-faq]')?.textContent || '[]');
 
   /* ---------- 상태 머신 정의 ---------- */
-  /** href = 같은 탭에서 여는 링크 칩(쇼핑몰 — 채운 칩). coupon 이 있으면 보조 칩 + data-coupon(GA coupon_click 위치).
+  /** href = 같은 탭에서 여는 링크 칩(쇼핑몰 — 채운 칩). coupon 이 있으면 data-coupon(GA coupon_click 위치).
       quote = /quote/ 로 가면서 넘기는 값. sub = 보조 칩 */
   type Option = { label: string; next?: string; set?: Data; tel?: string; href?: string; coupon?: string; quote?: QuoteDraft; sub?: boolean };
   type Node = {
@@ -567,7 +567,8 @@ const TEASER = [
   const offersFor = (d: Data): Offer[] =>
     chatOffers(SITE_CONFIG.SHOP_INSTALL_COMBOS, d).map((o) => ({ ...o, href: shopHref(productPath(o.idx)) })).filter((o) => o.href);
   // 비면 그 버튼이 빠진다(죽은 링크 금지)
-  const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);
+  const secretHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);              // 설치 쪽 세 화면 — 설치 절차
+  const secretCleanHref = shopHref(SITE_CONFIG.SECRET_COUPON_CLEAN_PATH);   // 세척 가격 화면 — 세척 절차
   const cleanHref = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
   const installHref = shopHref(SITE_CONFIG.SHOP_INSTALL_PATH);
   /** 상품으로 살 수 없어 견적으로 가는 설치 — 주거가 아닌 공간, 실내기 1대, 7대 이상, 실외기 2대 이상(상품은 모두 실외기 1대다).
@@ -607,7 +608,8 @@ const TEASER = [
         : L('기종별 가격입니다.', ...SITE_CONFIG.CLEAN_PRICES.map((x) => `· ${x.label} ${won(x.price)}`));
     },
     clean_book: L('상품에서 대수와 방문 날짜,', '시간대를 골라 예약하실 수 있습니다.'),
-    clean_go: '날짜 골라 예약하기',
+    clean_go: '분해세척 예약',
+    clean_coupon: L('바람대로 시크릿 쿠폰', `${SITE_CONFIG.SECRET_COUPON_CLEAN_TEXT} · ${SITE_CONFIG.SECRET_COUPON_CLEAN_TERMS}`),
 
     /* --- A/S --- */
     as_q1: L('바람대로에서 시공 또는', '세척·관리를 받으셨나요?'),
@@ -670,10 +672,10 @@ const TEASER = [
     install_offer_brand: (brand: string) => `${brand} 상품 보기`,
     // 쇼핑몰 시크릿 쿠폰 — 고른 대수의 금액(config.SECRET_COUPON_AMOUNTS)
     install_offer_coupon: (os: Offer[]) => L('바람대로 시크릿 쿠폰', `${os[0].n}대 설치 ${SITE_CONFIG.SECRET_COUPON_AMOUNTS[os[0].n]}`),
-    install_offer_coupon_go: '회원가입하고 쿠폰 받기',
     // 대수를 모르거나 하나로 못 읽은 경우 — 2~6대 상품을 한 화면에서 본다
     install_browse: L('실 수별 상품과 가격을', '한 화면에서 보실 수 있습니다.'),
     install_browse_go: '설치 상품·가격 보기',
+    install_browse_coupon: L('바람대로 시크릿 쿠폰', SITE_CONFIG.SECRET_COUPON_TEXT),
     install_quote: (d: Data) =>
       d.공간 === HOME_SPACE
         ? L('1대와 7대 이상, 실외기 2대 이상은', '견적으로 안내드립니다.')
@@ -691,6 +693,10 @@ const TEASER = [
     { label: '자주 묻는 질문', next: 'etc' },
   ];
   const TO_HOME: Option = { label: COPY.home_go, next: 'home', sub: true };
+  /** 쿠폰 칩 — 가격·상품·견적 화면에만 둔다(2026-12-23 대표). 경로가 비면 말풍선과 함께 빠진다 */
+  const couponChip = (label: string, href: string, sub: boolean): Option[] => (href ? [{ label, href, coupon: 'chatbot', sub }] : []);
+  // 상품으로 가는 세 화면(설치 상품·상품 목록·세척 가격)은 쿠폰이 먼저(채운 칩), 상품은 보조 칩 — 회원가입을 하고 상품으로 가게(2026-12-23). 쿠폰이 비면 상품이 채운 칩이다
+  const secretFirst = couponChip(SITE_CONFIG.SECRET_COUPON_CTA, secretHref, false);
   const asQuote = (d: Data): Option[] => [{ label: COPY.as_go, quote: { kind: 'A/S', memo: `증상: ${d.증상}` } }, TO_HOME];
 
   const NODES: Record<string, Node> = {
@@ -706,9 +712,10 @@ const TEASER = [
       ],
     },
     'clean.price': {
-      text: [COPY.clean_price, ...(cleanHref ? [COPY.clean_book] : [])],
+      text: [COPY.clean_price, ...(cleanHref ? [COPY.clean_book] : []), ...(secretCleanHref ? [COPY.clean_coupon] : [])],
       options: [
-        cleanHref ? { label: COPY.clean_go, href: cleanHref } : { label: COPY.quote_go, quote: { kind: '상업용 관리·세척' } },
+        ...couponChip(SITE_CONFIG.SECRET_COUPON_CLEAN_CTA, secretCleanHref, false),
+        { ...(cleanHref ? { label: COPY.clean_go, href: cleanHref } : { label: COPY.quote_go, quote: { kind: '상업용 관리·세척' } }), sub: !!secretCleanHref },
         { label: '다른 기종 보기', next: 'clean.start', sub: true },
       ],
     },
@@ -768,23 +775,23 @@ const TEASER = [
       input: { placeholder: '예: 4', key: '대수', next: (d) => (offersFor(d).length ? 'install.offer' : noShopProduct(d) ? 'install.quote' : 'install.browse'), max: 40 },
     },
     'install.offer': {
-      text: [(d) => COPY.install_offer(offersFor(d)), ...(couponHref ? [(d: Data) => COPY.install_offer_coupon(offersFor(d))] : [])],
+      text: [(d) => COPY.install_offer(offersFor(d)), ...(secretHref ? [(d: Data) => COPY.install_offer_coupon(offersFor(d))] : [])],
       options: (d) => {
         const os = offersFor(d);
         return [
-          ...os.map((o) => ({ label: os.length > 1 ? COPY.install_offer_brand(o.brand) : COPY.install_offer_go, href: o.href })),
-          ...(couponHref ? [{ label: COPY.install_offer_coupon_go, href: couponHref, coupon: 'chatbot' }] : []),
+          ...secretFirst,
+          ...os.map((o) => ({ label: os.length > 1 ? COPY.install_offer_brand(o.brand) : COPY.install_offer_go, href: o.href, sub: !!secretHref })),
         ];
       },
     },
     'install.browse': {
-      text: COPY.install_browse,
-      // 견적 접수는 쇼핑몰 주소가 빈 때만. '6대 이상'처럼 못 읽은 답도 여기로 와서, 7대 이상은 '처음으로'에서 첫 메뉴의 견적 접수로 간다
-      options: (d) => (installHref ? [{ label: COPY.install_browse_go, href: installHref }, TO_HOME] : [{ label: COPY.quote_go, quote: installQuote(d) }]),
+      text: [COPY.install_browse, ...(secretHref ? [COPY.install_browse_coupon] : [])],
+      // 견적 접수는 쇼핑몰 주소가 빈 때만. '6대 이상'처럼 못 읽은 답도 여기로 와서, 7대 이상은 맨 아래 '처음으로'에서 첫 메뉴의 견적 접수로 간다
+      options: (d) => [...secretFirst, { ...(installHref ? { label: COPY.install_browse_go, href: installHref } : { label: COPY.quote_go, quote: installQuote(d) }), sub: !!secretHref }],
     },
     'install.quote': {
       text: COPY.install_quote,
-      options: (d) => [{ label: COPY.quote_go, quote: installQuote(d, d.공간 === HOME_SPACE ? '설치 1대·7대 이상' : '상업용 설치') }, TO_HOME],
+      options: (d) => [{ label: COPY.quote_go, quote: installQuote(d, d.공간 === HOME_SPACE ? '설치 1대·7대 이상' : '상업용 설치') }, ...couponChip(SITE_CONFIG.SECRET_COUPON_CTA, secretHref, true)],
     },
 
     /* 자주 묻는 질문 */
@@ -942,7 +949,7 @@ const TEASER = [
         return;
       }
       if (opt.href) {
-        const a = linkChip(opt.label, opt.href, !opt.coupon);
+        const a = linkChip(opt.label, opt.href, !opt.sub);
         if (opt.coupon) a.dataset.coupon = opt.coupon;
         group.appendChild(a);
         return;
