@@ -126,6 +126,18 @@ export const SITE_CONFIG = {
     { label: '홈파기', price: 55000 },
   ],
 
+  // 시공사례 '이 집에 들어간 추가 작업' 칸 — 사례 md 의 extras 가 key 로 부른다. 금액은 여기 적지 않고 EXTRA_PRICES 의 label 로 잇는다.
+  // 날짜는 쇼핑몰 설치 상품 페이지 금액과 맞춰 본 날(2026-12-23 상품 227 · 231)
+  SHOP_EXTRAS_DATE: '2026년 12월 23일',
+  SHOP_EXTRAS: {
+    outer: { name: '실외기 외부 앵글', labels: ['실외기 외부 앵글'], when: '실외기를 발코니 난간 바깥이나 외벽에 다는 집' },
+    power: { name: '전기공사', labels: ['전기공사 4SQ', '전기공사 6SQ'], when: '에어컨 전원선을 새로 깔아야 하는 집. SQ는 전선 굵기입니다' },
+    base: { name: '실외기 1단 받침대', labels: ['실외기 1단 받침대'], when: '실외기를 실외기실이나 발코니 바닥에 놓는 집' },
+    double: { name: '실외기 2단 앵글', labels: ['실외기 2단 앵글'], when: '실외기실 바닥에 턱이 있어 실외기를 더 높이 올려야 하는 집' },
+    paper: { name: '부분 도배 복원', labels: ['부분 도배 복원'], when: '도배가 끝난 집에 설치하면서 따로 도배할 계획이 없는 집' },
+    groove: { name: '배관 홈파기', labels: ['홈파기'], when: '배관을 벽 속에 묻는 집' },
+  },
+
   // 견적·A/S 접수(/quote/)를 받는 주소 — 보내는 규칙은 src/lib/intake.ts.
   // 빈 값이면 /quote/ 에 폼 대신 이메일 안내가 나온다. 주소를 넣거나 바꾸면 /privacy/ 2·3·5절을 같이 본다.
   INTAKE_ENDPOINT: 'https://script.google.com/macros/s/AKfycbx2dnpfut0SenCViUo705C1brALVK7_BkDT4Th2n8pWozvyDdKCHciPrRwaNlFRNcsQ/exec',
