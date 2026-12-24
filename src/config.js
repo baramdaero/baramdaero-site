@@ -104,7 +104,7 @@ export const SITE_CONFIG = {
   COUPON_SLIDES: [
     { label: '회원가입 혜택', text: '1초 회원가입하고 {amount} 혜택 받기', amount: '최대 70만 원', icon: 'gift', badge: '70만 원' },
     { label: '에어컨 분해세척', text: '절차 보고 {amount} 쿠폰 받기', amount: '세척 10%', icon: 'ticket-percent', badge: '세척 10%' },
-    { label: '설치 고객 혜택 · 최대 10만 원 · 받은 날부터 1년', text: '설치하면 {amount} 쿠폰', amount: '세척 50%', icon: 'ticket-percent', badge: '세척 50%' },
+    { label: '설치 고객 혜택 · 최대 10만 원 · 발급일부터 1년', text: '설치 후 리뷰 작성 시 {amount} 쿠폰', amount: '세척 50%', icon: 'ticket-percent', badge: '세척 50%' },
   ],
 
   // 시크릿 쿠폰 안내 한 줄씩 — 설치 페이지 버튼 아래(SECRET_COUPON_PATH), 세척 페이지 가격표 아래(SECRET_COUPON_CLEAN_PATH)로 간다(2026-12-23 쿠폰 기준).
