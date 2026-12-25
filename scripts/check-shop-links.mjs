@@ -41,6 +41,7 @@ async function walk(dir, acc = []) {
 const anchors = (html) => Array.from(html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g), (m) => ({
   href: (m[1].match(/\bhref="([^"]*)"/) ?? [])[1],
   text: m[2].replace(/<[^>]+>/g, '').trim(),
+  reviewWash: m[2].includes('src="/media/guide/review-wash.webp"'),
   cls: ((m[1].match(/\bclass="([^"]*)"/) ?? [])[1] ?? '').split(/\s+/),
   label: (m[1].match(/\baria-label="([^"]*)"/) ?? [])[1],            // 아이콘 링크의 접근성 이름
   login: /\bdata-shop-login\b/.test(m[1]),                          // 로그인 링크 표시(로그인한 방문자에겐 숨김)
@@ -70,9 +71,13 @@ function check(file, html, cfg) {
 
   for (const a of anchors(html)) if (a.href === '' || /undefined|null/.test(a.href ?? '')) fails.push(`${file}: 빈 주소 링크 — "${a.text}"`);
 
-  // 쿠폰 링크 — 설치 절차·세척 절차·쿠폰팩 세 주소로만 간다(2026-12-23). 꼬리표(?utm_…)는 # 앞에 있어야 절차 자리에 선다
+  // 리뷰 세척 배너는 회원 쿠폰팩의 리뷰 항목으로 간다. 추적 쿼리는 # 앞에 둔다.
   const coupons = [cfg.SECRET_COUPON_PATH, cfg.SECRET_COUPON_CLEAN_PATH, cfg.COUPON_PATH].filter(Boolean).map((p) => shop + p);
-  for (const a of anchors(html)) if (/\/(secretcoupon|couponpack)\b/.test(a.href ?? '') && !coupons.includes(a.href.replace(/^([^?#]*)\?[^#]*/, '$1'))) fails.push(`${file}: 쿠폰 링크 '${a.text}' 가 ${a.href} 로 간다 (갈 수 있는 곳: ${coupons.join(', ')})`);
+  for (const a of anchors(html)) {
+    if (!a.reviewWash && !/\/(secretcoupon|couponpack)\b/.test(a.href ?? '')) continue;
+    const allowed = a.reviewWash ? [shop + cfg.COUPON_PATH + '#after'] : coupons;
+    if (!allowed.includes(a.href?.replace(/^([^?#]*)\?[^#]*/, '$1'))) fails.push(`${file}: 쿠폰 링크 '${a.text}' 가 ${a.href} 로 간다 (갈 수 있는 곳: ${allowed.join(', ')})`);
+  }
 
   for (const [where, list, myClass] of [['헤더', anchors(header), 'bd-header__mypage'], ['푸터', anchors(block(html, 'footer', 'bd-footer')), 'bd-footer__mypage']]) {
     const priceText = cfg.SHOP_URL ? storeText[where] : '가격';
@@ -209,6 +214,11 @@ function checkCss(css, tools = false) {
   const nc = (path) => n(PS(U) + L + MH, PF(U) + L + MF, cp, S, `<a href="${U}${path}">쿠폰</a>`);
   for (const ok of ['/secretcoupon#guide', '/secretcoupon#clean-guide', '/couponpack', '/couponpack?utm_source=a&amp;utm_content=b', '/secretcoupon?utm_source=a&amp;utm_content=b#guide']) assert.equal(nc(ok), 0, `맞는 쿠폰 링크인데 걸렸다: ${ok}`);
   for (const bad of ['/secretcoupon', '/secretcoupon#install', '/secretcoupon#guide?utm_source=a', '/couponpack#guide']) assert.equal(nc(bad), 1, `엉뚱한 쿠폰 링크를 못 잡는다: ${bad}`);
+
+  const review = (path) => n(PS(U) + L + MH, PF(U) + L + MF, cp, S, `<a href="${U}${path}"><img src="/media/guide/review-wash.webp"></a>`);
+  assert.equal(review('/couponpack?utm_source=baramdaero_guide#after'), 0);
+  for (const bad of ['/couponpack', '/couponpack#after?utm_source=a', '/secretcoupon#guide']) assert.equal(review(bad), 1);
+  assert.equal(nc('/couponpack#after'), 1, '일반 쿠폰 링크는 리뷰 혜택으로 바꾸지 않는다');
 
   // 쇼핑몰 도구(장바구니·돋보기·검색 줄)
   const T = (h) => PS(U) + L + MH + h;
