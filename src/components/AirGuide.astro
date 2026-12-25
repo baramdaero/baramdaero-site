@@ -14,6 +14,9 @@ const tracking = 'utm_source=baramdaero_guide&utm_content=' + encodeURIComponent
 // 꼬리표는 # 앞에 붙인다 — 뒤에 붙으면 쿠폰 화면의 절차 자리로 가지 못한다
 const tracked = (path: string) => { const [url, hash] = path.split('#'); return url + (url.includes('?') ? '&' : '?') + tracking + (hash ? '#' + hash : ''); };
 const cost = guide?.key === 'install-cost';
+const els = guide?.key === 'case-els-05';
+const occupied = guide?.key === 'info-occupied-06';
+const pairedCases = els || occupied;
 const site = cost ? '잠실엘스' : '잠실 트리지움';
 const caseId = cost ? '2026-12-01-잠실엘스-설치' : '2026-09-18-트리지움-설치';
 const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
@@ -54,10 +57,10 @@ const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
     <article>
       <slot/>
       {cost && <GuideCosts/>}
-      <div class="related"><b>함께 읽어보세요</b>
+      {!pairedCases && <div class="related"><b>함께 읽어보세요</b>
         {posts.filter(p=>p.id!==post.id).map(p=><a href={`/blog/${p.id}/`}>{p.data.title}<span>→</span></a>)}
-      </div>
-      {guide.key !== 'compare' && <section id="s4">
+      </div>}
+      {(cost || guide.key === 'outdoor-power') && <section id="s4">
         <img class="banner" loading="lazy" width="1200" height="651" src="/media/guide/installation-total.webp" alt="2026년 12월 18일 기준 바람대로 누적 시공 약 29,090대"/>
         <p><b>약 29,090대의 시공 경험을 쌓아온 바람대로.</b><br/>
         {cost ? '배관이 지날 길은 견적서에 표시하고, 천장을 마감하기 전에는 실제 배관을 사진으로 남겨 드립니다.' : '잠실 트리지움에서는 기존 배관이 지나던 구멍을 그대로 활용해 실외기 한 대와 실내기 네 대를 연결했습니다.'}</p>
@@ -68,8 +71,10 @@ const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
       {SITE_CONFIG.SHOP_URL && <>
         <section id="s5">
         <h2>설치할 때도, 세척할 때도</h2>
-        <a class="pack" href={tracked(shopHref(SITE_CONFIG.SECRET_COUPON_PATH))}><span class="wash-copy"><span>바람대로 콘텐츠를 보고 오신 분들을 위한</span><strong><em>{SITE_CONFIG.SECRET_COUPON_TOTAL}</em> 쿠폰팩</strong></span><span class="wash-action"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>쿠폰 받기</span></span></a>
-        <details class="wash">
+        <a class="pack" href={tracked(shopHref(SITE_CONFIG.SECRET_COUPON_PATH))}><span class="wash-copy"><span>바람대로 콘텐츠를 보고 오신 분들을 위한</span><strong>{pairedCases ? '시크릿 쿠폰팩' : <><em>{SITE_CONFIG.SECRET_COUPON_TOTAL}</em> 쿠폰팩</>}</strong></span><span class="wash-action"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>쿠폰 받기</span></span></a>
+        {pairedCases ? <a href={tracked(shopHref(SITE_CONFIG.COUPON_PATH + '#after'))}>
+          <img class="banner" loading="lazy" width="1062" height="378" src="/media/guide/review-wash.webp" alt="설치 리뷰 확인 후 분해세척 50% 할인 혜택 보기 · 최대 10만 원, 발급 후 1년간 1회" />
+        </a> : <details class="wash">
         <summary><span class="wash-copy"><span>바람대로 설치 고객 혜택</span><strong>분해세척 50% 할인</strong><span>최대 10만 원 · 발급일부터 1년</span></span><span class="wash-action"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>받는 방법</span></span></summary>
         <div class="wash-steps"><h3>세척 쿠폰은 어떻게 받나요?</h3>
         <ol>
@@ -80,11 +85,15 @@ const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
         <a href={tracked(shopHref(SITE_CONFIG.COUPON_PATH))} target="_blank" rel="noopener">회원 쿠폰팩 보기 ↗</a></li>
         <li><strong>분해세척 50% 쿠폰 받기</strong>
         <p>회원 쿠폰팩에서 설치 고객용 쿠폰을 받아 다음 분해세척 결제 때 사용하세요.</p></li>
-        </ol></div></details>
+        </ol></div></details>}
         </section>
         <section id="price">
         <h2>4대 설치하면 얼마일까요?</h2>
-        <p>거실과 방 세 곳에 실내기 네 대, 4마력 실외기 한 대를 설치하는 구성으로 <b>삼성·LG 기본 설치 포함가</b>를 비교해 보세요.</p>
+        {pairedCases ? <>
+          <p>아래 <b>삼성·LG 4실 기본 설치 포함가</b>는 {SITE_CONFIG.SHOP_INSTALL_SIZES[4]}평형에 실외기 4마력, 다배관 기준이에요.</p>
+          {els && <p>잠실엘스 두 집은 모두 단배관이고, 두 번째 집은 18·8·6·6평형에 5마력 실외기를 썼어요. 같은 네 대라도 용량과 배관 방식에 따라 가격이 달라져요.</p>}
+          {occupied && <p>사진 속 두 집은 작은방 한 곳에 6평형을 달았어요. 아래 기본 구성은 작은방 두 곳이 모두 5평형이에요. <b>거주 중 보양비는 별도예요.</b></p>}
+        </> : <p>거실과 방 세 곳에 실내기 네 대, 4마력 실외기 한 대를 설치하는 구성으로 <b>삼성·LG 기본 설치 포함가</b>를 비교해 보세요.</p>}
         <img class="banner" loading="lazy" width="1062" height="216" src="/media/guide/units4.webp" alt="18·6·5·5평형, 실외기 4마력 1대">
         <a href={tracked(shopHref('/shop_view/?idx='+products.삼성[4].idx))}>
         <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/samsung-price.webp" alt="삼성 무풍 4실 가격 확인하기"></a>
