@@ -205,7 +205,9 @@ for (const [공간, 대수, kind] of [['상업공간·오피스', undefined, '�
   assert.deepEqual(q.chips, [['견적 접수하기', '/quote/', { kind, units: 대수 ?? '', memo: 공간 === home.공간 ? `${공간} · 브랜드: 삼성` : 공간 }], SECRET], `${공간} ${대수 ?? ''}: 견적 접수 → 쿠폰, 둘뿐`);
   assert.doesNotMatch(q.say, /쿠폰|할인/, `${공간} ${대수 ?? ''}: 견적 금액에서 쿠폰이 빠진다고 읽힐 말이 없다`);
 }
-assert.deepEqual(screen('install.units').chips, [['잘 모르겠어요', 'install.browse', '']]);
+// 대수는 모두 눌러서 고른다 — 2~6대는 상품, 1대와 7대 이상은 견적. 적게 하면 폰에서 한글 자판이 올라온다(2026-12-25)
+for (const 브랜드 of [...SITE_CONFIG.BRANDS_INSTALL, lib.ANY_BRAND]) assert.deepEqual(screen('install.units', { 공간: home.공간, 브랜드 }).chips.map((c) => c.slice(0, 2)),
+  [['1대', 'install.quote'], ...['2대', '3대', '4대', '5대', '6대'].map((n) => [n, 'install.offer']), ['7대 이상', 'install.quote'], ['잘 모르겠어요', 'install.browse']], `${브랜드}: 대수 단추`);
 // 견적 접수는 붙이지 않는다(2026-12-22 대표). '6대 이상'처럼 하나로 못 읽은 답도 여기로 오고, 7대 이상은 화면 맨 아래 '처음으로'에서 첫 메뉴의 견적 접수로 간다
 for (const 브랜드 of ['삼성', lib.ANY_BRAND]) for (const 대수 of ['모름', '6대 이상']) {
   const s = screen('install.browse', { ...home, 브랜드, 대수 });
@@ -592,13 +594,16 @@ assert.equal(pu('네', inst), null, "숫자도 우리말 대수도 없으면 다
 assert.equal(pu('3F 빌라', inst), null, '층(3F)만 적으면 대수를 다시 묻는다 — 운영 챗봇은 3실');
 for (const raw of offered) assert.equal(go({ ...home, 대수: uv(raw) }), 'install.offer', `'${raw}' → 추천`);
 for (const raw of ['33평 4대 정도', '4 정도', '7 이상', '모르겠어요', '4대 실외기 2대', '실내 4 실외 2', '실외기는 2대', ...approx.map(([raw]) => raw), ...asTyped]) assert.notEqual(go({ ...home, 대수: uv(raw) }), 'install.offer', `'${raw}' → 상품 하나로 추천하지 않는다`);
-assert.equal(ctx.nodes['install.units'].input.max, 200, '대수 칸도 질문을 받으니 입력칸과 같은 200자 — 40자면 긴 질문이 잘린다');
+assert.match(chat, /data-chat-input[^>]*maxlength="200"/, '입력칸은 200자 — 40자면 긴 질문이 잘린다');
 // 손님 말풍선은 입력 그대로 — 해석한 대수는 data 에만. 손님이 쓰지 않은 숫자를 손님 말로 보이지 않는다
 assert.match(chat, /handler\(value, raw\);/, '입력 원문을 같이 넘긴다');
 assert.match(chat, /data\[spec\.key\] = unitValue\(v\);\s*bubble\(raw, 'user'\);/, '말풍선 = 입력 그대로, 분기 = 해석한 값');
-// '잘 모르겠어요' — 추천 없이 상품 목록으로. 숫자를 적으면 이 선택지는 닫힌다(goto 의 optionGroup)
-assert.deepEqual(Array.from(ctx.nodes['install.units'].options, (o) => [o.label, o.next, o.set.대수]), [['잘 모르겠어요', 'install.browse', '모름']]);
+// 누른 이름이 그대로 대수가 되고 '잘 모르겠어요'만 '모름'이다. 숫자를 적어도 이 선택지는 닫힌다(goto 의 optionGroup)
+assert.deepEqual(Array.from(ctx.nodes['install.units'].options(home), (o) => o.set.대수), ['1대', '2대', '3대', '4대', '5대', '6대', '7대 이상', '모름']);
 assert.match(chat, /if \(optionGroup\) settleGroup\(optionGroup\);/, '입력으로 답하면 같이 뜬 선택지를 닫는다');
+// 챗봇이 비키는 자리 — 사례 상세의 상품 카드(단추가 화살표를 덮는다)와 /cases/ 지도(빠른 단추가 표식을 덮는다). 그 화면의 이름이 바뀌면 다시 덮는다
+for (const [sel, file, mark] of [['.case-price__cards', 'pages/cases/[id].astro', 'class="case-price__cards"'], ['[data-lm]', 'components/cases/LiveMap.astro', 'data-lm>']])
+  assert.ok(chat.includes(`document.querySelector('${sel}')`) && readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8').includes(mark), `${sel}: 챗봇이 비키는 자리`);
 // 주거 값은 lib 한 곳(챗봇이 불러 쓴다)
 assert.match(chat, /import \{[^}]*\bCHAT_HOME_SPACE as HOME_SPACE\b[^}]*\} from '\.\.\/lib\/install-combos\.ts';/, '챗봇이 주거 값을 lib 에서 불러 쓴다');
 assert.ok(!/const HOME_SPACE =/.test(chat), '챗봇 안에 주거 값을 따로 적지 않는다');
