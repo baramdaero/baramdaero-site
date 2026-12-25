@@ -10,6 +10,8 @@ import { SITE_CONFIG, shopHref } from '../src/config.js';
 
 const lib = await import('data:text/javascript,' + encodeURIComponent(
   stripTypeScriptTypes(readFileSync(new URL('../src/lib/install-combos.ts', import.meta.url), 'utf8'))));
+const { readAsk } = await import('data:text/javascript,' + encodeURIComponent(
+  stripTypeScriptTypes(readFileSync(new URL('../src/lib/chat-link.ts', import.meta.url), 'utf8'))));
 const { caseRows, caseNote, chatOffers, won, productPath, MIN_ROOMS, MAX_ROOMS, HOME_SPACES } = lib;
 // 카드 배지 — 쇼핑몰 홈과 같은 값(2-발화기준 개정 이력 2026-12-10 (4)). config 와 화면을 이 값에 대 본다
 const BADGES = { 3: ['추천'], 4: ['베스트', '추천'], 5: ['추천'] };
@@ -144,9 +146,9 @@ assert.ok(!/(?:\|\||&&|\?\?)=/.test(chat), 'Chatbot.astro 에 논리 대입 연�
 // 설정이 빈 경우도 보게 불러올 때마다 새로 돌린다(over = 덮어쓸 설정)
 const load = (over = {}) => {
   const conf = { ...SITE_CONFIG, SHOP_INSTALL_COMBOS: C, ...over };
-  const c = { SITE_CONFIG: conf, shopHref: (path) => (conf.SHOP_URL ? shopHref(path) : ''), chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, HOME_SPACE: lib.CHAT_HOME_SPACE, ANY_BRAND: lib.ANY_BRAND };
+  const c = { SITE_CONFIG: conf, shopHref: (path) => (conf.SHOP_URL ? shopHref(path) : ''), chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, HOME_SPACE: lib.CHAT_HOME_SPACE, ANY_BRAND: lib.ANY_BRAND, readAsk };
   vm.runInNewContext(stripTypeScriptTypes(chat.slice(chat.indexOf('  const L ='), chat.indexOf('  /* ---------- 렌더 프리미티브')))
-    + '\nObject.assign(globalThis, { nodes: NODES, parseUnits, unitValue, noShopProduct });', c);
+    + '\nObject.assign(globalThis, { nodes: NODES, askData, parseUnits, unitValue, noShopProduct });', c);
   return c;
 };
 const ctx = load();
@@ -155,7 +157,7 @@ const screen = (id, d = {}, c = ctx) => {
   const n = c.nodes[id];
   const opts = typeof n.options === 'function' ? n.options(d) : n.options ?? [];
   return {
-    say: [].concat(Array.isArray(n.text) ? Array.from(n.text) : n.text).map((t) => (typeof t === 'function' ? t(d) : t)).join('\n'),
+    say: [n.text].flat().flatMap((t) => (typeof t === 'function' ? t(d) : t)).join('\n'),
     chips: Array.from(opts, (o) => [o.label, o.href ?? (o.quote ? '/quote/' : o.tel ? `tel:${o.tel}` : o.next), o.quote ? JSON.parse(JSON.stringify(o.quote)) : o.coupon ?? '']),
   };
 };
@@ -203,7 +205,9 @@ for (const [공간, 대수, kind] of [['상업공간·오피스', undefined, '�
   assert.deepEqual(q.chips, [['견적 접수하기', '/quote/', { kind, units: 대수 ?? '', memo: 공간 === home.공간 ? `${공간} · 브랜드: 삼성` : 공간 }], SECRET], `${공간} ${대수 ?? ''}: 견적 접수 → 쿠폰, 둘뿐`);
   assert.doesNotMatch(q.say, /쿠폰|할인/, `${공간} ${대수 ?? ''}: 견적 금액에서 쿠폰이 빠진다고 읽힐 말이 없다`);
 }
-assert.deepEqual(screen('install.units').chips, [['잘 모르겠어요', 'install.browse', '']]);
+// 대수는 모두 눌러서 고른다 — 2~6대는 상품, 1대와 7대 이상은 견적. 적게 하면 폰에서 한글 자판이 올라온다(2026-12-25)
+for (const 브랜드 of [...SITE_CONFIG.BRANDS_INSTALL, lib.ANY_BRAND]) assert.deepEqual(screen('install.units', { 공간: home.공간, 브랜드 }).chips.map((c) => c.slice(0, 2)),
+  [['1대', 'install.quote'], ...['2대', '3대', '4대', '5대', '6대'].map((n) => [n, 'install.offer']), ['7대 이상', 'install.quote'], ['잘 모르겠어요', 'install.browse']], `${브랜드}: 대수 단추`);
 // 견적 접수는 붙이지 않는다(2026-12-22 대표). '6대 이상'처럼 하나로 못 읽은 답도 여기로 오고, 7대 이상은 화면 맨 아래 '처음으로'에서 첫 메뉴의 견적 접수로 간다
 for (const 브랜드 of ['삼성', lib.ANY_BRAND]) for (const 대수 of ['모름', '6대 이상']) {
   const s = screen('install.browse', { ...home, 브랜드, 대수 });
@@ -235,18 +239,19 @@ for (const o of ctx.nodes['as.symptom'].options) {
 assert.ok(screen('as.leak').say.startsWith('먼저 전원을 꺼주세요.\n'), '누수 안내 첫 줄은 전원 끄기');
 assert.deepEqual(screen('as.nonclient').chips.map((c) => c[1]), ['tel:15883366', 'tel:15447777', 'as.othermaker', 'clean.start', '/quote/']);
 // 넘기는 구분은 접수 서버가 받는 글자 그대로거나 빈 값(손님이 고른다)
+const FAQ_IDS = new Set(JSON.stringify(JSON.parse(readFileSync(new URL('../src/content/site/faq.json', import.meta.url), 'utf8'))).match(/faq-[a-z0-9-]+/g));
 const states = [{}, one, both, { ...home, 대수: '8대' }, { 공간: '상업공간·오피스' }, { 기종: '벽걸이' }, { 증상: '기타' }];
 for (const id of Object.keys(ctx.nodes)) for (const d of states) {
   if (id === 'install.offer' && !chatOffers(C, d).length) continue;
   const s = screen(id, d);
   for (const [label, to, q] of s.chips) {
-    assert.ok(to && (/^(https:|tel:|\/quote\/$)/.test(to) || ctx.nodes[to]), `${id} '${label}': 갈 곳이 없다 (${to})`);
+    assert.ok(to && (/^(https:|tel:|\/(quote|cases)\/$)/.test(to) || ctx.nodes[to] || FAQ_IDS.has(to.replace('/faq/#', ''))), `${id} '${label}': 갈 곳이 없다 (${to})`);
     if (to === '/quote/') assert.ok(!q.kind || INTAKE_KINDS.includes(q.kind), `${id} '${label}': 모르는 구분 ${q.kind}`);
     assert.doesNotMatch(label, /문의|상담|카톡/, `${id}: 없앤 창구 이름 '${label}'`);
   }
   assert.ok(s.chips.length, `${id}: 막다른 화면`);
-  // 쿠폰은 가격·상품·견적 화면에만(2026-12-23 대표) — A/S, 자주 묻는 질문, 첫 메뉴에는 없다
-  assert.equal(s.chips.filter((c) => c[2] === 'chatbot').length, ['install.offer', 'install.browse', 'install.quote', 'clean.price'].includes(id) ? 1 : 0, `${id}: 쿠폰 단추 수`);
+  // 쿠폰은 가격·상품·견적 화면에만(2026-12-23 대표) — A/S, 자주 묻는 질문, 첫 메뉴에는 없다. 글로 쿠폰을 물은 답(q.coupon·c.coupon)에는 받을 수 있는 쿠폰이 다 있다
+  assert.equal(s.chips.filter((c) => c[2] === 'chatbot').length, { 'install.offer': 1, 'install.browse': 1, 'install.quote': 1, 'clean.price': 1, 'q.price': 1, 'q.coupon': 3, 'q.join': 2, 'c.coupon': 2 }[id] ?? 0, `${id}: 쿠폰 단추 수`);
   for (const line of s.say.split('\n')) assert.ok([...line].length <= 25, `챗봇 한 줄 25자 초과(2-발화기준 §5): ${line}`);
 }
 // 상품 번호·쇼핑몰 주소가 비면 그 버튼만 빠지고 /quote/ 로 이어진다(죽은 링크·막다른 화면 금지)
@@ -268,6 +273,43 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
     assert.equal(filled(id, d, load({ [key]: '' })), s.chips[0][0], `${key} 가 빔: ${id} 의 첫 단추가 채운 칩이 된다`);
     if (id !== 'install.offer') assert.ok(!/쿠폰/.test(JSON.stringify(screen(id, d, closed))), `쇼핑몰 주소가 빔: ${id} 에 쿠폰이 없다`);
   }
+}
+// 글로 적은 질문 — 손님 말 300개로 시험한 것 가운데 갈래마다 하나씩(2026-12-25). [적은 말, 답할 화면(chat-link.ts readAsk), 단추에 꼭 있어야 하는 주소]
+{
+  const [buy, book, order, vent] = ['SHOP_INSTALL_PATH', 'SHOP_CLEAN_PATH', 'SHOP_MYPAGE_PATH', 'SHOP_VENT_PATH'].map((k) => shopHref(SITE_CONFIG[k]));
+  const item = (idx) => shopHref(productPath(idx));
+  for (const [raw, ids, to] of [
+    ['삼성 4대', 'install.price', item(104)], ['방3 거실1', 'install.price', item(204)], ['34평', 'install.price', buy], ['엘쥐 휘샌 4데 견적좀 부탁드려욤', 'install.price', item(204)],
+    ['거실 2대 방 2대', 'install.price', item(104)], ['안방이랑 아이방 두 군데만요', 'install.price', item(102)], ['방 3개면 몇 대 사야 해요?', 'install.price', buy],
+    ['아니 방 두개라고요 거실은 안한다니까요', 'install.price', item(102)], ['거실하나만할건데얼마예요', 'install.price', '/quote/'], ['60평 좀 넘는데 방5 거실 주방 다 하면 얼마죠', 'install.price', '/quote/'],
+    ['이사 가게 돼서요 4대 얼마예요', 'install.price', item(104)], ['조금만 깍아주시면 안돼나요 ㅠㅠ 6대 할건대', 'install.price q.coupon', item(106)], ['쿠폰 적욘하면 어마까지 내려가여', 'q.coupon', SECRET[1]],
+    ['주문 방법', 'q.flow', buy], ['비회원으로 살 수 있어요?', 'q.join', buy], ['무이자 할부', 'q.pay', buy], ['설치비 포햠된 금액인가용??', 'q.vat', buy], ['전화 한통 주시면 안될까요', 'q.human', buy], ['하이마트 다 돌아봤는데 여기가 제일 싼거 맞아요?', 'q.compare', buy],
+    ['이전설치', 'q.remove', buy], ['부산도요?', 'q.region', '/quote/'], ['결제하면 며칠 뒤에 오냐고요', 'q.when', buy], ['인테리어 같이 들어가요 목공 전에 오시나요', 'q.interior', buy],
+    ['벽거리 에어콘 한대 정소비용이 얼만가여', 'clean.price', book], ['완저분해인가요 아님 겉에만 해주는건가욤', 'c.scope', book], ['곰팡이 냄새ㅠ', 'c.smell', book], ['천장형 2대 벽걸이 1대 청소', 'clean.price', book],
+    ['실외기 청소', 'c.outdoor', book], ['미용실 4way 두 대 청소요', 'clean.price c.book', book], ['2대 청소하면 더 깎아주나요?', 'c.coupon', CLEAN[1]],
+    ['59㎡ 총액', 'install.price', buy], ['토스 결제돼?', 'q.pay', buy], ['추가금', 'q.extra', buy], ['실외기 엥글 값은 별도애요?', 'q.outdoor', buy], ['배관길어지면미터당얼마예요', 'q.pipe', buy], ['전기 승압해야댄다는데 그것도 추가비용인가ㅛ', 'q.power', buy], ['하이마트는 실측 공짜로 와준다던데 여기도 그래요?', 'q.survey', buy],
+    ['날짜 변경', 'q.change', order], ['주문한거 쥐소할려는데 버튼이 안보여용', 'q.change', order], ['당일 아침에 일이 생겼는데 에어컨 청소 미루면 돈 내야 해요?', 'q.change', order], ['설치날 비 온다는데 그래도 하시는 거죠?', 'q.weather', order], ['12시가 넘도록 아무도 안 오고 연락도 없네요', 'q.order', order],
+    ['카페 25평인데 몇 대 달아야 돼요?', 'install.quote', '/quote/'], ['사무실 이전하는데 쓰던 천장형 떼서 옮겨 달 수 있나요', 'q.remove install.quote', '/quote/'], ['세금계산서', 'q.tax', '/quote/'], ['설치한 지 2주 됐는데 천장에서 물 떨어져요', 'as.leak', '/quote/'], ['에어컨에서 타는 냄새나요', 'q.burn', '/quote/'], ['리모콘 눌러도 안켜저요', 'q.error', '/quote/'], ['보증기간', 'q.as', '/quote/'],
+    ['환기 시스템도 달아주세요?', 'q.vent', vent], ['전열교환기 청소', 'q.vent', vent], ['ㅁㄴㅇㄹ', '', 'install.space'],
+    // 평·타입·Way 에 붙은 수는 대수가 아니다. 2~6대 상품에 없는 것(4Way·난방)은 접수로, 세척 날짜는 날짜 변경 페이지로
+    ['거실 18평 안방 6평 얼마예요', 'install.price', item(102)], ['방3 거실1 84타입', 'install.price', item(104)], ['방 3개 중 2개만', 'install.price', item(102)],
+    ['거실은 4way로 하고 방은 1way로 하고 싶어요', 'q.types install.price', '/quote/'], ['난방도 되나요', 'q.heat', '/quote/'], ['단배관으로 하면 얼마 더 내요', 'q.single', buy], ['세척 날짜 바꾸고 싶어요', 'q.change', shopHref('/date-change')],
+  ]) {
+    const d = ctx.askData({}, raw), s = screen('ask', d);
+    assert.equal(d.물음, ids, `'${raw}' 의 답 화면`);
+    assert.ok(s.chips.some((c) => c[1] === to), `'${raw}': ${to} 로 가는 단추가 없다`);
+    assert.match(s.say, /\S/, `'${raw}': 빈 답`);
+    assert.doesNotMatch(s.say, /undefined|전화 주|전화로|카톡/, `'${raw}' 의 답`);
+  }
+  // FAQ 와 같은 사실 — faq.json 의 글을 고치면 챗봇 답도 같이 고친다
+  const pipe = /실외기실이 집 밖 공용부에 있어\s배관이 아주 길어지는 집만/;
+  for (const [raw, fact] of [['추가금', pipe], ['배관길어지면미터당얼마예요', pipe], ['난방도 되나요', /모두 냉방 전용입니다/], ['세척 날짜 바꾸고 싶어요', /방문 3일 전까지\s횟수 제한 없이 무료/],
+    ['세척 추가금 있나요', /천장 높이 4m 이상/], ['타는 냄새 나요', /^먼저 에어컨을 끄고/]]) assert.match(screen('ask', ctx.askData({}, raw)).say, fact, `'${raw}': FAQ 와 다르다`);
+  // 이어서 묻는 말은 앞에 말한 대수로 답한다
+  assert.ok(screen('ask', ctx.askData(ctx.askData({}, '삼성 4대 얼마예요'), 'LG는요?')).chips.some((c) => c[1] === item(204)), "'LG는요?' → 앞에 말한 4대");
+  assert.match(screen('ask', ctx.askData({}, '벽걸이 3대 청소 얼마예요')).say, new RegExp(`3대면 ${won(3 * SITE_CONFIG.CLEAN_PRICES.find((c) => c.label === '벽걸이').price)}입니다\\.`), '세척 대수를 말하면 합계');
+  const priceOf = (t) => SITE_CONFIG.CLEAN_PRICES.find((c) => c.label.includes(t)).price;
+  assert.match(screen('ask', ctx.askData({}, '벽걸이 2대 스탠드 1대 청소 얼마예요')).say, new RegExp(`모두 ${won(2 * priceOf('벽걸이') + priceOf('스탠드'))}입니다\\.`), '기종이 섞이면 기종마다 더한 값');
 }
 // 배선 — 고른 값은 주소가 아니라 sessionStorage 로, 보던 상품이 있는 주소는 /quote/ 로, 나머지 옛 주소는 새 흐름을 연다
 assert.match(chat, /linkChip\(opt\.label, '\/quote\/', !opt\.sub\);\s*a\.addEventListener\('click', \(\) => putQuote\(opt\.quote!\)\);/, '견적 접수 칩은 고른 값을 넘기고 /quote/ 로');
@@ -307,7 +349,7 @@ for (const [raw, want] of [['4', '4'], ['4대', '4'], ['6대 이상', '6대 이�
 // ⑦ (2026-12-11 네 번째 점검) 수가 맞는지·충분한지·해야 하는지 묻는 말('25평이면 2대인가요?'·'4대면 될까요'), 옮겨 달기, 이미 있는 실외기, 다른 호·동과 같이,
 //    수가 붙은 가게, 방 수 + 그 안의 방 이름, 이름 수와 다른 대수, 대수 뒤의 '방 이름 별도·따로'는 상담. 두 브랜드에 수가 따로 붙으면 상담(고른 브랜드로 바꾸는 말은 그 수).
 //    교체 설치를 고른 손님의 쓰던·노후된 말과 앞 글자에 붙은 ~('네~ 4대요')는 그 수. 주 목록은 화면과 같은 값(아파트·삼성)으로 부른다
-// 어림(대략·대충·아마·얼추·남짓·거의·'한 3대'·'10여 대' — 대수 바로 옆일 때만)·'이상'은 카드에 '약 N대'·'N대 이상'. 입력칸은 40자 — 20자에서 잘려 '서재 1대'가 빠지던 것
+// 어림(대략·대충·아마·얼추·남짓·거의·'한 3대'·'10여 대' — 대수 바로 옆일 때만)·'이상'은 카드에 '약 N대'·'N대 이상'. 입력칸은 200자 — 20자에서 잘려 '서재 1대'가 빠지던 것
 const uv = (raw) => ctx.unitValue(pu(raw, inst));   // 입력 → 분기와 /quote/ 에 넘기는 값
 // 어림말은 확정으로 팔지 않는다 — 카드에 '약 N대', 추천 없이 상담
 const approx = [['대략 4대', '약 4대'], ['대충 3대', '약 3대'], ['아마 4대', '약 4대'], ['얼추 4대', '약 4대'], ['4대 남짓', '약 4대'], ['4대 언저리', '약 4대'],
@@ -559,13 +601,16 @@ assert.equal(pu('네', inst), null, "숫자도 우리말 대수도 없으면 다
 assert.equal(pu('3F 빌라', inst), null, '층(3F)만 적으면 대수를 다시 묻는다 — 운영 챗봇은 3실');
 for (const raw of offered) assert.equal(go({ ...home, 대수: uv(raw) }), 'install.offer', `'${raw}' → 추천`);
 for (const raw of ['33평 4대 정도', '4 정도', '7 이상', '모르겠어요', '4대 실외기 2대', '실내 4 실외 2', '실외기는 2대', ...approx.map(([raw]) => raw), ...asTyped]) assert.notEqual(go({ ...home, 대수: uv(raw) }), 'install.offer', `'${raw}' → 상품 하나로 추천하지 않는다`);
-assert.equal(ctx.nodes['install.units'].input.max, 40, '대수 칸 40자');
+assert.match(chat, /data-chat-input[^>]*maxlength="200"/, '입력칸은 200자 — 40자면 긴 질문이 잘린다');
 // 손님 말풍선은 입력 그대로 — 해석한 대수는 data 에만. 손님이 쓰지 않은 숫자를 손님 말로 보이지 않는다
 assert.match(chat, /handler\(value, raw\);/, '입력 원문을 같이 넘긴다');
 assert.match(chat, /data\[spec\.key\] = unitValue\(v\);\s*bubble\(raw, 'user'\);/, '말풍선 = 입력 그대로, 분기 = 해석한 값');
-// '잘 모르겠어요' — 추천 없이 상품 목록으로. 숫자를 적으면 이 선택지는 닫힌다(goto 의 optionGroup)
-assert.deepEqual(Array.from(ctx.nodes['install.units'].options, (o) => [o.label, o.next, o.set.대수]), [['잘 모르겠어요', 'install.browse', '모름']]);
+// 누른 이름이 그대로 대수가 되고 '잘 모르겠어요'만 '모름'이다. 숫자를 적어도 이 선택지는 닫힌다(goto 의 optionGroup)
+assert.deepEqual(Array.from(ctx.nodes['install.units'].options(home), (o) => o.set.대수), ['1대', '2대', '3대', '4대', '5대', '6대', '7대 이상', '모름']);
 assert.match(chat, /if \(optionGroup\) settleGroup\(optionGroup\);/, '입력으로 답하면 같이 뜬 선택지를 닫는다');
+// 챗봇이 비키는 자리 — 사례 상세의 상품 카드(단추가 화살표를 덮는다)와 /cases/ 지도(빠른 단추가 표식을 덮는다). 그 화면의 이름이 바뀌면 다시 덮는다
+for (const [sel, file, mark] of [['.case-price__cards', 'pages/cases/[id].astro', 'class="case-price__cards"'], ['[data-lm]', 'components/cases/LiveMap.astro', 'data-lm>']])
+  assert.ok(chat.includes(`document.querySelector('${sel}')`) && readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8').includes(mark), `${sel}: 챗봇이 비키는 자리`);
 // 주거 값은 lib 한 곳(챗봇이 불러 쓴다)
 assert.match(chat, /import \{[^}]*\bCHAT_HOME_SPACE as HOME_SPACE\b[^}]*\} from '\.\.\/lib\/install-combos\.ts';/, '챗봇이 주거 값을 lib 에서 불러 쓴다');
 assert.ok(!/const HOME_SPACE =/.test(chat), '챗봇 안에 주거 값을 따로 적지 않는다');
