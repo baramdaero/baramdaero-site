@@ -134,6 +134,8 @@ const many = slides.length > 1;
     color: var(--br-ink);
   }
   .bd-coupon[hidden] { display: none; }
+  /* 띠가 차지하는 높이(위아래 여백 + 카드) — 화면 높이로 크기를 정하는 곳(홈 3D, 휴대폰 메뉴)이 이만큼 뺀다. 띠가 없거나 닫히면 값이 없어 0 으로 센다 */
+  :global(.bd-coupon:not([hidden]) ~ *) { --coupon-h: 100px; }
   /* 카드 — 흰 면에 그림자(2026-12-22 대표: 진한 남색이 답답하다 → 유리, 색은 쿠폰에만). 앞서 쓴 회색 유리·ice 면·teal 면은 git 기록 */
   .bd-coupon__card {
     position: relative;
@@ -224,6 +226,7 @@ const many = slides.length > 1;
   /* 휴대폰 — 아임웹 휴대폰 띠와 같은 치수. 화살표 대신 스와이프·점 표시, 쿠폰 그림은 오른쪽에 아이콘만.
      767px 까지 — 그 아래에서는 PC 배치의 그림·글이 화살표와 겹친다 */
   @media (max-width: 767px) {
+    :global(.bd-coupon:not([hidden]) ~ *) { --coupon-h: 82px; }
     .bd-coupon { padding: 8px 8px 0; }
     .bd-coupon__card { height: 74px; padding: 10px 52px 10px 16px; border-radius: 8px; justify-content: flex-start; }
     .bd-coupon__nav { display: none; }
