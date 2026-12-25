@@ -16,7 +16,8 @@
 .air-guide h1{font-size:clamp(36px,5vw,58px);font-weight:700}
 .air-guide .hero p, .air-guide .hero small{color:var(--br-ink-sub);margin-top:14px;font-size:17px}
 .air-guide .bar{justify-content:space-between;margin:42px 0 26px}
-.air-guide .tags{gap:7px}
+.air-guide .tags{gap:7px;flex-wrap:wrap}
+.air-guide .tags button{white-space:nowrap}
 .air-guide .tags button, .air-guide .pill, .air-guide input{border-radius:30px;border:1px solid transparent;box-shadow:var(--lift-s);padding:9px 19px;background:white;font-size:15px;font-weight:600}
 .air-guide .tags button[aria-pressed=true], .air-guide .pill{background:var(--br-teal);color:white;border-color:var(--br-teal)}
 .air-guide input{width:240px;font-weight:450;padding-left:40px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='19' height='19' stroke='%23006f86' stroke-width='1.8' fill='none'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M13 13l5 5'/%3E%3C/svg%3E") no-repeat 14px center}
@@ -85,6 +86,7 @@
 .air-guide.story .jump{flex-wrap:wrap}
 .air-guide .hero svg{width:76%}}
 .air-guide .card[data-cat="제품 선택"] img{object-position:center top}
+.air-guide .card:is([data-cat="천장 공사"],[data-cat="설치 준비"]) img{aspect-ratio:1}
 .air-guide .card{display:flex;flex-direction:column}
 .air-guide .card[hidden]{display:none}
 .air-guide .copy{display:flex;flex-direction:column;flex:1;width:100%}
@@ -133,7 +135,7 @@
 .air-guide .meter{height:16px;border-radius:12px;margin:10px 0}
 @media(max-width:700px){
 .air-guide .tags button{padding:8px 2vw}
-.air-guide .tags{justify-content:flex-start;gap:6px}
+.air-guide .tags{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .air-guide .stats{padding:15px}
 .air-guide .stats b{font-size:15px}}
 .air-guide [hidden]{display:none}

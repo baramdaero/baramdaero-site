@@ -82,12 +82,13 @@ const TEASER = [
           class="chat__input"
           data-chat-input
           type="text"
-          placeholder="선택지를 눌러 주세요"
-          aria-label="메시지 입력"
+          placeholder="궁금한 것을 적어 주세요"
+          aria-label="질문 입력"
           autocomplete="off"
-          disabled
+          enterkeyhint="send"
+          maxlength="200"
         />
-        <button type="submit" class="chat__send" data-chat-send disabled aria-label="보내기">
+        <button type="submit" class="chat__send" aria-label="보내기">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>
         </button>
       </form>
@@ -99,7 +100,7 @@ const TEASER = [
 
 <script>
   import { SITE_CONFIG, shopHref } from '../config.js';
-  import { readChatLink } from '../lib/chat-link.ts';
+  import { readAsk, readChatLink } from '../lib/chat-link.ts';
   import { chatOffers, productPath, won, MIN_ROOMS, MAX_ROOMS, CHAT_HOME_SPACE as HOME_SPACE, ANY_BRAND } from '../lib/install-combos.ts';
   import { putQuote, PRODUCT_KIND, type QuoteDraft } from '../lib/intake.ts';
   import { gust } from '../scripts/press.ts';
@@ -112,7 +113,6 @@ const TEASER = [
   const resetBtn = root.querySelector('[data-chat-reset]') as HTMLButtonElement;
   const form = root.querySelector('[data-chat-form]') as HTMLFormElement;
   const input = root.querySelector('[data-chat-input]') as HTMLInputElement;
-  const sendBtn = root.querySelector('[data-chat-send]') as HTMLButtonElement;
   const toastEl = root.querySelector('[data-chat-toast]') as HTMLElement;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -128,13 +128,14 @@ const TEASER = [
   /** href = 같은 탭에서 여는 링크 칩(쇼핑몰 — 채운 칩). coupon 이 있으면 data-coupon(GA coupon_click 위치).
       quote = /quote/ 로 가면서 넘기는 값. sub = 보조 칩 */
   type Option = { label: string; next?: string; set?: Data; tel?: string; href?: string; coupon?: string; quote?: QuoteDraft; sub?: boolean };
+  type Say = string | ((d: Data) => string | string[]);
   type Node = {
     /** 배열이면 순서대로 여러 말풍선으로 나뉘어 렌더된다 (말풍선 하나 = 메시지 하나) */
-    text?: string | ((d: Data) => string) | (string | ((d: Data) => string))[];
+    text?: Say | Say[];
     /** 함수면 지금까지 고른 값(data)으로 그 자리에서 만든다 */
     options?: Option[] | ((d: Data) => Option[]);
-    /** 대수 입력칸 — 숫자로 읽은 값에 '대'를 붙여 저장한다 */
-    input?: { placeholder: string; key: string; next: (d: Data) => string; max: number };
+    /** 입력칸에 적은 답도 대수로 읽는 화면 — 숫자로 읽은 값에 '대'를 붙여 저장한다 */
+    input?: { key: string; next: (d: Data) => string };
     /** 질문 목록을 선택지 위에 그린다 */
     faq?: boolean;
     /** FAQ 본문으로 보내는 링크 칩 1개 — 챗봇은 짧게, 깊은 답은 FAQ가 (남발 금지) */
@@ -581,6 +582,8 @@ const TEASER = [
     return Number(/실외기\s*(\d+)/.exec(units)?.[1] ?? 0) > 1
       || (nums.length > 0 && (Math.max(...nums) < MIN_ROOMS || Math.min(...nums) > MAX_ROOMS));
   };
+  /** 대수를 고른 다음 화면 — 살 수 있는 구성은 상품, 상품이 없는 대수는 견적, 하나로 못 읽은 답은 상품 목록 */
+  const afterUnits = (d: Data) => (offersFor(d).length ? 'install.offer' : noShopProduct(d) ? 'install.quote' : 'install.browse');
   /** 설치 견적으로 넘기는 값. kind 가 비면 손님이 /quote/ 에서 고른다 */
   const installQuote = (d: Data, kind = ''): QuoteDraft => ({
     kind,
@@ -602,9 +605,12 @@ const TEASER = [
     /* --- 세척 --- */
     clean_start: '어떤 에어컨인가요?',
     clean_price: (d: Data) => {
-      const c = cleanPrice(d);
+      // 기종이 섞였으면('벽걸이 2대 스탠드 1대') 기종마다 더한 값까지
+      const mix = (d.섞음 ?? '').split(' ').flatMap((x) => { const [k, n] = x.split(':'), m = k && SITE_CONFIG.CLEAN_PRICES.find((p) => p.label.includes(k)); return m ? [{ text: `· ${m.label} ${n}대 ${won(m.price * Number(n))}`, sum: m.price * Number(n) }] : []; });
+      if (mix.length > 1) return L('세척 가격입니다.', ...mix.map((m) => m.text), `모두 ${won(mix.reduce((a, m) => a + m.sum, 0))}입니다.`);
+      const c = cleanPrice(d), many = Number(/^(\d+)대$/.exec(d.대수 ?? '')?.[1]);   // 대수는 글로 물었을 때만 있다('벽걸이 3대 세척')
       return c
-        ? L(`${c.label} 세척 ${won(c.price)}`, `${c.unit ?? '1대'} 가격입니다.`)
+        ? L(`${c.label} 세척 ${won(c.price)}`, `${c.unit ?? '1대'} 가격입니다.`, ...(!c.unit && many > 1 ? [`${many}대면 ${won(c.price * many)}입니다.`] : []))
         : L('기종별 가격입니다.', ...SITE_CONFIG.CLEAN_PRICES.map((x) => `· ${x.label} ${won(x.price)}`));
     },
     clean_book: L('상품에서 대수와 방문 날짜,', '시간대를 골라 예약하실 수 있습니다.'),
@@ -685,6 +691,225 @@ const TEASER = [
     etc: '궁금한 질문을 눌러 주세요.',
   };
 
+  /* 입력칸에 적은 질문의 답 — 이름은 lib/chat-link.ts readAsk 의 ids. 사실은 faq.json·config.js 와 같아야 한다(금액은 config 에서 읽는다. 회원가입 쿠폰만 config 에 값이 없어 여기 한 곳에 둔다).
+     go = 단추(맨 앞이 채운 칩. 'quote' 자리에 quote 접수), faq = 더 긴 답이 있는 FAQ 문항. 상담·전화로 보내지 않는다 — 살 수 있는 것은 상품으로, 확인이 필요한 것만 /quote/ 로 */
+  // 배관 연장비 — FAQ '추가비용은 언제 생기나요'와 같은 기준. 일반 가정은 받지 않는다
+  const PIPE_FEE = ['일반 가정은 배관이 길어져도', '추가 비용이 없습니다.', '실외기실이 집 밖 공용부에 있어', '배관이 아주 길어지는 집만', '실측에서 금액을 먼저 말씀드립니다.'];
+  const extra = (...labels: string[]) => SITE_CONFIG.EXTRA_PRICES.filter((x) => !labels.length || labels.some((l) => x.label.includes(l)))
+    .map((x) => `· ${x.label} ${x.price ? won(x.price) : '무료'}`);
+  /** 적은 말에 이 말이 있나 — 답에 한 줄을 넣고 뺄 때(글은 readAsk 가 오타를 고치고 띄어쓰기를 뺀 것) */
+  const asked = (d: Data, re: RegExp) => re.test(d.말 ?? '');
+  /** 실 수별 가격 — 브랜드를 말했으면 그 브랜드만. off = 설치 절차 쿠폰을 뺀 값, 대수를 말했으면 그 대수만 */
+  const priceTable = (d: Data, off = false) => Array.from({ length: MAX_ROOMS - MIN_ROOMS + 1 }, (_, i) => MIN_ROOMS + i).flatMap((n) => {
+    const os = off && d.대수 && d.대수 !== `${n}대` ? [] : offersFor({ ...d, 공간: HOME_SPACE, 대수: `${n}대` })
+      .map((o) => (off ? { ...o, price: o.price - Number(SITE_CONFIG.SECRET_COUPON_AMOUNTS[n].replace('만 원', '')) * 10000 } : o));
+    return os.length ? [`· ${n}대 ${os.length > 1 ? os.map((o) => `${o.brand} ${o.price / 10000}만`).join(' · ') + ' 원' : `${os[0].brand} ${won(os[0].price)}`}`] : [];
+  });
+  const JOIN_COUPON = '25만 원';
+  const cleanCoupons = () => ['· 세척 회원가입 5% 최대 5만 원', `· 세척 절차 보기 ${SITE_CONFIG.SECRET_COUPON_CLEAN_TEXT.replace('세척 ', '')} ${SITE_CONFIG.SECRET_COUPON_CLEAN_TERMS.split(' · ')[1]}`];
+  /** 설치만 묻는 말인가 — 쿠폰 답에서 세척 줄과 단추를 뺀다 */
+  const setupOnly = (d: Data) => d.물음 !== 'q.coupon' || asked(d, /설치|달[아려고면]|입주|대당|삼성|엘지|lg/);
+  // 쿠폰 말고 다른 할인을 묻는 말
+  const OTHER_OFF = /사은품|상품권|공구|공동|단체|네고|에누리|깎|깍|빼주|빼줘|현금|이벤트|카드할인|집쯤|싸게|소개|추천인/;
+  // 취소·변경을 신청해 두고 처리됐는지 묻는 말
+  const DONE = /(신청|요청|접수)(을|를)?(넣었|했|해놨|해뒀).{0,20}(연락|처리|확인|답|바뀐|바뀌)|(변경했|바꿨|미뤘|옮겼)는데.{0,10}(문자|연락|확인|안내|맞|된)|처리(된|됐|되(었|나))/;
+  // 리뷰를 남기면 받는 쿠폰을 묻는 말
+  const REVIEW = /리뷰|후기|50|설치(하고|후|고객|하면).{0,8}(세척|청소)/;
+  const reviewCoupons = () => [L('리뷰를 남기면 받는 쿠폰', '· 설치 후 세척 50%', '  최대 10만 원, 1년', '· 세척 후 다음 세척 10%')];
+  /** 날짜·취소 물음 — 날짜인지 취소인지, 세척인지 설치인지. 말하지 않은 쪽은 둘 다 답한다('세척 예약했는데 이사 때문에'는 세척, '설치랑 세척 둘 다'는 둘 다).
+      dates = 날짜 변경 페이지에서 바꿀 세척 날짜(방문이 이틀 안이면 페이지에서 못 바꾼다), late = 설치 날짜 */
+  const MOVE = /넘기|넘길|넘겨|날짜|일정|미루|미뤄|미룰|바꾸|바꿔|바꿀|바꿨|옮|연기|밀리|당기|당길|당겨/;
+  const changeOf = (d: Data) => {
+    const day = asked(d, MOVE), off = asked(d, /취소|쥐소|환불|돌려받|무르|무를|물러|반품/) || asked(d, day ? /(청소|세척).*(돈(을)?(내|드|물)|수수료|위약금)/ : /위약금|수수료/);
+    const w = asked(d, /세척|청소/), i = asked(d, /설치|실측|공사/) || (!w && asked(d, /인테리어|목공|입주|이사|잔금/));
+    const move = day || !off, wash = w || !i, setup = i || !w;
+    return { off, move, wash, setup, dates: move && wash && !asked(d, /모레|내일|이틀|전날|당일/), late: move && setup };
+  };
+  type Answer = { say: Say; go?: ('dates' | 'terms' | 'buy' | 'book' | 'coupon' | 'join' | 'cleanCoupon' | 'cases' | 'order' | 'vent' | 'maker' | 'as' | 'quote')[]; quote?: [label: string, q: QuoteDraft]; faq?: [label: string, id: string] };
+  const ANSWERS: Record<string, Answer> = {
+    /* 설치 — 가격·쿠폰·결제 */
+    'q.price': { say: (d) => L('대수는 평수보다 방 수로 정합니다.', '방과 거실 한 곳에 한 대씩입니다.', ...priceTable(d), '실외기 1대·기본 설치·VAT 포함', '1대와 7대 이상은 견적입니다.'), go: ['coupon', 'buy'], faq: ['대수 정하는 법', 'capacity-rooms'] },
+    'q.model': { say: (d) => {
+      const gap = new Set(Array.from({ length: MAX_ROOMS - MIN_ROOMS + 1 }, (_, i) => offersFor({ 공간: HOME_SPACE, 브랜드: ANY_BRAND, 대수: `${MIN_ROOMS + i}대` })).map(([a, b]) => (a && b ? b.price - a.price : 0)));
+      return L('삼성 설치 상품은 무풍,', 'LG는 휘센입니다.', ...(!asked(d, /차이|얼마|값/) ? [] : asked(d, /무풍.{0,8}없/) ? ['무풍을 빼고 고르는 상품은 없습니다.'] : gap.size === 1 && [...gap][0] > 0 ? [`같은 대수면 LG가 ${won([...gap][0])} 높습니다.`] : []),
+        asked(d, /판넬|패널|색/) ? '패널과 색은 상품 화면에서' : asked(d, /크기|두께|사이즈|치수|센[치티]|cm/) ? '크기는 모델마다 달라 상품 화면에서' : '들어가는 모델은 상품 화면에서', '확인해 주세요.', ...(asked(d, /안나|안보|없잖|안적/) ? ['안 보이면 접수에 남겨 주세요.'] : []));
+    }, go: ['buy', 'quote'], quote: ['모델 확인 접수하기', { kind: '', memo: '설치 모델 확인' }] },
+    'q.size': { say: (d) => { const n = parseInt(d.대수 ?? '', 10); return n > 1 ? L(`방 ${n - 1}개와 거실 한 곳이면`, `${n}대입니다.`, '평수보다 방 수로 정합니다.') : []; }, go: ['buy'], faq: ['대수 정하는 법', 'capacity-rooms'] },
+    'q.coupon': { say: (d) => {
+      const n = parseInt(d.대수 ?? '', 10), amounts: Record<string, string> = SITE_CONFIG.SECRET_COUPON_AMOUNTS;
+      if (asked(d, /안보|안떠|안뜨|안나|없어졌|번호|입력/)) return [L(...(asked(d, /번호|입력/) ? ['쿠폰은 결제할 때 적용합니다.'] : []), '쿠폰이 안 보일 때 확인할 것', '· 로그인한 계정', '· 2대 이상 주문인지', '· 발급일부터 30일이 지났는지', '· 주문 하나에 한 장인지')];
+      const many = asked(d, /공구|공동|단체|집/);
+      return [
+        ...(asked(d, /그냥|필수|해야|안하면/) ? [L('쿠폰은 회원에게만 나옵니다.')] : []),
+        ...(asked(d, REVIEW) ? reviewCoupons() : []),
+        ...(asked(d, OTHER_OFF) ? [L('지금 받을 수 있는 할인은 쿠폰입니다.', ...(many ? ['여러 집이 함께 사도', '주문마다 한 장입니다.'] : []))] : []),
+        L('쿠폰은 모두 2대부터입니다.', `· 설치 회원가입 ${JOIN_COUPON}`, `· 설치 절차 보기 ${amounts[n] ? `${n}대 ${amounts[n]}` : `최대 ${amounts[MAX_ROOMS]}`}`,
+          ...(setupOnly(d) ? [] : cleanCoupons()), ...(many ? [] : ['주문 하나에 한 장,']), '발급일부터 30일입니다.', '결제할 때 적용합니다.'),
+        ...(asked(d, /최종|계산|적용|얼마까지/) ? [L('설치 절차 쿠폰을 쓴 가격', ...priceTable(d, true))] : []),
+      ];
+    }, go: ['coupon', 'join', 'cleanCoupon', 'buy'] },
+    'q.pay': { say: (d) => L('결제는 쇼핑몰 주문서에서 합니다.', ...(asked(d, /주소/) ? ['설치할 집 주소를 주문서에 적어 주세요.'] : []), ...(asked(d, /할부|무이자|나눠|두장|반반/) ? ['할부와 나눠 결제는', '주문서에서 확인해 주세요.'] : asked(d, /주소/) ? [] : ['결제 방법도 주문서에서 고릅니다.'])), go: ['buy'], faq: ['결제', 'pay'] },
+    'q.join': { say: L('쿠폰은 회원에게만 나옵니다.', '가입하고 쿠폰을 받은 뒤', '결제해 주세요.', '가입 없이 주문되는지는', '주문서에서 확인해 주세요.'), go: ['join', 'coupon', 'buy'] },
+    'q.tax': { say: (d) => L(asked(d, /거래명세|증빙/) ? '거래명세서 같은 증빙은' : '세금계산서와 현금영수증은', '접수에 남겨 주세요.', asked(d, /등록증/) ? '사업자 정보를 함께 적으면' : '주문자 이름을 함께 적으면', '확인 후 답합니다.'), go: ['quote', 'buy'], quote: ['증빙 접수하기', { kind: '주문·일정 문의', memo: '증빙 발급' }] },
+    'q.flow': { say: L('결제가 먼저, 실측이 다음입니다.', '· 상품 결제', '· 무료 실측과 설치 날짜 정하기', '· 설치와 작동 확인', '실측 후 설치가 어려우면', '전액 환불합니다.'), go: ['buy'], faq: ['설치 순서', 'install-flow'] },
+    'q.vat': { say: (d) => L(...(asked(d, /부가세|vat/) ? ['부가세를 포함한 금액입니다.', '추가 공사비도 같습니다.'] : []), '설치 상품 가격에 포함된 것', '· 실내기와 실외기 1대', '· 기본 설치비', '· 부가세', ...(/q\.(extra|pipe)/.test(d.물음 ?? '') ? [] : ['추가 작업은 실측에서 확인하고', '동의하신 항목만 따로 결제합니다.'])), go: ['buy'], faq: ['포함 금액', 'vat'] },
+
+    /* 설치 — 추가금 */
+    'q.extra': { say: (d) => [
+      L('미리 안내하지 않은 추가금은 없습니다.', '무료 실측에서 확인하고', '동의하신 항목만 따로 결제합니다.', ...(asked(d, /계약서|써주|적어/) ? ['이 기준은 추가 비용 안내에', '적혀 있습니다.'] : [])),
+      asked(d, /주차비|출장비|할증/) ? L('이 비용은 추가 비용 목록에 없습니다.', '수도권 전 지역에서 시공합니다.')
+        : asked(d, /사다리차|보강|엘리베이터|엘베|단내림|목공/) ? L('이 비용은 정해진 금액이 없습니다.', '필요한 집만 작업 전에', '금액을 먼저 말씀드립니다.') : asked(d, /보양|양생|비닐/) ? L('살고 있는 집에 보양이 필요하면', '금액을 먼저 말씀드립니다.')
+        : L(...extra(), ...PIPE_FEE, '천장 작업과 기존 에어컨 철거,', '보양이 필요할 때도 같습니다.'),
+    ], go: ['buy'], faq: ['추가 비용', 'extra-cost'] },
+    'q.flush': { say: L('매립배관은 연결하기 전에', '속을 청소하도록 제조사가 안내합니다.', '미리 안내하지 않은 추가금은 없습니다.'), go: ['buy'], faq: ['매립배관 청소', 'pipe-flush'] },
+    'q.single': { say: (d) => L('2~5대 상품은 다배관이 기본입니다.', '단배관을 고르면 금액이 더해집니다.', ...(d.대수 === '4대' ? [`· 4대 삼성 +${won(SITE_CONFIG.GUIDE_SINGLE_PIPE_4.삼성)}`, `· 4대 LG +${won(SITE_CONFIG.GUIDE_SINGLE_PIPE_4.LG)}`] : ['금액은 상품 옵션에 있습니다.']), '6대 상품은 단배관만 있습니다.', '· 다배관 실내기마다 배관을 따로', '· 단배관 배관 하나를 나눠 연결', '무료 실측에서 맞는 쪽을 확인합니다.'), go: ['buy'], faq: ['배관 방식', 'pipe-type'] },
+    'q.pipe': { say: L(...PIPE_FEE, '미리 안내하지 않은 추가금은 없습니다.'), go: ['buy'], faq: ['추가 비용', 'extra-cost'] },
+    'q.power': { say: () => L('전기공사는 필요한 집만 합니다.', ...extra('전기공사'), '분전반은 무료 실측에서 보고', '동의하신 뒤에 진행합니다.'), go: ['buy'], faq: ['전기 공사', 'old-elec'] },
+    'q.paint': { say: () => L('뚫은 자리를 막고 도배하는 범위는', '무료 실측에서 정합니다.', ...extra('도배'), '도배는 원하실 때만 추가합니다.'), go: ['buy'], faq: ['추가 비용', 'extra-cost'] },
+    'q.wall': { say: () => L('벽 작업 추가 금액입니다.', ...extra('홈파기'), '배관을 벽 속에 묻을 때만 합니다.', '구멍이 더 필요한지는', '무료 실측에서 확인하고', '금액을 먼저 안내합니다.'), go: ['buy'], faq: ['추가 비용', 'extra-cost'] },
+    'q.defect': { say: L('하자보수에 영향이 있는지는', '아파트마다 달라 관리사무소나', '시공사에 먼저 확인해 주세요.'), go: ['buy'], faq: ['분양 옵션과 비교', 'option-vs-after'] },
+    'q.outdoor': { say: (d) => [L('실외기 놓는 방법입니다.', ...extra('실외기')),
+      ...(asked(d, /난간|외벽|매달|아파트|실외기실없|자리.{0,2}[없업]|동의|바꿀|바꾸/) ? [L(...(asked(d, /매달|바꿀|바꾸/) ? ['시스템에어컨 실외기는 더 무거워', '지금 자리에 둘 수 있는지부터', '무료 실측에서 봅니다.'] : asked(d, /실외기실없|자리.{0,2}[없업]/) ? ['실외기실이 없으면 난간이나', '외벽 자리를 무료 실측에서 봅니다.', '어려우면 전액 환불합니다.'] : []), '아파트와 빌라의 난간, 외벽은', '관리주체 동의가 필요합니다.')]
+        : asked(d, /얼마|값|별도|돈|받침|비용/) ? [] : [asked(d, /들어가|들어갈|좁/) ? L('실외기가 들어가는지는', '무료 실측에서 확인합니다.', '어려우면 전액 환불합니다.') : L('자리는 무료 실측에서', '함께 정합니다.', ...(asked(d, /옥상|멀/) ? PIPE_FEE : []))])], go: ['buy'], faq: ['실외기 자리', 'outdoor-place'] },
+    'q.survey': { say: (d) => L('실측은 무료입니다.', '결제하시면 방문해서', '배관 길과 실외기 자리를 봅니다.', ...(asked(d, /사전점검|날/) ? ['원하는 날은 주문할 때', '희망일로 남겨 주세요.'] : []), '실측 후 설치가 어려우면', '전액 환불합니다.'), go: ['buy'], faq: ['설치 순서', 'install-flow'] },
+    'q.remove': { say: (d) => L('철거는 새로 설치하는 집에서 함께 합니다.', '철거와 수거 비용은 실측에서', '확인해 작업 전에 안내합니다.', ...(asked(d, /이전|옮|떼다가|떼어다|새집|이사|가져갈/) ? ['쓰던 에어컨을 옮겨 다는', '이전 설치는 받지 않습니다.'] : [])), go: ['buy'], faq: ['철거·이전', 'remove-move'] },
+    'q.reuse': { say: L('있던 배관을 다시 쓰면', '천장 공사 없이 바꾸기도 합니다.', '배관이 꺾이지 않고 굵기가', '새 제품과 맞아야 합니다.', '무료 실측에서 확인합니다.'), go: ['buy'], faq: ['배관 재사용', 'pipe-reuse'] },
+    'q.damage': { say: L('바닥과 가구를 덮고 진행하고', '작업 전후를 사진으로 남깁니다.', '상한 곳이 보이면', '접수에 남겨 주세요.'), go: ['buy', 'quote'], quote: ['글로 접수하기', { kind: '주문·일정 문의' }], faq: ['작업 기록', 'receive'] },
+
+    /* 설치 — 우리 집에 되는지 */
+    'q.ceiling': { say: (d) => L(
+      ...(asked(d, /낮|높이|얇|좁/) ? ['천장 높이보다 천장 속 깊이가', '기준입니다. 삼성전자 안내로는', '18cm 이상이고, 모자라면', '그 부분만 내려서 답니다.']
+        : asked(d, /노출|콘크리트/) ? ['노출 천장은 천장 속이 없어', '배관이 지나갈 길부터 봅니다.']
+          : ['천장 속 깊이와 배관 길,', '실외기 자리가 있으면 설치합니다.']),
+      ...(asked(d, /두드/) ? ['꽉 찬 소리가 나면', '천장 속이 얕을 수 있습니다.'] : []),
+      ...(asked(d, /점검구/) ? ['점검구가 있으면 미리 보고,', '없어도 실측에서 확인합니다.'] : []),
+      ...(asked(d, /합판|석고|텍스/) ? ['마감재보다 그 위 공간을 봅니다.'] : []),
+      ...(asked(d, /구축|오래|지은|\d년/) ? ['지은 연도는 기준이 아닙니다.'] : []),
+      '무료 실측에서 확정하고,', '어려우면 전액 환불합니다.'), go: ['buy', 'cases'], faq: ['설치 조건', 'ceiling-check'] },
+    'q.spot': { say: L('다는 자리는 무료 실측에서', '조명과 배관 길, 천장 속을 보고', '함께 정합니다.'), go: ['buy', 'cases'], faq: ['설치 조건', 'ceiling-check'] },
+    'q.drop': { say: L('천장 속이 깊으면', '단내림 없이 답니다.', '얕으면 모자란 만큼 내려오고,', '1Way처럼 얇은 기종은', '덜 내려옵니다.', '깊이는 무료 실측에서 잽니다.'), go: ['buy'], faq: ['단내림', 'ceiling-drop'] },
+    'q.lived': { say: L('살고 있는 집에도 설치합니다.', '바닥과 가구를 덮고 진행합니다.', '덮는 비용이 들면', '금액을 먼저 말씀드립니다.', '천장을 여는 범위는 집마다 달라', '무료 실측에서 확인합니다.'), go: ['buy', 'cases'], faq: ['먼지와 보양', 'install-dust'] },
+    'q.interior': { say: L('도배나 인테리어가 예정된 집은', '두 번 방문합니다.', '· 도배 전 1차 설치', '· 도배 후 2차 마감', '천장 공사가 있으면', '천장을 닫기 전에 배관부터 넣습니다.', '결제할 때 두 날짜를 고르고,', '안 정해졌으면', "'일정 협의 후 결정'을 고르세요."), go: ['buy'], faq: ['인테리어 순서', 'pre-post'] },
+    'q.prepipe': { say: L('배관 굵기와 방식, 위치가', '새 제품과 맞으면 답니다.', '맞지 않으면 배관을', '바꾸거나 늘립니다.', '무료 실측에서 확인합니다.'), go: ['buy'], faq: ['매립 배관', 'pipe-fit'] },
+    'q.hide': { say: L('배관은 천장 속으로 지나갑니다.', '밖으로 나오는 구간이 있는지는', '무료 실측에서 확인합니다.', '천장을 닫기 전 사진을 남깁니다.'), go: ['buy'], faq: ['배관 사진', 'pipe-photo'] },
+    'q.rent': { say: L('집주인 동의를 먼저 받아 주세요.', '나갈 때 되돌릴 범위도', '미리 정해 두면 좋습니다.'), go: ['buy'], faq: ['세입자 설치', 'tenant-drill'] },
+    'q.region': { say: (d) => L('수도권 전 지역에서 시공합니다.', '지방은 현장 규모를 보고', '시공 여부를 정합니다.', ...(asked(d, /회사|본사|업체/) ? ['회사 주소는 화면 맨 아래에 있습니다.'] : [])), go: ['buy', 'quote'], quote: ['지방 설치 접수하기', { kind: '', memo: '지방 설치' }], faq: ['시공 지역', 'region'] },
+    'q.metro': { say: L('수도권 전 지역에서 시공합니다.'), go: ['buy'], faq: ['시공 지역', 'region'] },
+    'q.add': { say: L('실외기 연결 한도가 남아 있고', '새 실내기가 맞는 모델이면', '나중에 더 달 수 있습니다.', '쓰던 실외기에 한 대만 더하면', '견적으로 안내드립니다.'), go: ['buy', 'quote'], quote: ['실내기 추가 접수하기', { kind: '설치 1대·7대 이상', memo: '쓰던 실외기에 실내기 추가' }], faq: ['실내기 추가', 'add-indoor'] },
+    'q.maker': { say: L('설치 상품은 삼성과 LG입니다.', '다른 브랜드나 사 두신 제품은', '모델명을 접수에 남겨 주세요.'), go: ['buy', 'quote'], quote: ['모델 확인 접수하기', { kind: '', memo: '사 둔 제품·다른 브랜드 설치' }] },
+    'q.wallmount': { say: L('설치 상품은 천장형만 있습니다.', '벽걸이와 스탠드는', '세척만 받습니다.'), go: ['buy', 'book'] },
+
+    /* 설치 — 날짜와 당일 */
+    'q.when': { say: (d) => {
+      const long = asked(d, /(설치|작업|공사|소요)시간|반나절|한나절|이틀|몇시간|저녁전|마쳐|하루(만|에|면|종일)|(며칠|몇일|얼마나|몇시간).{0,3}걸|며칠이나|당일에끝/);
+      return [
+        ...(!long || asked(d, /언제|입주|이사|\d월/) ? [L('결제 후 1개월 이내에 설치합니다.', '무료 실측을 먼저 하고', '그때 설치 날짜를 정합니다.',
+          ...(asked(d, /주말|토요일|일요일|토욜|일욜|공휴일|연휴|명절|평일|급|빨리|오늘|내일|낼|모레|이번주|늦었/) ? (asked(d, /주말|토요일|일요일|토욜|일욜|공휴일|연휴|명절/) ? ['주말과 공휴일은 주문할 때', '희망일로 남겨 주세요.', '되는 날은 실측 때 정합니다.'] : ['원하는 날은 주문할 때', '희망일로 남겨 주세요.']) : ['원하는 날이 그보다 뒤면', '한 달 전부터 주문해 주세요.']))] : []),
+        ...(long ? [L('타공과 배관, 배수까지 이어져', '하루 일정이 깁니다.', '걸리는 시간은 대수와', '천장 조건에 따라 다릅니다.')] : []),
+      ];
+    }, go: ['buy'], faq: ['설치 일정', 'leadtime'] },
+    'q.day': { say: L('시작할 때와 끝날 때는', '집에 계시는 편이 좋습니다.', '다는 자리와 작동을', '함께 확인합니다.', '중간에는 나가셔도 됩니다.'), go: ['buy'], faq: ['작업 당일', 'attend'] },
+    'q.prep': { say: (d) => { const lift = asked(d, /주차|엘베|엘리베이터/); return L(...(lift ? ['주차와 엘리베이터는', '방문 전에 확인해 안내합니다.'] : []), ...(!lift || asked(d, /짐|가구|치워|준비/) ? ['실내기 아래와 지나는 길의', '물건만 옮겨 주세요.', '나머지는 덮고 진행합니다.'] : [])); }, go: ['buy'], faq: ['설치 준비', 'prepare'] },
+    'q.dust': { say: L('천장과 벽을 뚫어 먼지가 납니다.', '바닥과 가구를 덮고 진행합니다.', '끝난 뒤 물걸레질이 필요합니다.'), go: ['buy'], faq: ['먼지와 보양', 'install-dust'] },
+    'q.office': { say: (d) => (asked(d, /소음|시끄|윗집|아랫집|옆집|이웃|양해/) ? L('공동주택은 소음 작업 시간을', '정해 둔 단지가 있습니다.', '관리사무소에 신고할 때', '함께 확인해 주세요.')
+      : L('작업 신고와 시간대 규정은', '단지마다 다릅니다.', '확인할 항목은 실측 때', '함께 정리해 안내합니다.')), go: ['buy'], faq: ['관리사무소 협의', 'office'] },
+    'q.weather': { say: L('비나 태풍으로 못 하는 날은', '위약금 없이 날짜를', '다시 맞춥니다.'), go: ['order', 'quote'], quote: ['주문·일정 접수하기', { kind: '주문·일정 문의' }], faq: ['일정 변경', 'reschedule'] },
+
+    /* 고르기 */
+    'q.brand': { say: (d) => L('어느 쪽이 낫다고 권하지 않습니다.', ...(asked(d, /조용|소음|소리/) ? ['조용한 정도도 브랜드보다', '모델마다 다릅니다.'] : []), '방 크기와 천장 속 깊이에', '맞는 모델이 먼저입니다.', ...(asked(d, /고장|서비스|수리|as/) ? ['제품 고장은 각 제조사', '서비스센터에서 봅니다.'] : [])), go: ['buy'], faq: ['삼성·LG 비교', 'brand-choice'] },
+    'q.types': { say: (d) => {
+      const sold = L('2~6대 설치 상품은 모두 1Way입니다.', '다른 기종은 접수에 남겨 주세요.');
+      const versus = L(...(asked(d, /뭐|뭔|무슨|뜻|차이|달라|다른/) ? ['Way는 바람이 나오는 방향 수입니다.'] : []), '1Way는 본체가 얇아', '방과 거실에 두루 답니다.', '4Way와 원형은 넓은 거실이나', '매장에 맞고, 본체가 두꺼워', '천장 속 공간이 더 듭니다.');
+      return asked(d, /뭐|뭔|무슨|뜻|차이|달라|다른|나아|나은|낫|좋|비교|어떤|어느/) ? [versus, sold] : [sold, versus];
+    }, go: ['buy', 'quote'], quote: ['다른 기종 접수하기', { kind: '', memo: '4Way·원형 등 다른 기종 설치' }], faq: ['기종 비교', 'way-types'] },
+    'q.big': { say: (d) => {
+      const list = L('설치 상품의 평형입니다.', '· 거실 18평형', '· 안방·주방 6평형', '· 작은방·서재 5평형'), up = L('볕이 오래 드는 방에는', '한 단계 큰 용량이 맞습니다.', '평형을 바꾸려면', '접수에 남겨 주세요.');
+      return asked(d, /볕|햇|서향|남향|탑층|꼭대기|덥|더워|더운|단계|바꿀|바꾸|바꿔|변경|크게|큰걸|큰거|넉넉/) ? [up, list] : [list, up];
+    }, go: ['buy', 'quote'], quote: ['평형 바꿔 접수하기', { kind: '', memo: '평형 변경' }], faq: ['평형 고르기', 'capacity-rooms'] },
+    'q.grade': { say: L('멀티형은 실외기 모델을 기준으로', '에너지효율등급을 봅니다.', '등급은 제품 라벨이나', '한국에너지공단 누리집에서 확인합니다.'), go: ['buy'], faq: ['에너지효율등급', 'energy-grade'] },
+    'q.drain': { say: (d) => (asked(d, /펌프.{0,3}(값|비|얼마|추가|별도)/) ? L('배수펌프는 천장형 본체 안에', '들어 있습니다.', '미리 안내하지 않은 추가금은 없습니다.') : L('천장형은 본체 안 배수펌프가', '물을 퍼내 배수 호스로 보냅니다.', '배수가 지나갈 길은', '무료 실측에서 봅니다.')), go: ['buy'], faq: ['배수펌프', 'drain-pump'] },
+    'q.app': { say: L('제품 Wi-Fi나 제조사 모듈이 있고', '집에 무선인터넷이 있으면', '스마트폰 앱으로 켭니다.'), go: ['buy'], faq: ['앱 연결', 'app-control'] },
+    'q.air': { say: L('2~6대 설치 상품에는', '공기청정 기능이 없습니다.', '공기청정은 판넬이 다른 모델이라', '살 때 골라야 합니다.', '원하시면 접수에 남겨 주세요.'), go: ['buy', 'quote'], quote: ['공기청정 모델 접수하기', { kind: '', memo: '공기청정 판넬 설치' }], faq: ['공기청정', 'air-purify'] },
+    'q.heat': { say: L('2~6대 설치 상품은 삼성과 LG', '모두 냉방 전용입니다.', '난방은 냉난방 겸용 모델만 됩니다.', '겸용을 원하시면 접수에 남겨 주세요.'), go: ['quote', 'buy'], quote: ['냉난방 겸용 접수하기', { kind: '', memo: '냉난방 겸용 설치' }], faq: ['난방', 'heating'] },
+    'q.bill': { say: L('정해진 한 달 요금은 없습니다.', '모델의 소비전력과 켜 둔 시간,', '누진 구간에 따라 달라집니다.'), go: ['buy'], faq: ['전기요금', 'elec-bill'] },
+    'q.remote': { say: (d) => L(asked(d, /벽|유선/) ? '벽에 붙는 유선 리모컨은' : '리모컨 개수는', '상품 화면의 구성품에서', '확인해 주세요.'), go: ['buy'] },
+    'q.option': { say: L('가격보다 이 셋을 먼저', '비교해 주세요.', '· 배관이 들어가는 시점', '· 고를 수 있는 모델', '· 설치 문제를 맡는 곳'), go: ['buy'], faq: ['분양 옵션 비교', 'option-vs-after'] },
+    'q.compare': { say: L('바람대로 가격에는 실내기와', '실외기, 기본 설치비, 부가세가', '들어 있습니다.', '미리 안내하지 않은 추가금은 없고,', '주문을 받는 곳에서 시공합니다.', '다른 곳과는 포함 항목부터', '맞춰 비교해 주세요.'), go: ['buy', 'cases'], faq: ['견적 비교', 'quote-gap'] },
+    'q.trust': { say: (d) => (asked(d, /전시|중고|리퍼|새제품|정품/) ? L('상품 화면에 적힌', '삼성과 LG 모델을 설치합니다.', '모델명은 상품 화면에서', '확인해 주세요.')
+      : L('시공한 집은 사진으로 공개합니다.', '작업을 마치면 작업 사진을 전달합니다.', '실측 후 설치가 어려우면', '전액 환불합니다.')), go: ['cases', 'buy'] },
+    'q.crew': { say: L('주문을 받는 곳과 시공하는 곳,', '이후를 맡는 곳이 같습니다.', '작업을 마치면 작업 사진을 전달합니다.'), go: ['buy', 'cases'] },
+    'q.human': { say: (d) => L(
+      ...(asked(d, /사람|상담원|직원|기계|계세요|계신/) ? ['이 창에는 상담원이 없습니다.'] : []),
+      ...(asked(d, /구조|도면|사진|설명/) && !asked(d, /세척|청소/) ? ['사진이나 도면은 없어도 됩니다.', '무료 실측에서 직접 봅니다.'] : []),
+      ...(asked(d, /문자/) ? ['가격은 문자 대신 여기서', '바로 보여 드립니다.'] : ['상담은 전화 대신 글로 받습니다.', ...(d.물음 === 'q.human' ? ['가격과 예약은 여기서', '바로 보실 수 있습니다.'] : [])]),
+      '더 확인할 내용은 접수에', '남겨 주시면 연락드립니다.'), go: ['buy', 'book', 'quote'], quote: ['글로 접수하기', {}] },
+
+    /* 주문·A/S·그 밖 */
+    'q.wait': { say: (d) => L('답이 늦어 죄송합니다.', ...(asked(d, /물이?새|누수|젖/) ? ['물이 새면 전원부터 꺼 주세요.'] : []), '받으신 접수번호를 접수에 적어 주세요.', '확인해서 연락드립니다.'), go: ['quote'], quote: ['접수번호로 다시 남기기', { kind: '주문·일정 문의' }] },
+    'q.order': { say: (d) => (asked(d, /비회원/) ? L('비회원으로 주문하셨으면', '주문자 이름과 주문번호를', '접수에 남겨 주세요.', '확인해서 연락드립니다.')
+      : asked(d, /안오|안왔|안와|아무도|기다|연락(도|이)?(없|안)|답장|답이없/) && !asked(d, /빠져나갔|주문(이)?(된|됐|들어)|전에(연락|전화)/) ? L('기다리게 해 드려 죄송합니다.', '접수에 남겨 주시면', '확인해서 연락드립니다.')
+        : asked(d, /몇시|시간|전에(연락|전화)/) ? L('방문 날짜와 시간대는', '쇼핑몰 주문내역에 있습니다.', '정확한 도착 시각은 접수에', '남겨 주시면 연락드립니다.')
+          : asked(d, /추가|주차|오늘|주소|바꿀|바꾸|바꿔|차액|대수/) ? L('주문 내용을 바꾸거나', '방문 기사에게 전할 말은', '접수에 남겨 주세요.', '확인해서 연락드립니다.')
+            : L('주문 내용과 방문 날짜는', '쇼핑몰 주문내역에 있습니다.', '내용이 틀리면 접수에 남겨 주세요.', '확인해서 연락드립니다.')), go: ['order', 'quote'], quote: ['주문·일정 접수하기', { kind: '주문·일정 문의' }] },
+    'q.change': { say: (d) => {
+      const { off, move, wash, setup, dates, late } = changeOf(d), done = asked(d, DONE);
+      if (done && dates) return L('세척 날짜는 저희가 확인해', '안내드린 뒤에 바뀝니다.', '그 전까지는 원래 방문일', '그대로입니다.', '안내가 없으면 접수에 남겨 주세요.');
+      const refund = asked(d, /언제.{0,4}(들어|입금|환불)|환불.{0,4}(언제(?!까지)|아직)|취소한지/);
+      const list = [...(off ? ['취소'] : []), ...(late ? ['설치 날짜 변경'] : [])].join('와 ');
+      const how = [L(...(refund ? ['카드 환불이 들어오는 날은', '카드사마다 다릅니다.'] : []),
+        ...(dates ? [...(asked(d, /시간|오전|오후/) ? ['세척 날짜와 시간대는', '날짜 변경 페이지에서'] : ['세척 날짜는 날짜 변경 페이지에서']), '주문번호로 신청합니다.', '확인해 안내드린 뒤에 바뀝니다.'] : []),
+        ...(list ? [`${list}${late ? '은' : '는'} 쇼핑몰`, done ? '주문내역에서 확인해 주세요.' : '주문내역에서 합니다.'] : []),
+        list && !asked(d, /주문번호/) ? '안 보이면 접수에 남겨 주세요.' : '주문번호를 모르시면 접수에 남겨 주세요.')];
+      // 버튼 자리나 환불 날, 처리됐는지만 물었으면 여기까지
+      if (done || refund || asked(d, /버튼|어디(서|있|잇)/)) return how;
+      const rules = [
+        ...(move && wash ? [L('세척 날짜는 방문 3일 전까지', '횟수 제한 없이 무료로 바꿉니다.', '그 뒤에는 접수에 남겨 주세요.', ...(asked(d, /저녁|야간|밤에|퇴근/) ? ['방문 시간대는 9시에서', '17시 사이입니다.'] : []))] : []),
+        ...(late ? [L('설치 날짜를 바꾸려면', '7일 전까지 알려 주세요.')] : []),
+        ...(off && wash ? [L('세척 취소 비용입니다.', '· 방문 7일 전까지 무료', '· 6일 전~3일 전 10%', '· 2일 전~전날 20%', '· 당일·부재 30%', '6일 전부터 날짜를 바꾼 예약은', '취소하면 최소 10%입니다.')] : []),
+        ...(off && setup ? [L('설치는 제품 출고나 공사 착수 전이면', ...(asked(d, /실측/) ? ['실측을 받았어도'] : []), '전액 환불합니다.', '그 뒤 기준은 상품 화면의', '취소 안내에 있습니다.')] : []),
+      ];
+      return !dates && !list ? rules : !asked(d, /어떻게|어떡|방법/) && asked(d, /얼마|떼|환불|돌려|전액|위약금|수수료|언제까지|몇번|두번|해도|수있|되나|돼|가능|무료|공짜|하면요|당일/) ? [...rules, ...how] : [...how, ...rules];
+    }, go: ['dates', 'order', 'quote', 'terms'], quote: ['주문·일정 접수하기', { kind: '주문·일정 문의' }], faq: ['변경·취소', 'reschedule'] },
+    'q.as': { say: (d) => L('A/S는 바람대로에서 시공이나', '세척을 받으신 분께 합니다.', ...(asked(d, /보[증]|무[상]|공짜|몇년|기간/) ? ['기간과 비용은 접수하시면', '확인해 안내합니다.'] : []), '제품 고장은 제조사', '서비스센터가 가장 빠릅니다.', ...(asked(d, /필터/) ? ['필터는 2주에 한 번', '직접 씻어 주세요.'] : [])), go: ['as', 'maker'], faq: ['고장 구분', 'install-or-product'] },
+    'q.noise': { say: (d) => L(...(asked(d, /딱|가끔|한번씩/) ? ['가끔 한 번씩 나는 딱딱 소리는', '제조사가 정상음으로 봅니다.'] : []), '소리가 일정하게 되풀이되면', '점검이 필요합니다.', ...(asked(d, /보[증]|봐주|무[상]|설치/) ? ['바람대로에서 설치하셨으면', 'A/S 접수에 남겨 주세요.', '비용은 확인 후 안내합니다.'] : [])), go: ['as', 'maker'], faq: ['에어컨 소리', 'noise-click'] },
+    'q.cool': { say: L('운전 모드와 필터,', '실외기실 창부터 확인해 주세요.', '그래도 약하면', '점검이 필요합니다.'), go: ['as', 'maker'], faq: ['약한 냉방', 'weak-cooling'] },
+    'q.error': { say: L('차단기를 내렸다 올려 주세요.', '리모컨은 건전지부터 바꿉니다.', '같은 표시가 다시 뜨면', '점검이 필요합니다.'), go: ['as', 'maker'], faq: ['에러 표시', 'error-code'] },
+    'q.burn': { say: L('먼저 에어컨을 끄고', '창을 열어 환기해 주세요.', '계속되거나 짙어지면', '차단기를 내리고', '제조사 점검을 받아 주세요.', '난방을 처음 켠 날이나', '오랜만에 켠 날에는', '잠깐 나고 사라집니다.'), go: ['maker', 'as'], faq: ['타는 냄새', 'smell-burning'] },
+    'q.gas': { say: L('정해진 충전 주기는 없습니다.', '냉매가 모자라면 새는 곳부터', '찾아야 합니다.', '비용은 점검한 뒤 안내합니다.'), go: ['as', 'maker'], faq: ['냉매 충전', 'refrigerant-cycle'] },
+    'q.loud': { say: L('소리 크기는 모델마다 달라', '상품 화면에서 확인해 주세요.', '실외기는 침실 벽과 맞닿은', '자리를 피하고 방진 부재를', '쓰는 것이 기본입니다.', '자리는 무료 실측에서 정합니다.'), go: ['buy'], faq: ['실외기 소음', 'outdoor-noise'] },
+    'q.multi': { say: L('실외기 1대에 실내기', '여러 대를 연결합니다.', '방마다 따로 켜고 끕니다.', '냉방과 난방을 방마다', '다르게 켤 수는 없습니다.'), go: ['buy'], faq: ['방마다 다른 운전', 'mixed-mode'] },
+    'q.book': { say: L('세척은 상품에서 방문 날짜와', '시간대를 고르고 결제합니다.', '설치는 결제 뒤 무료 실측에서', '날짜를 정합니다.'), go: ['book', 'buy'] },
+    'q.unit': { say: L('설치 상품에는 실외기 1대가', '들어 있습니다.', '세척 상품은 실내기 기종별로', '있고, 실외기 상품은 없습니다.'), go: ['buy', 'book'] },
+    'q.vent': { say: (d) => (asked(d, /필[터타]|청소|점검|교[체채]|고장/) ? L('쓰던 환기장치의 필터와 점검은', '접수에 남겨 주세요.') : L('환기시스템은 쇼핑몰에', '상품이 따로 있습니다.')), go: ['vent', 'quote'], quote: ['환기장치 접수하기', { kind: '', memo: '환기장치' }] },
+    'q.etc': { say: L('이 창은 설치와 세척을 안내합니다.', '채용·제휴·매입은 접수에', '내용을 남겨 주세요.'), go: ['quote'], quote: ['글로 접수하기', {}] },
+    'q.none': { say: L('무엇을 찾으시는지 알려 주세요.', '예: 4대 얼마예요', '예: 벽걸이 세척', '아래에서도 고르실 수 있습니다.') },
+
+    /* 세척 */
+    'c.coupon': { say: (d) => [...(asked(d, REVIEW) ? reviewCoupons() : []), ...(asked(d, /집|단체|공구|깎|깍|싸게/) ? [L('지금 받을 수 있는 할인은 쿠폰입니다.', ...(asked(d, /집|단체|공구/) ? ['여러 집이 함께 맡겨도', '주문마다 한 장입니다.'] : []))] : []), L('세척 쿠폰은 2대부터입니다.', ...cleanCoupons(), ...(asked(d, /집|단체|공구/) ? [] : ['주문 하나에 한 장,']), '발급일부터 30일입니다.')], go: ['cleanCoupon', 'join', 'book'] },
+    'c.book': { say: (d) => L('기종과 방문 날짜를 고르고', '결제하면 예약됩니다.', '방문은 주문 이틀 뒤부터이고', '일요일과 공휴일은 쉽니다.', '· 9~11시 · 11~13시', '· 13~15시 · 15~17시', ...(asked(d, /매장|가게|식당|집인데|카페|미용실|학원|사무실|병원/) ? ['매장과 사무실 세척도', '같은 상품에서 예약합니다.'] : [])), go: ['book'], faq: ['세척 예약', 'clean-book'] },
+    'c.kind': { say: L('모델명은 몰라도 됩니다.', '· 벽에 걸렸으면 벽걸이', '· 바닥에 세웠으면 스탠드', '· 천장에 붙었으면 천장형', '천장형은 바람 나오는 방향을 봅니다.', '한 방향 1Way · 두 방향 2Way', '네 방향 4Way · 둥글면 360', '스탠드와 벽걸이가 한 세트면 2in1'), go: ['book'], faq: ['기종 구분', 'clean-types'] },
+    'c.scope': { say: (d) => L('커버만 닦는 세척이 아닙니다.', '송풍팬 같은 부품을 떼어 씻고', '열교환기는 제자리에서 씻습니다.', '떼는 부품은 기종마다 다르고,', '송풍팬·물받이·열교환기 상태를', '작업 사진으로 전달합니다.', ...(asked(d, /살균|코팅|소독|피톤/) ? ['살균·코팅은 상품 화면에', '적혀 있을 때만 포함됩니다.'] : [])), go: ['book'], faq: ['분해 세척', 'deep-vs-basic'] },
+    'c.extra': { say: L('세척 추가금은 네 경우에만 있습니다.', '· 천장 높이 4m 이상', '· 전용 약품이 더 드는 심한 오염', '· 주변을 따로 덮어야 하는 곳', '· 작업하기 어려운 곳', '방문 전에 먼저 알려 드리고', '협의한 뒤 진행합니다.', '금액은 세척 상품 화면에 있습니다.'), go: ['book'], faq: ['비용 정하는 법', 'price-how'] },
+    'c.bill': { say: L('세척으로 줄어드는 전기요금은', '정해진 값이 없습니다.', '필터를 2주마다 씻고', '희망온도를 26℃ 이상으로', '두는 쪽이 도움이 됩니다.'), go: ['book'], faq: ['전기요금 줄이기', 'elec-save'] },
+    'c.region': { say: L('세척은 수도권에서 합니다.', '다른 지역은 접수에', '지역을 남겨 주세요.'), go: ['book', 'quote'], quote: ['다른 지역 접수하기', { kind: '', memo: '수도권 밖 세척' }] },
+    'c.season': { say: L('정해진 시기는 없습니다.', '쉰내가 나거나 바람이 약하면', '계절과 관계없이 세척합니다.', '아니면 봄과 가을이 수월합니다.'), go: ['book'], faq: ['세척 시기', 'clean-season'] },
+    'c.water': { say: L('부품을 씻는 물은 욕실에서,', '전기는 콘센트에서 씁니다.', '전기 공사는 없습니다.', '쓴 자리는 정리하고 끝냅니다.'), go: ['book'], faq: ['물과 전기', 'water-elec'] },
+    'c.noise': { say: L('장비를 쓰는 동안 소리가 납니다.', '벽을 뚫는 작업은 없습니다.', '단지에 작업 시간대가 있으면', '그 안에서 예약해 주세요.'), go: ['book'], faq: ['세척 소음', 'clean-noise'] },
+    'c.smell': { say: (d) => (asked(d, /점(이|은|갓|같|들)|다닥/) ? L('바람 나오는 곳의 검은 점은', '세척할 때라는 신호입니다.', '겉만 닦으면 안쪽 송풍팬과', '열교환기가 그대로 남아', '다시 생깁니다.')
+      : L('냄새는 대부분 송풍팬과', '열교환기 곰팡이에서 납니다.', '떼어 씻지 않으면 남습니다.', '세척 뒤에는 송풍으로 말리면', '곰팡이가 늦게 생깁니다.')), go: ['book'], faq: ['냄새 원인', 'smell'] },
+    'c.time': { say: L('기종과 대수, 오염 상태에 따라', '걸리는 시간이 다릅니다.', '도착 시간대는 예약할 때', '고르실 수 있습니다.'), go: ['book'], faq: ['세척 순서', 'clean-order'] },
+    'c.day': { say: L('시작할 때와 끝날 때는', '집에 계시는 편이 좋습니다.', '중간에는 나가셔도 됩니다.', '안 계시고 연락도 안 되면', '취소 비용이 30% 듭니다.'), go: ['book'], faq: ['작업 당일', 'attend'] },
+    'c.cycle': { say: L('기간보다 신호를 봅니다.', '· 켤 때 쉰내', '· 약해진 바람', '· 바람 나오는 곳의 검은 점', '하나라도 있으면 세척할 때입니다.'), go: ['book'], faq: ['세척 주기', 'clean-cycle'] },
+    'c.chem': { say: L('약품을 뿌려 찌든 때를 불린 뒤 씻어냅니다.', '약품이 남지 않게', '충분히 헹구고 말립니다.'), go: ['book'], faq: ['세척 약품', 'chemical'] },
+    'c.after': { say: L('끝나면 바로 켜셔도 됩니다.', '시운전까지 하고 끝납니다.'), go: ['book'], faq: ['세척 후 사용', 'clean-after-use'] },
+    'c.prep': { say: L('실내기 아래 물건만 옮겨 주세요.', '바닥과 벽, 가구는 덮고 세척합니다.'), go: ['book'], faq: ['세척 보양', 'curing'] },
+    'c.who': { say: L('어디서 산 에어컨이든 세척합니다.', '오래된 제품과 다른 브랜드도', '기종만 맞으면 같은 상품에서 예약합니다.'), go: ['book'], faq: ['세척 대상', 'clean-types'] },
+    'c.compare': { say: L('가격보다 분해 범위부터', '비교해 주세요.', '송풍팬을 떼는지, 헹굼과 건조를', '어떻게 하는지가 기준입니다.', '바람대로는 송풍팬을 떼어 씻고', '작업 사진을 전달합니다.'), go: ['book'], faq: ['업체 비교', 'choose-company'] },
+    'c.outdoor': { say: (d) => L('세척 상품은 실내기 기종별로', '있고, 실외기 상품은 없습니다.', ...(asked(d, /똥|비둘기|닦|물청소|더러|먼지/) ? ['겉면은 부드러운 천으로 닦고,', '난간 밖에 달린 실외기는', '직접 청소하지 마세요.'] : ['실외기는 주변을 비우고', '환기창을 열어 두는 것이', '기본 관리입니다.'])), go: ['book'], faq: ['실외기 관리', 'outdoor-clean'] },
+    'c.self': { say: L('필터 물세척은 직접 하셔도 됩니다.', '안쪽에는 스프레이를', '뿌리지 마세요.', '송풍팬과 열교환기는', '분해해야 닿습니다.'), go: ['book'], faq: ['셀프 청소', 'self-limit'] },
+    'c.care': { say: (d) => L('매장 정기 관리는', '견적으로 안내드립니다.', ...(asked(d, /주말|밤|저녁|야간|새벽|영업|휴무|언제|날짜|[토일]요일/) ? ['원하는 날짜와 시간은', '접수에 함께 적어 주세요.'] : [])), go: ['quote', 'book'], quote: [COPY.quote_go, { kind: '상업용 관리·세척' }] },
+  };
+
   const HOME_OPTIONS: Option[] = [
     { label: '설치 가격 보기', next: 'install.space' },
     { label: '세척 예약하기', next: 'clean.start' },
@@ -699,7 +924,71 @@ const TEASER = [
   const secretFirst = couponChip(SITE_CONFIG.SECRET_COUPON_CTA, secretHref, false);
   const asQuote = (d: Data): Option[] => [{ label: COPY.as_go, quote: { kind: 'A/S', memo: `증상: ${d.증상}` } }, TO_HOME];
 
+  // 비면 그 단추가 빠진다(죽은 링크 금지)
+  const shopChip = (label: string, path: string, coupon?: string): Option[] => { const href = shopHref(path); return href ? [{ label, href, ...(coupon && { coupon }) }] : []; };
+  const GO: Record<Exclude<NonNullable<Answer['go']>[number], 'quote'>, (d: Data) => Option[]> = {
+    // 세척을 묻는 말에 섞여 나오면 설치 상품이 아니라 세척 상품으로, 대수에 맞는 상품을 이미 냈으면 뺀다
+    buy: (d) => (/\bc(lean)?\./.test(d.물음 ?? '') ? GO.book({}) : askIds(d).includes('install.offer') ? [] : shopChip(COPY.install_browse_go, SITE_CONFIG.SHOP_INSTALL_PATH)),
+    book: (d) => (/(install|q)\..* q\.human/.test(d.물음 ?? '') ? [] : shopChip(COPY.clean_go, SITE_CONFIG.SHOP_CLEAN_PATH)),
+    coupon: () => shopChip(SITE_CONFIG.SECRET_COUPON_CTA, SITE_CONFIG.SECRET_COUPON_PATH, 'chatbot'),
+    cleanCoupon: (d) => (/q\.coupon/.test(d.물음 ?? '') && setupOnly(d) ? [] : shopChip(SITE_CONFIG.SECRET_COUPON_CLEAN_CTA, SITE_CONFIG.SECRET_COUPON_CLEAN_PATH, 'chatbot')),
+    join: () => shopChip('회원가입 쿠폰 받기', SITE_CONFIG.COUPON_PATH, 'chatbot'),
+    // 세척 날짜만 이 페이지에서 바꾼다(FAQ '예약을 바꾸거나 취소하려면'과 같은 주소). 설치 날짜와 취소는 주문내역
+    dates: (d) => (changeOf(d).dates && !asked(d, DONE) ? shopChip('세척 날짜 바꾸기', '/date-change') : []),
+    terms: (d) => { const { off, setup } = changeOf(d); return off && setup && asked(d, /설치|실측/) ? GO.buy(d) : []; },
+    // 이틀 안에 올 세척이나 이미 신청한 세척의 날짜만 물었으면 쇼핑몰에서 할 것이 없다 — 접수가 맨 앞
+    order: (d) => { const { off, dates, late } = changeOf(d); return d.물음 === 'q.change' && !off && !late && (!dates || asked(d, DONE)) ? [] : shopChip('쇼핑몰 주문내역', SITE_CONFIG.SHOP_MYPAGE_PATH); },
+    vent: () => shopChip('환기시스템 보기', SITE_CONFIG.SHOP_VENT_PATH),
+    cases: () => [{ label: '시공사례 보기', href: '/cases/' }],
+    as: (d) => [{ label: COPY.as_go, quote: { kind: 'A/S', memo: d.질문 ?? '' } }],
+    maker: () => [{ label: '제조사 서비스센터 보기', next: 'as.nonclient', sub: true }],
+  };
+  const answerOptions = ({ go = [], quote, faq }: Answer, d: Data): Option[] => [
+    // 접수로 갈 때는 적은 질문을 내용 칸에 넣어 준다 — 다시 쓰지 않게
+    ...go.flatMap((k): Option[] => (k !== 'quote' ? GO[k](d) : [{ label: quote![0], quote: { ...quote![1], memo: [quote![1].memo, d.질문].filter(Boolean).join(' · ') } }])),
+    ...(faq ? [{ label: `${faq[0]} 자세히`, href: `/faq/#faq-${faq[1]}` }] : []),
+  ].map((o, i) => (i ? { ...o, sub: true } : o));
+
+  /** 적은 질문을 읽어 고른 값에 얹는다 — 이어서 묻는 말('LG는요?')도 앞에 말한 대수로 답한다 */
+  const askData = (d: Data, raw: string): Data => {
+    const a = readAsk(raw);
+    return {
+      ...d,
+      공간: a.ids.includes('install.quote') ? '상업공간·오피스' : HOME_SPACE,
+      브랜드: a.brand || d.브랜드 || ANY_BRAND,
+      대수: a.units ? `${a.units}대` : /평|타입|방|룸|거실/.test(raw) ? '' : d.대수 ?? '',
+      섞음: a.mix.map((x) => x.join(':')).join(' '),
+      기종: (a.type && SITE_CONFIG.CLEAN_PRICES.find((c) => c.label.includes(a.type))?.label) || '',
+      증상: a.ids[0] === 'as.leak' ? '물이 떨어져요' : '',
+      물음: a.ids.join(' '),
+      질문: raw,
+      말: a.text,
+    };
+  };
+  /** 적은 질문의 답 화면들 — data.물음(readAsk 의 ids)에 넣어 두어 '이전'으로 돌아와도 같은 답이 나온다.
+      설치 가격은 읽은 대수로 갈린다: 살 수 있는 구성 → 그 상품, 1대·7대 이상 → 견적, 대수를 모르면 실 수별 가격 */
+  const askIds = (d: Data) => (d.물음 || 'q.none').split(' ')
+    .map((id) => (id !== 'install.price' ? id : offersFor(d).length ? 'install.offer' : d.대수 && noShopProduct(d) ? 'install.quote' : 'q.price'));
+  const says = (id: string, d: Data): string[] => [NODES[id].text ?? []].flat().flatMap((t) => (typeof t === 'function' ? t(d) : t));
+  const optionsOf = (id: string, d: Data): Option[] => { const o = NODES[id].options ?? []; return typeof o === 'function' ? o(d) : o; };
+
   const NODES: Record<string, Node> = {
+    ...Object.fromEntries(Object.entries(ANSWERS).map(([id, a]) => [id, { text: a.say, options: (d: Data) => (id === 'q.none' ? HOME_OPTIONS : answerOptions(a, d)) }])),
+    // 입력칸에 적은 질문 — 물은 것마다 글을 잇고 단추를 모은다. 같은 단추는 한 번, 채운 칩은 맨 앞 하나
+    ask: {
+      // 겹치는 말풍선은 뺀다 — 쿠폰을 같이 물었으면 상품 답의 쿠폰 줄, 예약을 같이 물었으면 가격 답의 예약 줄, 쿠폰은 2대부터라 1대면 쿠폰 줄
+      text: (d) => askIds(d).flatMap((id, _, all) => says(id, d).filter((t) => !(!/\.coupon$/.test(id) && /시크릿 쿠폰/.test(t) && (d.대수 === '1대' || all.some((x) => /\.coupon$/.test(x))))
+        && !(t === COPY.clean_book && all.includes('c.book'))))
+        // 앞 말풍선에 적은 문장은 되풀이하지 않는다
+        .reduce<string[]>((out, t) => {
+          const fresh = t.split('.\n').map((x, i, a) => (i < a.length - 1 ? `${x}.` : x)).filter((x) => !out.some((o) => o.includes(x))).join('\n');
+          return fresh ? [...out, fresh] : out;
+        }, []),
+      options: (d) => askIds(d).flatMap((id) => optionsOf(id, d))
+        .filter((o, i, all) => all.findIndex((x) => x.label === o.label) === i && !(o.coupon && d.대수 === '1대' && !/coupon/.test(d.물음 ?? '')))
+        .map((o, i) => (i && (o.href || o.quote) ? { ...o, sub: true } : o)),
+    },
+
     // 첫 화면 — 런처로 열면 여기서 시작한다([data-chat-tree]·주소로 열면 건너뛴다)
     home: { text: SITE_CONFIG.WELCOME_MESSAGE, options: HOME_OPTIONS },
 
@@ -771,8 +1060,12 @@ const TEASER = [
     },
     'install.units': {
       text: COPY.install_units,
-      options: [{ label: '잘 모르겠어요', next: 'install.browse', set: { 대수: '모름' }, sub: true }],
-      input: { placeholder: '예: 4', key: '대수', next: (d) => (offersFor(d).length ? 'install.offer' : noShopProduct(d) ? 'install.quote' : 'install.browse'), max: 40 },
+      // 모든 대수를 눌러서 고른다 — 폰에서 한글 자판이 올라와 숫자 자판으로 바꿔야 했다(2026-12-25 아이폰 점검)
+      options: (d) => [
+        ...[...Array.from({ length: MAX_ROOMS }, (_, i) => `${i + 1}대`), `${MAX_ROOMS + 1}대 이상`].map((대수) => ({ label: 대수, next: afterUnits({ ...d, 대수 }), set: { 대수 } })),
+        { label: '잘 모르겠어요', next: 'install.browse', set: { 대수: '모름' }, sub: true },
+      ],
+      input: { key: '대수', next: afterUnits },
     },
     'install.offer': {
       text: [(d) => COPY.install_offer(offersFor(d)), ...(secretHref ? [(d: Data) => COPY.install_offer_coupon(offersFor(d))] : [])],
@@ -860,6 +1153,8 @@ const TEASER = [
     if (!primary) a.dataset.specular = '';
     a.href = href;
     a.textContent = label;
+    // /faq/ 에서 연 챗봇이면 주소의 # 만 바뀌고 화면은 그대로다 — 다시 불러 그 답을 연다
+    if (a.hash && a.pathname === location.pathname && a.host === location.host) a.addEventListener('click', () => setTimeout(() => location.reload()));
     return a;
   }
 
@@ -887,33 +1182,35 @@ const TEASER = [
     chosen?.classList.add('is-chosen');
   }
 
-  /* ---------- 입력바 — 대수 한 가지만 받는다 ---------- */
+  /* ---------- 입력바 — 늘 열려 있고 저절로 초점을 잡지 않는다(폰 자판이 답을 덮는다). 대수를 묻는 화면에서는 대수로, 나머지는 질문으로 읽는다 ---------- */
   /** value = 해석한 값(분기로), raw = 손님이 친 그대로(손님 말풍선으로) */
   let inputHandler: ((value: string, raw: string) => void) | null = null;
 
-  function armInput(placeholder: string, max: number, onSubmit: (v: string, raw: string) => void) {
-    inputHandler = onSubmit;
-    input.disabled = false;
-    sendBtn.disabled = false;
-    input.placeholder = placeholder;   // 숫자 키패드(inputmode)로는 '약 20대'를 칠 수 없어 글자판을 쓴다
-    input.maxLength = max;
-    input.value = '';
-    input.focus();
-  }
-
   function disarmInput() {
     inputHandler = null;
-    input.disabled = true;
-    sendBtn.disabled = true;
-    input.placeholder = '선택지를 눌러 주세요';
     input.value = '';
+  }
+
+  /** 적은 질문에 답한다 — next = askData 가 읽은 값 */
+  function answer(raw: string, next: Data) {
+    log.querySelectorAll<HTMLElement>('.chat__chips:not(.is-settled)').forEach((g) => settleGroup(g));
+    disarmInput();
+    bubble(raw, 'user');
+    data = next;
+    void goto('ask');
+    if (matchMedia('(pointer: coarse)').matches) input.blur();   // 폰은 자판을 내려 답이 보이게
   }
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!inputHandler) return;
     const raw = input.value.trim();
+    if (!raw) return;
+    const next = askData(data, raw);
+    if (!inputHandler) { answer(raw, next); return; }
     const value = parseUnits(raw, data);
+    // 대수를 묻는 화면에서도 다른 것을 물으면('쿠폰 있어요?'·'33평이에요') 그 답을 한다. 대수로 읽힌 답은 지금까지처럼 아래로
+    const counted = /^(모름|(약 )?\d{1,2}(대 이상)?|\d{1,2}~\d{1,2}대|.*실외기 \d+대)$/.test(value ?? '');
+    if (next.물음 && (next.물음 !== 'install.price' || !counted)) { answer(raw, next); return; }
     // 넓이만 적었으면('33평'·'84타입') 평수 말고 대수를, 그 밖('2층'·'0'·'네')은 대수만 숫자로 — '2층'을 친 손님에게 '평수 말고'는 엉뚱하다
     if (!value) { toast(/평|㎡|m2|m²|타입/i.test(raw) ? '평수 말고 에어컨(실내기) 대수를 적어 주세요. 예: 4' : '에어컨(실내기) 대수만 숫자로 적어 주세요. 예: 4'); input.focus(); return; }
     const handler = inputHandler;
@@ -983,10 +1280,9 @@ const TEASER = [
 
     try {
       if (node.text) {
-        const bubbles = Array.isArray(node.text) ? node.text : [node.text];
-        for (const t of bubbles) {
+        for (const t of says(id, data)) {
           await typing(token);
-          bubble(typeof t === 'function' ? t(data) : t);
+          bubble(t);
           if (token !== renderToken) return;
         }
       }
@@ -1003,13 +1299,13 @@ const TEASER = [
 
       if (node.input) {
         const spec = node.input;
-        armInput(spec.placeholder, spec.max, (v, raw) => {
+        inputHandler = (v, raw) => {
           if (optionGroup) settleGroup(optionGroup);
           // 분기에는 해석한 값, 손님 말풍선에는 친 그대로 — '33평 4대'가 '4~33대'로 말풍선에 그려지던 것(손님이 쓰지 않은 숫자)
           data[spec.key] = unitValue(v);
           bubble(raw, 'user');
           void goto(spec.next(data));
-        });
+        };
       }
     } catch {
       /* stale render — 무시 */
@@ -1175,6 +1471,14 @@ const TEASER = [
 
   fab.addEventListener('click', () => (openState ? close() : open()));
 
+  // 사례 상세의 상품 카드가 화면 아래 30% 에 오면 비킨다(.is-aside) — 카드 화살표를 덮어, 누르면 상품 대신 챗봇이 열렸다(2026-12-25 아이폰 점검).
+  // 창이 넓어 카드와 옆으로 떨어져 있으면 그대로 둔다
+  const cards = document.querySelector('.case-price__cards');
+  if (cards && 'IntersectionObserver' in window) {
+    new IntersectionObserver((es) => root.classList.toggle('is-aside', es[es.length - 1].isIntersecting && cards.getBoundingClientRect().right > fab.getBoundingClientRect().left),
+      { rootMargin: '-70% 0px 0px' }).observe(cards);
+  }
+
   /* ---------- 티저 — 세션당 1회, 1.5s 뒤 등장(홈은 히어로를 지난 뒤) · 12s 유지 ---------- */
   const teaser = root.querySelector<HTMLElement>('[data-chat-teaser]');
   function hideTeaser() {
@@ -1184,7 +1488,8 @@ const TEASER = [
   }
   let teaserSeen = true;
   try { teaserSeen = sessionStorage.getItem('bd_teaser') === '1'; } catch { /* 비공개 모드 등 — 표시 안 함 */ }
-  if (teaser && !teaserSeen) {
+  // 지도가 있는 화면(/cases/)에서는 띄우지 않는다 — 누르는 표식을 덮는다(2026-12-25 아이폰 점검). 본 것으로 치지 않아 다음 화면에서 뜬다
+  if (teaser && !teaserSeen && !document.querySelector('[data-lm]')) {
     try { sessionStorage.setItem('bd_teaser', '1'); } catch { /* 무시 */ }
     const show = () => {
       if (openState) return;
@@ -1296,8 +1601,9 @@ const TEASER = [
     justify-content: center; /* 좁은 화면 원형(패딩 0)에서 아이콘이 왼쪽에 붙던 것 */
     gap: 8px;
     box-shadow: var(--lift-m);
-    transition: background-color var(--dur-color) ease, transform var(--dur-spring) var(--ease-spring);
+    transition: background-color var(--dur-color) ease, transform var(--dur-spring) var(--ease-spring), opacity var(--dur-color) ease, visibility var(--dur-color);
   }
+  .chat.is-aside:not(.is-open) :is(.chat__fab, .chat__teaser) { opacity: 0; visibility: hidden; }
   @media (hover: hover) and (pointer: fine) {
     .chat__fab:hover { background: #fff; transform: translateY(-2px); } /* .bd-cta 와 같은 떠오름 — 빛 테두리(specular)는 뺐다(2026-10-02 '밤티') */
     .chat__fab:hover:active { transform: none; }   /* 누르는 동안은 내려앉는다 — 눌림(scale)은 press.ts */
@@ -1446,6 +1752,7 @@ const TEASER = [
     line-height: 1.55;
     /* COPY의 L(...) 줄 나눔이 화면에 그대로 나오게 — 개행 위치를 문구가 통제한다 */
     white-space: pre-wrap;
+    text-wrap: wrap; /* p 의 pretty 를 물려받으면 사파리가 자리가 남는 줄도 한 번 더 꺾는다 */
     padding: 10px 14px;
     border-radius: 12px;
     opacity: 1;
@@ -1615,7 +1922,6 @@ const TEASER = [
     color: var(--ink);
     min-width: 0;
   }
-  .chat__input:disabled { background: var(--bg); color: var(--ink-soft); }
   .chat__input:focus { outline: 2px solid var(--copper); outline-offset: -1px; border-color: transparent; }
   .chat__send {
     width: 42px;
@@ -1628,8 +1934,7 @@ const TEASER = [
     color: #fff;
     transition: background-color var(--dur-color) ease, opacity var(--dur-color) ease;
   }
-  @media (hover: hover) and (pointer: fine) { .chat__send:hover:not(:disabled) { background: var(--copper-deep); } }
-  .chat__send:disabled { opacity: 0.4; cursor: default; }
+  @media (hover: hover) and (pointer: fine) { .chat__send:hover { background: var(--copper-deep); } }
 
   /* ---------- 토스트 ---------- */
   .chat__toast {
