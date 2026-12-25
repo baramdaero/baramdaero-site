@@ -28,7 +28,11 @@ export interface HomeExploded {
   heading: string[];
   body: string[];
 }
+/** 히어로 바로 아래 시공사례 지도 구역 */
+export interface HomeCases { eyebrow: string; heading: string[]; body: string; cta: HomeCta }
 export interface HomeData {
+  /** 제목이나 버튼이 비면 구역을 건너뛴다 */
+  cases: HomeCases | null;
   services: { leadHeading: string[]; eyebrow: string; lead: string[]; cards: HomeService[] };
   /** 히어로 다음 분해 3D 섹션 문구. 비면 섹션을 건너뛴다 */
   exploded: HomeExploded | null;
@@ -45,6 +49,7 @@ export interface HomeData {
 }
 
 const EMPTY: HomeData = {
+  cases: null,
   services: { leadHeading: [], eyebrow: '', lead: [], cards: [] },
   exploded: null,
   triage: null,
@@ -217,10 +222,15 @@ export function loadHome(): HomeData {
     };
   }
 
+  const rc = raw?.cases, casesHeading = strArray(rc?.heading);
+  const cases = casesHeading.length && isNonEmptyString(rc?.cta?.label) && isNonEmptyString(rc?.cta?.href)
+    ? { eyebrow: isNonEmptyString(rc.eyebrow) ? rc.eyebrow.trim() : '', heading: casesHeading, body: isNonEmptyString(rc.body) ? rc.body.trim() : '', cta: { label: rc.cta.label.trim(), href: rc.cta.href.trim() } }
+    : null;
+
   const rb = raw?.brands;
   const brands = isNonEmptyString(rb?.heading)
     ? { label: isNonEmptyString(rb.label) ? rb.label.trim() : '', heading: rb.heading.trim(), lead: isNonEmptyString(rb.lead) ? rb.lead.trim() : '' }
     : null;
 
-  return { services: { leadHeading, eyebrow: svcEyebrow, lead: svcLead, cards }, exploded, triage, process, brands, ctaBand };
+  return { cases, services: { leadHeading, eyebrow: svcEyebrow, lead: svcLead, cards }, exploded, triage, process, brands, ctaBand };
 }

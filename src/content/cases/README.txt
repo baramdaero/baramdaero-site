@@ -13,7 +13,7 @@
 
 ■ 레코드 필드 (선택 — 비우면 해당 블록이 화면에서 조용히 빠짐)
   building, size, model, condition, work{duration, crew, scope[]},
-  photos[{file, caption}], note, tags[], related_articles[], related_situations[]
+  photos[{file, caption}], note, extras[{key, why}](추가 작업 — key 는 config SHOP_EXTRAS, 원본 근거가 있을 때만), tags[], related_articles[], related_situations[]
   - work.duration은 실측값만. 실측이 없으면 비워 둘 것 (추정값 금지)
   - related_articles: 블로그 파일명(확장자 제외), related_situations: situation 슬러그
 

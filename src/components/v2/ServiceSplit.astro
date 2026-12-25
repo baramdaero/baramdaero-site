@@ -1,6 +1,7 @@
 ---
 // S3~S5 서비스 지그재그 — 좌텍스트/우비주얼, flip 시 반전.
 // link(페이지 이동) 또는 chatTree(챗봇 트리 호출) 중 하나로 CTA를 배선한다.
+// 홈 전용 — data-nosnippet 이 카드 글을 검색 설명과 구글 AI 답변에서 뺀다. 다른 페이지에서 쓰려면 이 속성부터 떼어 낸다
 import ImageSlot from './ImageSlot.astro';
 import { isImageSlotVisible } from '../../lib/image-slots.ts';
 
@@ -35,6 +36,7 @@ const hasVisual = isImageSlotVisible(slotId, image);
   class:list={['bd-section', 'v2-svc', `v2-svc--${tone}`]}
   id={id}
   data-layout-section="home-service"
+  data-nosnippet
   data-image-side={hasVisual ? (flip ? 'left' : 'right') : undefined}
 >
   <div class="bd-container">

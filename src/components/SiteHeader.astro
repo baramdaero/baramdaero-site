@@ -245,10 +245,10 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
   .bd-header__actions { display: flex; align-items: center; gap: 8px; margin-left: 12px; flex: none; }
   .bd-header__quote {
     display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; /* 문의 버튼 사각(2026-10-02) — 40px 높이라 한 단 작게 */
-    background: var(--br-teal-deep); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    background: var(--glass-btn); color: var(--br-ink); box-shadow: var(--lift-s); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
     transition: background-color var(--dur-color) ease, transform var(--dur-spring) var(--ease-spring);
   }
-  @media (hover: hover) and (pointer: fine) { .bd-header__quote:hover:not(:disabled) { background: var(--br-teal); } }
+  @media (hover: hover) and (pointer: fine) { .bd-header__quote:hover:not(:disabled) { background: #fff; color: var(--br-teal); } }
   /* 높이 40px(헤더 줄) — 누르는 자리는 위아래 2px 씩 넓혀 44px */
   .bd-header__quote { position: relative; }
   .bd-header__quote::before { content: ''; position: absolute; inset: -2px 0; }
@@ -341,15 +341,16 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     padding: 0 18px;
     border: 0;
     border-radius: 10px;
-    background: var(--br-teal-deep);
-    color: #fff;
+    background: var(--glass-btn);
+    color: var(--br-teal);
+    box-shadow: var(--lift-s);
     font: inherit;
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
     transition: background-color var(--dur-color) ease, transform var(--dur-spring) var(--ease-spring);
   }
-  @media (hover: hover) and (pointer: fine) { .bd-search__submit:hover { background: var(--br-teal); } }
+  @media (hover: hover) and (pointer: fine) { .bd-search__submit:hover { background: #fff; } }
   .bd-search__submit:focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; }
 
   .bd-header__link,

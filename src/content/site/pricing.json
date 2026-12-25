@@ -4,7 +4,7 @@
     "공통 규칙": "필수 값이 비어 있으면 그 항목/섹션만 조용히 빠집니다. 문법(쉼표·따옴표·괄호)이 깨지면 배포가 멈추니 수정 후 미리보기에서 빨간 표시가 없는지 확인하세요.",
     "headline_intro": "headline=페이지 상단 세리프 헤드라인, intro=그 아래 1~2문장. 비우면 기본 문구로 대체됩니다.",
     "process": "세척 절차 스텝. step=번호(숫자), title=제목, body=설명 1~2문장, image=전후 사진 경로(선택 — public/media/에 올린 뒤 /media/파일명). 사진이 없으면 텍스트만 나옵니다.",
-    "symptoms": "증상 체크 카드. icon=아이콘 이름(smell/wind/stain/drip 중 하나이며 이미지 슬롯 식별에도 사용, 비우면 아이콘 없음), title=증상, body=설명, hidden=true면 미노출(생략하거나 false면 노출). icon을 새로 추가하거나 비우면 image-slots.json에도 빌드 오류가 안내하는 슬롯 ID를 등록하세요. 카드 목록 아래에 '날짜 골라 세척 예약하기' 버튼이 하나 붙습니다.",
+    "symptoms": "증상 체크 카드. icon=아이콘 이름(smell/wind/stain/drip 중 하나이며 이미지 슬롯 식별에도 사용, 비우면 아이콘 없음), title=증상, body=설명, hidden=true면 미노출(생략하거나 false면 노출). icon을 새로 추가하거나 비우면 image-slots.json에도 빌드 오류가 안내하는 슬롯 ID를 등록하세요. 카드 목록 아래에 '분해세척 예약' 버튼이 하나 붙습니다.",
     "seasons": "계절별 세척 시기 안내. months=계절·월, season=세척을 고려할 이유, body=설명, hidden=true면 미노출. 사계절 4개 카드에 작은 보조 사진을 표시합니다.",
     "faq_ref": "true면 faq.json 항목 중 '세척' 관련 질문을 이 페이지 하단에 노출하고 FAQPage 검색 마크업을 붙입니다. false면 숨김.",
     "process_intro": "분해세척 절차 헤드라인 아래에 붙는 도입 문장입니다. 줄 단위 배열 — 한 칸이 화면 한 줄. 비우면 통째로 사라집니다.",

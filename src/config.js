@@ -25,7 +25,7 @@ export const SITE_CONFIG = {
   // 개인정보 처리방침 시행일 — 공개일에 'YYYY년 M월 D일'로 기입한다. 쇼핑몰 방침 제13조·이용약관 부칙과 같은 날.
   // 빈 값이면 /privacy/ 의 시행일 줄이 나오지 않는다.
   PRIVACY_EFFECTIVE: '2026년 12월 1일',
-  // 쇼핑몰 주소 — 상점이 실제로 열린 뒤 기입한다. 채우면 메뉴·푸터의 '가격'이 '스토어'가 되어 쇼핑몰로 가고,
+  // 쇼핑몰 주소 — 상점이 실제로 열린 뒤 기입한다. 채우면 메뉴의 '가격'은 '스토어', 푸터의 '가격'은 '바람대로 스토어'가 되어 쇼핑몰로 가고,
   // 헤더 오른쪽 위에 '로그인'이 온다.
   // 빈 값이면 '가격'(글자도 그대로)은 자주 묻는 질문의 '비용' 묶음으로 가고 오른쪽 위는 '견적·A/S 접수'다.
   // 2026-07-30: shop.baramdaero.com이 DNS 미등록(NXDOMAIN) 상태로 확인돼 빈 값으로 되돌렸다. 2026-10-19 DNS·응답(200, 아임웹) 확인 후 기입.
@@ -54,35 +54,43 @@ export const SITE_CONFIG = {
   SHOP_VENT_PATH: '/33',
   // 실 수별 설치 상품 — 설치 사례 상세 맨 아래 상품 카드(cases/[id].astro, 상품 번호만 — 금액은 적지 않는다)와 챗봇 설치 흐름의 상품 추천(Chatbot.astro)이 여기서만 읽는다(2026-12-10).
   // 브랜드 → 실 수(2~6) → { idx: 쇼핑몰 상품 번호(/shop_view/?idx=), price: 판매가(원, VAT·기본 설치 포함) }.
-  // 판매가는 쇼핑몰 기본가 — 2~5실 다배관, 6실 단배관(다배관 6실 상품 없음). 2026-12-17 쇼핑몰 10개 상품에서 다시 읽음(대표: 처음 보는 가격은 다배관 기준)
+  // 판매가는 쇼핑몰 기본가 — 2~5실 다배관, 6실 단배관(다배관 6실 상품 없음). (2026-12-17 대표: 처음 보는 가격은 다배관 기준). 2026-12-23 쇼핑몰 판매가에 맞춰 다시 적음
   // 쇼핑몰 상품과 같은 값이어야 한다 — 상품 번호나 판매가가 바뀌면 여기만 고친다. 고르는 규칙은 src/lib/install-combos.ts.
   // idx 가 비면 그 카드·추천이 빠진다(죽은 링크 금지). 빈 번호는 npm run test:chat·test:shop 이 실패로 잡는다. 브랜드 순서(삼성 → LG)가 카드 순서다.
   // 1대·7실 이상은 넣지 않는다 — /quote/ 에서 견적을 접수한다.
   SHOP_INSTALL_COMBOS: {
     삼성: {
-      2: { idx: 228, price: 3300000 },
-      3: { idx: 229, price: 4260000 },
-      4: { idx: 227, price: 5320000 },
-      5: { idx: 230, price: 6760000 },
-      6: { idx: 232, price: 8330000 },
+      2: { idx: 228, price: 3500000 },
+      3: { idx: 229, price: 4460000 },
+      4: { idx: 227, price: 5520000 },
+      5: { idx: 230, price: 6960000 },
+      6: { idx: 232, price: 8530000 },
     },
     LG: {
-      2: { idx: 233, price: 3650000 },
-      3: { idx: 235, price: 4610000 },
-      4: { idx: 231, price: 5670000 },
-      5: { idx: 234, price: 7110000 },
-      6: { idx: 236, price: 8680000 },
+      2: { idx: 233, price: 3850000 },
+      3: { idx: 235, price: 4810000 },
+      4: { idx: 231, price: 5870000 },
+      5: { idx: 234, price: 7310000 },
+      6: { idx: 236, price: 8880000 },
     },
   },
   // 사례 상세 상품 카드의 구성 평형(쇼핑몰 설치 상품 화면의 '구성'과 같다 — 삼성·LG 같음, 실외기 1대)과 배지(쇼핑몰 홈과 같다) — 2026-12-10 대표(블로그 B안).
   // 쇼핑몰 상품 구성·배지가 바뀌면 같이 고친다. 평형 개수가 실 수와 다르거나 비면 npm run test:chat 이 실패로 잡는다.
   SHOP_INSTALL_SIZES: { 2: '18·6', 3: '18·6·5', 4: '18·6·5·5', 5: '18·6·6·5·5', 6: '18·6·6·5·5·5' },
   SHOP_INSTALL_BADGES: { 3: ['추천'], 4: ['베스트', '추천'], 5: ['추천'] },
-  // 회원 쿠폰 '바람대로 시크릿 쿠폰'(쇼핑몰 페이지, 메뉴에 없고 링크로만 간다) — 설치 사례 상세와 챗봇에서만 안내한다.
-  // 금액은 설치 대수로 정해진다(2026-12-22 쇼핑몰 쿠폰과 같은 값, 6 은 6대 이상). 바뀌면 여기만 고친다. 경로가 비면 안내째 빠진다(npm run test:chat 이 실패로 잡는다).
-  SECRET_COUPON_PATH: '/secretcoupon',
-  SECRET_COUPON_TEXT: '설치 대수에 따라 최대 30만 원',
-  SECRET_COUPON_AMOUNTS: { 2: '5만 원', 3: '15만 원', 4: '20만 원', 5: '25만 원', 6: '30만 원' },
+  // 회원 쿠폰 '바람대로 시크릿 쿠폰'(쇼핑몰 페이지, 메뉴에 없고 링크로만 간다) — 설치 절차나 세척 절차를 보고 받는다(2026-12-23 대표).
+  // 주소의 # 뒤가 그 페이지의 설치 절차·세척 절차 자리다. 그리로 가는 단추는 모두 아래 _CTA 이름이다.
+  // 금액은 설치 대수로 정해진다(2026-12-23 쇼핑몰 쿠폰과 같은 값, 6 은 6대 이상). 바뀌면 여기만 고친다. 경로가 비면 안내째 빠진다(npm run test:chat 이 실패로 잡는다).
+  SECRET_COUPON_PATH: '/secretcoupon#guide',
+  SECRET_COUPON_CTA: '설치 절차 보고 쿠폰 받기',
+  SECRET_COUPON_TEXT: '설치 대수에 따라 최대 50만 원',
+  SECRET_COUPON_AMOUNTS: { 2: '25만 원', 3: '35만 원', 4: '40만 원', 5: '45만 원', 6: '50만 원' },
+  SECRET_COUPON_CLEAN_PATH: '/secretcoupon#clean-guide',
+  SECRET_COUPON_CLEAN_CTA: '세척 절차 보고 쿠폰 받기',
+  SECRET_COUPON_CLEAN_TEXT: '세척 10%',
+  SECRET_COUPON_CLEAN_TERMS: '2대부터 · 최대 10만 원',
+  // 에어컨 가이드 배너의 쿠폰팩 합계 — 3~6대 설치 쿠폰 넷과 세척 쿠폰 최대 금액을 더한 값
+  SECRET_COUPON_TOTAL: '180만 원',
   // 쇼핑몰 질문 게시판 경로(아임웹 메뉴 코드) — /faq/ 맨 아래 '질문 게시판' 보조 링크가 간다. 빈 값이면 그 링크가 빠진다.
   // 로그인한 회원만 읽고 쓰는 게시판이고 페이지는 메뉴에서 숨기고 검색엔진에 막아 뒀다. 설정·예시 글·점검 메모는 docs/shop-question-board.md.
   // 접수 창구(/quote/)가 아니라 공개 질문 게시판이다(DESIGN.md §6 예외).
@@ -94,14 +102,14 @@ export const SITE_CONFIG = {
   // text 의 {amount} 자리에 amount 가 강조색(teal)·굵게 들어간다. icon 은 CouponBar.astro 의 ICONS 이름(koboyo 의 Lucide 선 아이콘), badge 는 왼쪽 쿠폰 그림에 크게 들어가는 혜택(PC 만). 둘 다 빈 값이면 그림 없이.
   // 클릭은 GA 에 coupon_click(cta_location = topbar-번호)으로 남는다.
   COUPON_SLIDES: [
-    { label: '회원가입 혜택', text: '1초 회원가입하고 {amount} 혜택 받기', amount: '최대 50만 원', icon: 'gift', badge: '50만 원' },
-    { label: '회원가입 쿠폰 · 2대부터 · 최대 10만 원', text: '{amount} 쿠폰 바로 지급', amount: '세척 10%', icon: 'ticket-percent', badge: '세척 10%' },
+    { label: '회원가입 혜택', text: '1초 회원가입하고 {amount} 혜택 받기', amount: '최대 70만 원', icon: 'gift', badge: '70만 원' },
+    { label: '에어컨 분해세척', text: '절차 보고 {amount} 쿠폰 받기', amount: '세척 10%', icon: 'ticket-percent', badge: '세척 10%' },
     { label: '설치 고객 혜택 · 최대 10만 원 · 받은 날부터 1년', text: '설치하면 {amount} 쿠폰', amount: '세척 50%', icon: 'ticket-percent', badge: '세척 50%' },
   ],
 
-  // 회원가입 쿠폰 안내 한 줄씩 — 설치 페이지 버튼 아래, 세척 페이지 가격표 아래. 둘 다 COUPON_PATH 로 간다(2026-12-22 쿠폰 기준).
-  COUPON_NOTE_INSTALL: '2대 이상 설치 5만 원 쿠폰',
-  COUPON_NOTE_CLEAN: '회원가입하면 세척 10% 쿠폰을 바로 드립니다. 2대부터, 최대 10만 원',
+  // 시크릿 쿠폰 안내 한 줄씩 — 설치 페이지 버튼 아래(SECRET_COUPON_PATH), 세척 페이지 가격표 아래(SECRET_COUPON_CLEAN_PATH)로 간다(2026-12-23 쿠폰 기준).
+  COUPON_NOTE_INSTALL: '설치 절차 보고 최대 50만 원 쿠폰 받기',
+  COUPON_NOTE_CLEAN: '세척 절차 보고 10% 쿠폰 받기',
 
   // 분해세척 정가(원) — 세척 상품(SHOP_CLEAN_PATH)의 옵션 값과 같아야 한다. 세척 페이지·구조화 데이터·FAQ·챗봇·/llms.txt 가 모두 여기서만 읽는다(2026-12-22).
   // unit 이 있으면 그 단위의 값이다(없으면 1대). 값이 바뀌면 여기만 고친다 — 다른 곳에 숫자를 적으면 npm run test:intake 가 실패로 잡는다.
@@ -125,6 +133,18 @@ export const SITE_CONFIG = {
     { label: '부분 도배 복원', price: 220000 },
     { label: '홈파기', price: 55000 },
   ],
+
+  // 시공사례 '이 집에 들어간 추가 작업' 칸 — 사례 md 의 extras 가 key 로 부른다. 금액은 여기 적지 않고 EXTRA_PRICES 의 label 로 잇는다.
+  // 날짜는 쇼핑몰 설치 상품 페이지 금액과 맞춰 본 날(2026-12-23 상품 227 · 231)
+  SHOP_EXTRAS_DATE: '2026년 12월 23일',
+  SHOP_EXTRAS: {
+    outer: { name: '실외기 외부 앵글', labels: ['실외기 외부 앵글'], when: '실외기를 발코니 난간 바깥이나 외벽에 다는 집' },
+    power: { name: '전기공사', labels: ['전기공사 4SQ', '전기공사 6SQ'], when: '에어컨 전원선을 새로 깔아야 하는 집. SQ는 전선 굵기입니다' },
+    base: { name: '실외기 1단 받침대', labels: ['실외기 1단 받침대'], when: '실외기를 실외기실이나 발코니 바닥에 놓는 집' },
+    double: { name: '실외기 2단 앵글', labels: ['실외기 2단 앵글'], when: '실외기실 바닥에 턱이 있어 실외기를 더 높이 올려야 하는 집' },
+    paper: { name: '부분 도배 복원', labels: ['부분 도배 복원'], when: '도배가 끝난 집에 설치하면서 따로 도배할 계획이 없는 집' },
+    groove: { name: '배관 홈파기', labels: ['홈파기'], when: '배관을 벽 속에 묻는 집' },
+  },
 
   // 견적·A/S 접수(/quote/)를 받는 주소 — 보내는 규칙은 src/lib/intake.ts.
   // 빈 값이면 /quote/ 에 폼 대신 이메일 안내가 나온다. 주소를 넣거나 바꾸면 /privacy/ 2·3·5절을 같이 본다.

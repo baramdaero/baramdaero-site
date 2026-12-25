@@ -18,7 +18,7 @@ export async function getStaticPaths() {
 
 const { entry, seoTitle } = Astro.props;
 const { Content } = await render(entry);
-const { region, space, brand, type, units, date, cover, sample, photos, answer, qa, updated, spec, live } = entry.data;
+const { region, space, brand, type, units, date, cover, sample, photos, answer, qa, updated, spec, live, extras } = entry.data;
 // 같은 단지의 시공 기록(있을 때) — 단지 페이지로 잇는다
 const complex = entry.data.apt ? COMPLEX_BY_SLUG.get(aptSlug(entry.data.apt)) : undefined;
 const title = entry.data.title || `${region} ${space} ${brand} ${type} ${units}대`;
@@ -47,6 +47,22 @@ const band = type === '세척' ? 'clean' : kindOf(space) === 'biz' ? 'quote' : '
 // 요약 표 아래 당부 — 카드가 붙는 사례에만(2026-12-10 대표). 문장은 caseNote 가 정한다.
 // 2026-12-17 대표: 두 줄로 끊고 쿠폰은 돋보이게, '맨 아래로 가기' 링크(상품 카드 제목으로)
 const caseAsk = cards.length ? caseNote(cards.find((r) => r.same)?.n, !!couponHref) : null;
+// 추가 작업 — 이 현장에 들어간 항목(extras)과 상품 페이지 금액표의 나머지 항목. 없는 key·label 은 빌드에서 멈춘다
+const EX = Object.entries(SITE_CONFIG.SHOP_EXTRAS).map(([key, x]) => ({
+  ...x, key,
+  price: x.labels.map((label) => {
+    const row = SITE_CONFIG.EXTRA_PRICES.find((r) => r.label === label);
+    if (!row) throw new Error(`EXTRA_PRICES 에 없는 항목: ${label}`);
+    const won = row.price ? `${row.price.toLocaleString('ko-KR')}원` : '무료';
+    return x.labels.length > 1 ? `${label.split(' ').pop()} ${won}` : won;   // '4SQ 165,000원 · 6SQ 220,000원'
+  }).join(' · '),
+}));
+const used = (extras ?? []).map((e) => {
+  const item = EX.find((x) => x.key === e.key);
+  if (!item) throw new Error(`SHOP_EXTRAS 에 없는 항목: ${e.key}`);
+  return { ...item, why: e.why };
+});
+const rest = EX.filter((x) => !used.some((u) => u.key === x.key));
 const dateLabel = date.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 
 const siteUrl = Astro.site?.href.replace(/\/$/, '') ?? '';
@@ -144,6 +160,28 @@ const specs = [
       )}
 
 
+      {extras && (
+        <section class="case-extra" aria-labelledby="case-extra-title">
+          <h2 id="case-extra-title">이 집에 들어간 추가 작업 {used.length}가지</h2>
+          <p class="case-extra__lead">상품 가격에는 제품과 기본 설치비가 들어 있습니다. 아래는 집 조건 때문에 더 들어간 작업입니다.</p>
+          <ul class="case-extra__used">
+            {used.map((u) => (
+              <li>
+                <h3>{u.name}</h3>
+                <p class="case-extra__price">{u.price}</p>
+                <p>{u.why}</p>
+                <p class="case-extra__when"><strong>이런 집에 들어갑니다</strong> {u.when}</p>
+              </li>
+            ))}
+          </ul>
+          <h3 class="case-extra__sub">상품 페이지의 나머지 항목</h3>
+          <dl class="case-extra__rest">
+            {rest.map((r) => <div><dt>{r.name}</dt><dd class="case-extra__price">{r.price}</dd><dd class="case-extra__when">{r.when}</dd></div>)}
+          </dl>
+          <p class="case-extra__note">금액은 {SITE_CONFIG.SHOP_EXTRAS_DATE} 쇼핑몰 설치 상품 페이지 기준이고, 이 집이 낸 금액이 아닙니다. 무료 실측 뒤 필요한 항목만 안내하고, 동의한 항목만 시공합니다.</p>
+        </section>
+      )}
+
       <div class="case-detail__body">
         <Content />
       </div>
@@ -204,7 +242,7 @@ const specs = [
           {couponHref && (
             <div class="case-price__coupon">
               <p><strong>바람대로 시크릿 쿠폰</strong>{couponText}</p>
-              <a class="br-pill" href={couponHref} data-coupon="case">회원가입하고 쿠폰 받기 <span aria-hidden="true">→</span></a>
+              <a class="br-pill" href={couponHref} data-coupon="case">{SITE_CONFIG.SECRET_COUPON_CTA} <span aria-hidden="true">→</span></a>
             </div>
           )}
         </section>
@@ -385,6 +423,31 @@ const specs = [
   .case-price__coupon strong { display: block; font-size: 16px; color: var(--br-ink); }
   /* 기록 칩 줄이 없는 사례 — 그 줄이 주던 위 간격(22px)을 본문이 받는다 */
   .case-detail__specs + .case-detail__body, .case-detail__ask + .case-detail__body { margin-top: 22px; }
+  .case-extra { margin-top: 32px; word-break: keep-all; text-wrap: pretty; }
+  .case-extra + .case-detail__body { margin-top: 36px; }
+  .case-extra h2 { font-size: 20px; margin-bottom: 8px; }
+  .case-extra__lead { font-size: 15px; line-height: 1.65; color: var(--br-ink-sub); }
+  .case-extra__used { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 12px; }
+  @media (min-width: 640px) { .case-extra__used { grid-template-columns: 1fr 1fr; } }
+  .case-extra__used li:only-child { grid-column: 1 / -1; }
+  .case-extra__used li { padding: 18px; border: 1px solid var(--br-line); border-radius: var(--radius); background: #fff; font-size: 15px; line-height: 1.65; color: var(--br-ink); }
+  .case-extra__used h3 { font-size: 17px; }
+  .case-extra__price { font-weight: 700; color: var(--br-teal); }
+  .case-extra__used .case-extra__price { margin: 2px 0 10px; font-size: 16px; }
+  .case-extra__when { color: var(--br-ink-sub); }
+  .case-extra__used .case-extra__when { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--br-line); font-size: 14px; }
+  .case-extra__when strong { display: block; color: var(--br-ink); }
+  .case-extra__sub { margin: 24px 0 4px; font-size: 16px; }
+  .case-extra__rest > div { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 12px 0; border-bottom: 1px solid var(--br-line); font-size: 15px; }
+  .case-extra__rest dt { font-weight: 700; }
+  .case-extra__rest .case-extra__when { grid-column: 1 / -1; font-size: 14px; line-height: 1.6; }
+  .case-extra__note { margin-top: 14px; font-size: 14px; line-height: 1.65; color: var(--br-ink-sub); }
+  .case-detail__body :global(.case-pics) { display: grid; gap: 16px 12px; margin: 16px 0 22px; }
+  @media (min-width: 640px) { .case-detail__body :global(.case-pics.is-two) { grid-template-columns: 1fr 1fr; } }
+  .case-detail__body :global(.case-pics figure) { margin: 0; }
+  .case-detail__body :global(.case-pics img) { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; max-height: none; }
+  .case-detail__body :global(.case-pics:not(.is-two) img) { aspect-ratio: 16 / 9; }
+  .case-detail__body :global(.case-pics figcaption) { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--br-ink-sub); }
   .case-detail__body { font-size: 16px; color: var(--ink); max-width: 36em; text-wrap: pretty; word-break: keep-all; }
   /* 본문 사진 — 아주 긴 세로 사진이 한 화면을 넘게 차지하지 않게 */
   .case-detail__body :global(img) { max-height: min(80vh, 760px); width: auto; margin-inline: auto; border-radius: calc(var(--radius) - 4px); }

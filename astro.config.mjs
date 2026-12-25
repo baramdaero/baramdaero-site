@@ -25,7 +25,8 @@ function rehypeLazyImages() {
 export default defineConfig({
   site,
   trailingSlash: 'ignore',
-  integrations: [sitemap()],
+  // /links/ 는 프로필 링크용 화면이라 검색에서 뺀다(noindex) — 사이트맵에도 넣지 않는다
+  integrations: [sitemap({ filter: (page) => new URL(page).pathname !== '/links/' })],
   // rehypeLiteralTilde: '5~5.5cm' 같은 범위가 취소선으로 렌더되는 것을 막는다(원문 md 는 그대로, scripts/rehype-literal-tilde.mjs)
   markdown: { rehypePlugins: [rehypeLazyImages, rehypeLiteralTilde] },
   // 2026-09-30 구조 정리 — 합친 페이지의 옛 주소는 새 자리로 보낸다(외부 링크·검색 결과 보존)

@@ -2,7 +2,7 @@
 // 그림 시공 지도 — 실제 지도(LiveMap)를 못 그리는 브라우저와 자바스크립트 없는 화면에 대신 나온다. 시·구 경계 위에 사진·건수 말풍선을 얹는다. 외부 지도 스크립트·키 없음.
 // 지도 자료는 OpenStreetMap(출처 표시 필수). 화면낭독기·키보드는 지도 옆의 목록으로 같은 일을 한다(svg 는 aria-hidden).
 // 지도 밖의 링크에 data-mapgo="{시·구 이름 또는 단지 주소}" 를 달면 누를 때 지도가 그 자리로 간다(자바스크립트가 없으면 그냥 링크).
-export interface Spot { key: string; name: string; label: string; about: string; n: number; stat: string; last: string; cover: string; href: string; go: string; x: number; y: number; d: string }
+export interface Spot { key: string; name: string; label: string; about: string; n: number; stat: string; last: string; cover: string; face?: string; pos?: [number, number] | null; href: string; go: string; x: number; y: number; d: string }
 interface Props { map: { w: number; h: number; rest: string }; spots: Spot[]; areas: { label: string; box: string; n: number }[] }
 const { map, spots, areas } = Astro.props;
 const step = (n: number) => (n >= 160 ? 5 : n >= 100 ? 4 : n >= 50 ? 3 : n >= 20 ? 2 : 1);
@@ -37,7 +37,7 @@ const [x0, y0, x1, y1] = areas[0].box.split(' ').map(Number);
     </div>
   </div>
   <p class="gm__note">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
-  <script type="application/json" data-spots set:html={JSON.stringify(spots.map(({ d, label, ...p }) => p)).replace(/</g, '\\u003c')} />
+  <script type="application/json" data-spots set:html={JSON.stringify(spots.map(({ d, label, face, pos, ...p }) => p)).replace(/</g, '\\u003c')} />
 </div>
 
 <script>

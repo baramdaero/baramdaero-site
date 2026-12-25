@@ -12,7 +12,7 @@ import { loadSituations } from '../../lib/situations.ts';
 
 // 쇼핑몰 주소가 비면 버튼·링크를 그리지 않는다(죽은 링크 금지)
 const installHref = shopHref(SITE_CONFIG.SHOP_INSTALL_PATH);
-const couponHref = shopHref(SITE_CONFIG.COUPON_PATH);
+const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_PATH);
 const ventHref = shopHref(SITE_CONFIG.SHOP_VENT_PATH);
 
 // 배관 확인 항목 — situations.json(newhome.prewired) 원문. 입주 전·교체 모두에 해당한다
@@ -79,7 +79,7 @@ const breadcrumbJsonLd = {
     {installHref && (
       <Fragment slot="extra">
         <div class="install-buy">
-          <a class="bd-cta bd-cta--ondark" href={installHref}>설치 상품·가격 보기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
+          <a class="bd-cta" href={installHref}>설치 상품·가격 보기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
           {couponHref && <a class="install-buy__coupon" href={couponHref} data-coupon="install">{SITE_CONFIG.COUPON_NOTE_INSTALL} <span aria-hidden="true">→</span></a>}
         </div>
         <p class="install-buy__note">기본 설치비와 부가세가 포함된 가격입니다. 실측은 무료이며, 실측 후 설치가 어려우면 전액 환불합니다.</p>
@@ -213,8 +213,8 @@ const breadcrumbJsonLd = {
 <style>
   /* 맨 위 상품 버튼 — 버튼 옆에 쿠폰 한 줄, 아래에 포함 범위 */
   .install-buy { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-  .install-buy__coupon { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; font-weight: 600; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
-  .install-buy__note { margin-top: 14px; max-width: 560px; font-size: 15px; line-height: 1.7; color: rgba(255, 255, 255, 0.82); word-break: keep-all; }
+  .install-buy__coupon { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--br-teal); text-decoration: underline; text-underline-offset: 4px; }
+  .install-buy__note { margin-top: 14px; max-width: 560px; font-size: 15px; line-height: 1.7; color: var(--br-ink-sub); word-break: keep-all; }
 
   .install-homes { background: var(--br-mist); }
   .install-homes__list { margin-top: var(--head-gap); list-style: none; display: grid; gap: 16px; }
@@ -274,7 +274,6 @@ const breadcrumbJsonLd = {
   /* 유리 카드 호스트 — 투명해야 앰비언트가 비친다 */
   .install-step--base { background: transparent; }
   .install-step--mist { background: transparent; }
-  .install-step--deep { background: var(--br-teal-deep); }
   /* 회색 섹션 위에 기본색 카드 — 단계 경계를 여백이 아니라 면으로 만든다 */
   .install-steps__list { margin-top: var(--head-gap); list-style: none; display: grid; gap: 16px; }
   .install-step__card {

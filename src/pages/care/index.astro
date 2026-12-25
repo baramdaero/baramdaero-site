@@ -15,7 +15,7 @@ import { isImageSlotVisible } from '../../lib/image-slots.ts';
 const pricing = loadPricing();
 // 세척 예약은 세척 상품에서 바로 한다. 주소가 비면 버튼·링크를 그리지 않는다(죽은 링크 금지)
 const cleanHref = shopHref(SITE_CONFIG.SHOP_CLEAN_PATH);
-const couponHref = shopHref(SITE_CONFIG.COUPON_PATH);
+const couponHref = shopHref(SITE_CONFIG.SECRET_COUPON_CLEAN_PATH);
 const { process, processIntro, processSource, symptoms, seasons } = pricing;
 const visibleSymptoms = symptoms.filter((s) => !s.hidden);
 const visibleSeasons = seasons
@@ -96,8 +96,8 @@ if (careFaq.length) {
       <h2 class="br-h br-reveal">기종별 세척 가격</h2>
       <p class="br-body br-reveal">실내기 1대 가격입니다.</p>
       <PriceTable caption="기종별 분해세척 가격" head="기종" rows={SITE_CONFIG.CLEAN_PRICES} />
-      {couponHref && <p class="care-price__coupon br-reveal"><a href={couponHref} data-coupon="care">{SITE_CONFIG.COUPON_NOTE_CLEAN} <span aria-hidden="true">→</span></a></p>}
-      {cleanHref && <p class="care-price__go br-reveal"><a class="bd-cta" href={cleanHref}>날짜 골라 세척 예약하기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a></p>}
+      {couponHref && <p class="care-price__coupon br-reveal"><a href={couponHref} data-coupon="care">{SITE_CONFIG.COUPON_NOTE_CLEAN} <span aria-hidden="true">→</span></a><small>{SITE_CONFIG.SECRET_COUPON_CLEAN_TERMS}</small></p>}
+      {cleanHref && <p class="care-price__go br-reveal"><a class="bd-cta" href={cleanHref}>분해세척 예약<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a></p>}
     </div>
   </section>
 
@@ -137,7 +137,7 @@ if (careFaq.length) {
           </div>
         )}
         {/* 버튼은 하나만 (한 화면 한 동작, 2026-09-23) */}
-        {cleanHref && <p class="care-symptoms__more br-reveal"><a class="br-pill" href={cleanHref}>날짜 골라 세척 예약하기 <span aria-hidden="true">→</span></a></p>}
+        {cleanHref && <p class="care-symptoms__more br-reveal"><a class="br-pill" href={cleanHref}>분해세척 예약 <span aria-hidden="true">→</span></a></p>}
       </div>
     </section>
   )}
@@ -261,6 +261,7 @@ if (careFaq.length) {
   .care-price :global(.br-body) { margin-top: 12px; }
   .care-price__coupon { margin-top: 20px; font-size: 16px; line-height: 1.7; word-break: keep-all; }
   .care-price__coupon a { display: inline-block; padding-block: 8px; color: var(--br-teal); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  .care-price__coupon small { display: block; font-size: 14px; color: var(--br-ink-sub); }
   .care-price__go { margin-top: 16px; }
 
   .care-symptoms { background: transparent; } /* 유리 카드 호스트 */
@@ -303,8 +304,6 @@ if (careFaq.length) {
 
   .care-process__story--base { background: var(--br-base); }
   .care-process__story--mist { background: var(--br-mist); }
-  .care-process__story--deep { background: var(--br-teal-deep); }
-  .care-process__story--deep .care-process__steps h3 { color: #fff; }
   .care-process__visual-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .care-process__visual-grid--single { grid-template-columns: minmax(0, 1fr); }
   .care-process__visual-grid :global(.br-image-slot) { max-width: none; }
