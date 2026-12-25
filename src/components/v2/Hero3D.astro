@@ -604,7 +604,7 @@ const GL_GUIDES = [
     if (!dlg.showModal) return;
     const kind = /Mobi|Android|Whale\/|OPR\/|SamsungBrowser/.test(ua) ? 'other' : /Edg\//.test(ua) ? 'edge' : /Chrome\//.test(ua) ? 'chrome' : 'other';
     $('gl-' + kind).hidden = false;
-    // '오늘 하루 보지 않기' — 손님 기기의 날짜 하나만 적는다(상단 띠 닫기 bd_coupon_closed 와 같은 방식). 저장소가 막혀도 안내는 나온다
+    // '오늘 하루 보지 않기' — 손님 기기의 날짜 하나만 적는다. 저장소가 막혀도 안내는 나온다
     const KEY = 'bd_3dguide_closed', today = () => new Date().toDateString();
     try { if (localStorage.getItem(KEY) === today()) return; } catch (err) {}
     $('glBox').hidden = false;
