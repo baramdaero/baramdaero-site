@@ -291,6 +291,9 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
     ['날짜 변경', 'q.change', order], ['주문한거 쥐소할려는데 버튼이 안보여용', 'q.change', order], ['당일 아침에 일이 생겼는데 에어컨 청소 미루면 돈 내야 해요?', 'q.change', order], ['설치날 비 온다는데 그래도 하시는 거죠?', 'q.weather', order], ['12시가 넘도록 아무도 안 오고 연락도 없네요', 'q.order', order],
     ['카페 25평인데 몇 대 달아야 돼요?', 'install.quote', '/quote/'], ['사무실 이전하는데 쓰던 천장형 떼서 옮겨 달 수 있나요', 'q.remove install.quote', '/quote/'], ['세금계산서', 'q.tax', '/quote/'], ['설치한 지 2주 됐는데 천장에서 물 떨어져요', 'as.leak', '/quote/'], ['에어컨에서 타는 냄새나요', 'q.burn', '/quote/'], ['리모콘 눌러도 안켜저요', 'q.error', '/quote/'], ['보증기간', 'q.as', '/quote/'],
     ['환기 시스템도 달아주세요?', 'q.vent', vent], ['전열교환기 청소', 'q.vent', vent], ['ㅁㄴㅇㄹ', '', 'install.space'],
+    // 평·타입·Way 에 붙은 수는 대수가 아니다. 2~6대 상품에 없는 것(4Way·난방)은 접수로, 세척 날짜는 날짜 변경 페이지로
+    ['거실 18평 안방 6평 얼마예요', 'install.price', item(102)], ['방3 거실1 84타입', 'install.price', item(104)], ['방 3개 중 2개만', 'install.price', item(102)],
+    ['거실은 4way로 하고 방은 1way로 하고 싶어요', 'q.types install.price', '/quote/'], ['난방도 되나요', 'q.heat', '/quote/'], ['단배관으로 하면 얼마 더 내요', 'q.single', buy], ['세척 날짜 바꾸고 싶어요', 'q.change', shopHref('/date-change')],
   ]) {
     const d = ctx.askData({}, raw), s = screen('ask', d);
     assert.equal(d.물음, ids, `'${raw}' 의 답 화면`);
@@ -298,6 +301,10 @@ for (const id of Object.keys(ctx.nodes)) for (const d of states) {
     assert.match(s.say, /\S/, `'${raw}': 빈 답`);
     assert.doesNotMatch(s.say, /undefined|전화 주|전화로|카톡/, `'${raw}' 의 답`);
   }
+  // FAQ 와 같은 사실 — faq.json 의 글을 고치면 챗봇 답도 같이 고친다
+  const pipe = /실외기실이 집 밖 공용부에 있어\s배관이 아주 길어지는 집만/;
+  for (const [raw, fact] of [['추가금', pipe], ['배관길어지면미터당얼마예요', pipe], ['난방도 되나요', /모두 냉방 전용입니다/], ['세척 날짜 바꾸고 싶어요', /방문 3일 전까지\s횟수 제한 없이 무료/],
+    ['세척 추가금 있나요', /천장 높이 4m 이상/], ['타는 냄새 나요', /^먼저 에어컨을 끄고/]]) assert.match(screen('ask', ctx.askData({}, raw)).say, fact, `'${raw}': FAQ 와 다르다`);
   // 이어서 묻는 말은 앞에 말한 대수로 답한다
   assert.ok(screen('ask', ctx.askData(ctx.askData({}, '삼성 4대 얼마예요'), 'LG는요?')).chips.some((c) => c[1] === item(204)), "'LG는요?' → 앞에 말한 4대");
   assert.match(screen('ask', ctx.askData({}, '벽걸이 3대 청소 얼마예요')).say, new RegExp(`3대면 ${won(3 * SITE_CONFIG.CLEAN_PRICES.find((c) => c.label === '벽걸이').price)}입니다\\.`), '세척 대수를 말하면 합계');
