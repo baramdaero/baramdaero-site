@@ -89,22 +89,20 @@ export const SITE_CONFIG = {
   SECRET_COUPON_CLEAN_CTA: '세척 절차 보고 쿠폰 받기',
   SECRET_COUPON_CLEAN_TEXT: '세척 10%',
   SECRET_COUPON_CLEAN_TERMS: '2대부터 · 최대 10만 원',
-  // 에어컨 가이드 배너의 쿠폰팩 합계 — 3~6대 설치 쿠폰 넷과 세척 쿠폰 최대 금액을 더한 값
-  SECRET_COUPON_TOTAL: '180만 원',
+  // 에어컨 가이드 배너의 쿠폰팩 합계 — 맨 위 띠와 같은 셈: 설치 최고(6대 이상) + 세척 10% 최대 + 설치 후 리뷰 세척 50% 최대
+  SECRET_COUPON_TOTAL: '최대 70만 원',
   // 쇼핑몰 질문 게시판 경로(아임웹 메뉴 코드) — /faq/ 맨 아래 '질문 게시판' 보조 링크가 간다. 빈 값이면 그 링크가 빠진다.
   // 로그인한 회원만 읽고 쓰는 게시판이고 페이지는 메뉴에서 숨기고 검색엔진에 막아 뒀다. 설정·예시 글·점검 메모는 docs/shop-question-board.md.
   // 접수 창구(/quote/)가 아니라 공개 질문 게시판이다(DESIGN.md §6 예외).
   SHOP_BOARD_PATH: '/34',
-  // 쿠폰 받는 쇼핑몰 페이지 경로 — 모든 페이지 맨 위(헤더 위) 혜택 띠(src/components/CouponBar.astro)의 모든 슬라이드가 간다. 빈 값이면 띠가 안 나온다(죽은 링크 금지).
-  // 닫으면 그 브라우저에서는 다시 안 나온다. 슬라이드 문구를 바꾸면 닫았던 사람에게도 새로 나온다(닫은 문구를 기억한다).
+  // 쿠폰 받는 쇼핑몰 페이지 경로 — 맨 위 띠의 첫 줄(src/components/CouponBar.astro)과 오른쪽 아래 티켓(CouponTicket.astro), 에어컨 가이드가 간다. 빈 값이면 띠의 첫 줄과 티켓이 안 나온다(죽은 링크 금지).
   COUPON_PATH: '/couponpack',
-  // 혜택 띠 슬라이드 — 순서대로 약 6초마다 넘어간다. label 은 작은 윗줄, text 는 굵은 한 줄.
-  // text 의 {amount} 자리에 amount 가 강조색(teal)·굵게 들어간다. icon 은 CouponBar.astro 의 ICONS 이름(koboyo 의 Lucide 선 아이콘), badge 는 왼쪽 쿠폰 그림에 크게 들어가는 혜택(PC 만). 둘 다 빈 값이면 그림 없이.
-  // 클릭은 GA 에 coupon_click(cta_location = topbar-번호)으로 남는다.
+  // 맨 위 한 줄 띠 — 순서대로 4초마다 위로 넘어간다. text 의 {amount} 자리에 amount 가 강조색(teal)·굵게 들어가고, to 는 갈 곳(이 파일의 쿠폰 경로 이름)이다.
+  // 첫 줄의 badge 는 오른쪽 아래 티켓에 적는 금액 — amount 와 같은 숫자여야 한다(npm run test:chat 이 본다).
+  // 클릭은 GA 에 coupon_click 으로 남는다(cta_location = topbar-번호, 티켓은 ticket).
   COUPON_SLIDES: [
-    { label: '회원가입 혜택', text: '1초 회원가입하고 {amount} 혜택 받기', amount: '최대 70만 원', icon: 'gift', badge: '70만 원' },
-    { label: '에어컨 분해세척', text: '절차 보고 {amount} 쿠폰 받기', amount: '세척 10%', icon: 'ticket-percent', badge: '세척 10%' },
-    { label: '설치 고객 혜택 · 최대 10만 원 · 받은 날부터 1년', text: '설치하면 {amount} 쿠폰', amount: '세척 50%', icon: 'ticket-percent', badge: '세척 50%' },
+    { text: '1초 회원가입 {amount} 혜택', amount: '최대 70만 원', badge: '70만 원', to: 'COUPON_PATH' },
+    { text: '에어컨 분해세척 {amount} 시크릿 쿠폰', amount: '10%', to: 'SECRET_COUPON_CLEAN_PATH' },
   ],
 
   // 시크릿 쿠폰 안내 한 줄씩 — 설치 페이지 버튼 아래(SECRET_COUPON_PATH), 세척 페이지 가격표 아래(SECRET_COUPON_CLEAN_PATH)로 간다(2026-12-23 쿠폰 기준).

@@ -1,0 +1,108 @@
+---
+// 오른쪽 아래, 챗봇 단추 위 — '맨 위로'(내린 만큼 둘레가 채워진다)와 쿠폰 티켓. 400px 넘게 내렸을 때만 나온다. Base.astro 에서 한 번만 그린다.
+// 티켓 글자는 맨 위 띠 첫 줄(config COUPON_SLIDES)의 badge, 가는 곳은 같은 COUPON_PATH — 비면 나오지 않는다. 누른 횟수는 data-coupon="ticket"(검사 npm run test:conv).
+// 입력 칸 옆 단추를 덮는 화면에는 두지 않는다 — /quote/(칸과 접수하기가 화면 폭을 다 쓴다), /cases/(달력 '다음 달', 찾기 칸의 건물 종류). 사례 상세에는 나온다.
+import { SITE_CONFIG, shopHref } from '../config.js';
+
+const { amount, badge } = SITE_CONFIG.COUPON_SLIDES[0];
+const href = !/^\/(quote|cases)\/?$/.test(Astro.url.pathname) && shopHref(SITE_CONFIG.COUPON_PATH);
+---
+{href && (
+  <div class="bd-quick">
+    <button type="button" class="bd-quick__up" aria-label="맨 위로">
+      <svg class="bd-quick__ring" width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="23" stroke="currentColor" stroke-width="2" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" /></svg>
+      <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <a class="bd-quick__ticket" href={href} data-coupon="ticket" aria-label={`${amount} 쿠폰 받기`}><span aria-hidden="true">{badge}</span></a>
+  </div>
+  <script is:inline>
+    (function () {
+      var quick = document.currentScript.previousElementSibling, ring = quick.querySelector('circle'), wait = 0;
+      function draw() {
+        wait = 0;
+        var max = document.documentElement.scrollHeight - innerHeight;
+        quick.classList.toggle('is-on', scrollY > 400);
+        ring.setAttribute('stroke-dashoffset', max > 0 ? Math.max(0, 100 - scrollY / max * 100) : 100);
+      }
+      addEventListener('scroll', function () { wait = wait || requestAnimationFrame(draw); }, { passive: true });
+      draw(); // 새로고침·뒤로 가기로 중간에서 열렸을 때
+      quick.querySelector('button').addEventListener('click', function (e) {
+        scrollTo({ top: 0 }); // 부드럽게 갈지는 global.css 의 scroll-behavior(모션 줄이기면 바로)
+        // 키보드로 눌렀으면 초점도 위로 — 단추가 사라지며 초점이 쪽 끝에 남지 않게
+        var top = !e.detail && document.querySelector('.bd-header a');
+        if (top) top.focus({ preventScroll: true });
+      });
+    })();
+  </script>
+)}
+
+<style>
+  /* 가운데가 챗봇 단추(오른쪽 20px · 폭 56px)와 한 줄에 선다 */
+  .bd-quick {
+    position: fixed;
+    right: 14px;
+    bottom: 88px;
+    z-index: 58; /* 챗봇 말풍선(59)·단추와 창(60) 아래 */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 68px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--dur-color) ease, visibility var(--dur-color);
+  }
+  .bd-quick.is-on { opacity: 1; visibility: visible; }
+  .bd-quick__up {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--br-ink);
+    box-shadow: var(--lift-m);
+    cursor: pointer;
+  }
+  .bd-quick__ring { position: absolute; inset: 0; color: var(--br-teal); transform: rotate(-90deg); }
+  /* 티켓 — 양옆 반달 홈(mask). 홈에 잘리지 않게 그림자는 바깥에서 drop-shadow 로(--lift-m 은 box-shadow 라 못 쓴다) */
+  .bd-quick__ticket {
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 44px;
+    text-decoration: none;
+    filter: drop-shadow(0 1px 1px rgb(8 47 62 / 0.18)) drop-shadow(0 5px 9px rgb(8 47 62 / 0.22));
+    transition: transform var(--dur-color) ease;
+  }
+  .bd-quick__ticket span {
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 36px;
+    border-radius: 4px;
+    background: var(--br-teal);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    transform: rotate(4deg);
+    -webkit-mask: radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .bd-quick__ticket:hover { transform: translateY(-2px); }
+  }
+  .bd-quick :focus-visible { outline: 2px solid var(--br-teal); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+
+  /* 챗봇 — 창이 열렸거나, 상품 카드를 덮지 않으려고 비켰거나(.is-aside), '불러오는 중' 안내가 같은 자리에 있으면 같이 비킨다. 티켓이 나와 있으면 안내 말풍선은 그 위로 올라가고, 말풍선이 떠 있는 동안 '맨 위로'는 자리를 내준다 */
+  :global(body:has(.chat.is-open, .chat.is-aside, .chat__unavailable:not([hidden])) .bd-quick) { visibility: hidden; }
+  :global(.chat__teaser) { transition: bottom var(--dur-ui) ease; }
+  :global(body:has(.bd-quick.is-on) .chat__teaser) { bottom: 146px; }
+  :global(body:has(.chat__teaser.is-on) .bd-quick__up) { visibility: hidden; }
+</style>

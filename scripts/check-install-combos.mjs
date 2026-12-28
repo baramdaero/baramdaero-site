@@ -125,11 +125,11 @@ const CLEAN_CTA = '세척 절차 보고 쿠폰 받기';
 if (SITE_CONFIG.SECRET_COUPON_CLEAN_CTA !== CLEAN_CTA) fails.push(`SECRET_COUPON_CLEAN_CTA '${SITE_CONFIG.SECRET_COUPON_CLEAN_CTA}' (기대 '${CLEAN_CTA}')`);
 if (chatSrc().includes(CLEAN_CTA)) fails.push('Chatbot.astro: 세척 쿠폰 단추 이름은 config SECRET_COUPON_CLEAN_CTA 에서만 읽는다');
 assert.deepEqual([SITE_CONFIG.SECRET_COUPON_PATH, SITE_CONFIG.SECRET_COUPON_CLEAN_PATH, SITE_CONFIG.COUPON_PATH], ['/secretcoupon#guide', '/secretcoupon#clean-guide', '/couponpack'], '쿠폰 주소 셋');
-// 쿠폰 금액 — 대수별 값에서 나오는 숫자라 한쪽만 고치면 여기서 걸린다. 시크릿 쿠폰팩 합계 = 3~6대 넷 + 세척 최대 금액, 띠의 최대 금액 = 설치 최고 + 세척 10% + 설치 고객 세척 50%(각 최대 10만 원)
+// 쿠폰 금액 — 대수별 값에서 나오는 숫자라 한쪽만 고치면 여기서 걸린다. 띠와 가이드 배너의 최대 금액 = 설치 최고 + 세척 10% + 설치 고객 세척 50%(각 최대 10만 원)
 {
   const man = (t) => Number(/(\d+)만 원/.exec(t ?? '')?.[1]), A = SITE_CONFIG.SECRET_COUPON_AMOUNTS, clean = man(SITE_CONFIG.SECRET_COUPON_CLEAN_TERMS);
   assert.deepEqual(Object.values(A).map(man), [25, 35, 40, 45, 50], '설치 대수별 시크릿 쿠폰(2~6대, 만 원) — 쇼핑몰과 같은 값');
-  assert.equal(man(SITE_CONFIG.SECRET_COUPON_TOTAL), man(A[3]) + man(A[4]) + man(A[5]) + man(A[6]) + clean, 'SECRET_COUPON_TOTAL 은 3~6대 쿠폰과 세척 쿠폰의 합');
+  assert.equal(SITE_CONFIG.SECRET_COUPON_TOTAL, `최대 ${man(A[6]) + clean + 10}만 원`, 'SECRET_COUPON_TOTAL 은 띠와 같은 합계 금액');
   for (const key of ['SECRET_COUPON_TEXT', 'COUPON_NOTE_INSTALL']) assert.ok(SITE_CONFIG[key].includes(`최대 ${A[6]}`), `${key}: 설치 쿠폰 최고액 ${A[6]}`);
   const [join] = SITE_CONFIG.COUPON_SLIDES;
   assert.deepEqual([man(join.amount), man(join.badge)], [man(A[6]) + clean + 10, man(A[6]) + clean + 10], '띠 첫 슬라이드의 합계 금액');
@@ -745,7 +745,7 @@ if (process.argv.includes('--dist')) {
   }
   if (inline.length) fails.push(`dist HTML ${inline.length}개의 인라인 <script>에 정규식 '(?<' (예: ${inline.slice(0, 3).join(', ')}) — iOS 16.4 전 사파리에서 그 스크립트가 멈춘다`);
   // 시크릿 쿠폰 링크는 아래 화면마다 정해진 문구로 한 번씩 표시한다. 가이드 5·6편에는 금액을 쓰지 않는다.
-  const cleanCoupon = shopHref(SITE_CONFIG.SECRET_COUPON_CLEAN_PATH);
+  const cleanCoupon = shopHref(SITE_CONFIG.SECRET_COUPON_CLEAN_PATH), topbar = SITE_CONFIG.COUPON_SLIDES.map((s) => shopHref(SITE_CONFIG[s.to]));
   const spots = [
     [/^cases\/index\.html$/, coupon, SECRET_CTA],
     [/^install\/index\.html$/, coupon, SITE_CONFIG.COUPON_NOTE_INSTALL],
@@ -756,7 +756,10 @@ if (process.argv.includes('--dist')) {
   for (const f of readdirSync(dist, { recursive: true }).filter((f) => f.endsWith('.html'))) {
     const where = f.split(sep).join('/'), html = readFileSync(new URL(where.split('/').map(encodeURIComponent).join('/'), dist), 'utf8');
     if (html.includes('<title>Redirecting to:')) continue;
-    const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]*\/secretcoupon[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]   // 꼬리표(?utm_…)는 떼고 본다
+    // 맨 위 띠는 모든 화면에 같은 두 줄(3D 뷰어만 띠가 없다) — 주소와 순서가 config 그대로인지 여기서 보고, 아래 자리별 검사에서는 뺀다
+    const bar = [...html.matchAll(/<a\b[^>]*\bdata-coupon="topbar-[^>]*>/g)].map(([a]) => /\bhref="([^"]*)"/.exec(a)?.[1]);
+    if (!where.startsWith('3d/') && bar.join() !== topbar.join()) fails.push(`dist/${where}: 맨 위 띠 링크 '${bar.join("', '")}' (기대 '${topbar.join("', '")}')`);
+    const links = [...html.matchAll(/<a\b[^>]*\bhref="([^"]*\/secretcoupon[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].filter(([a]) => !a.includes('data-coupon="topbar-'))   // 꼬리표(?utm_…)는 떼고 본다
       .map(([, href, body]) => `${href.replace(/^([^?#]*)\?[^#]*/, '$1')} ${body.replace(/<[^>]+>/g, ' ').replace('→', '').replace(/\s+/g, ' ').trim()}`);
     const spot = spots.find(([re]) => re.test(where));
     const want = spot ? `${spot[1]} ${spot[2]}` : `${coupon} ${SECRET_CTA}`;

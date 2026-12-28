@@ -427,7 +427,7 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
       /* 위로 4px 덧단 — 열리며 아래로 넘는 동안(최대 4.5px) 헤더와 목록 사이로 뒤 페이지가 비치지 않게 */
       box-shadow: 0 -4px 0 var(--br-base), var(--glass-shadow);
       /* 화면 높이가 낮으면(가로 모드·확대) 목록 안에서 스크롤 — sticky 헤더에 붙어 페이지 스크롤로는 못 내린다 */
-      max-height: calc(100dvh - 56px);
+      max-height: calc(100dvh - 56px - var(--coupon-h, 0px));
       overflow-y: auto;
       overscroll-behavior: contain;
       opacity: 0;

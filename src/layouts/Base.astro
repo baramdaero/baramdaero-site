@@ -4,6 +4,7 @@ import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import Chatbot from '../components/Chatbot.astro';
 import CouponBar from '../components/CouponBar.astro';
+import CouponTicket from '../components/CouponTicket.astro';
 import { SITE_CONFIG } from '../config.js';
 import '../styles/global.css';
 
@@ -90,7 +91,7 @@ const extraJsonLd = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
             var href = el.getAttribute('href') || '';
             var name = href.indexOf('tel:') === 0
               ? (phone && href.replace(/\D/g, '') === phone ? 'phone_click' : '')
-              : el.hasAttribute('data-coupon') ? 'coupon_click' : ''; // 쿠폰 받기 — 위치는 data-coupon 값(맨 위 띠 = topbar)
+              : el.hasAttribute('data-coupon') ? 'coupon_click' : ''; // 쿠폰 받기 — 위치는 data-coupon 값(맨 위 띠 = topbar-번호, 오른쪽 아래 티켓 = ticket)
             if (name) gtag('event', name, { cta_location: el.getAttribute('data-coupon') || (el.closest('[data-chat-root]') ? 'chatbot' : 'page'), transport_type: 'beacon' });
           }, true);
         }
@@ -170,6 +171,7 @@ const extraJsonLd = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       <slot />
     </main>
     <SiteFooter />
+    <CouponTicket />
     <Chatbot />
     <script>
       // 공용 모션 v2 — 리빌·카운트업 (no-JS 시 콘텐츠 전부 노출)
