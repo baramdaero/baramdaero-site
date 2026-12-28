@@ -7,6 +7,8 @@
 //   node scripts/check-content.mjs --root <폴더>  저장소 루트 대신 다른 폴더(같은 구조)를 검사
 //   node scripts/check-content.mjs --selfcheck  임시 폴더에 일부러 깬 사례를 만들어 실패하는지 확인
 //
+// 저장소에 없는 사진은 사진 창고(photos.baramdaero.com)에 있는지 물어본다.
+//
 // 실패(exit 1): cover·photos·본문 사진 경로/파일, cover≠photos[0], 대표 사진이 본문에 또 나옴,
 //   apt 가 case-log.json slug 에 없음, 단지 페이지에 다른 단지 사례가 붙음·자기 단지 사례가 빠짐.
 // 경고(exit 0): 바이트가 같은 사진이 다른 사례에 있음 — 어느 쪽이 맞는지는 원본 사진이 있어야 정한다.
@@ -50,12 +52,15 @@ export function photoLinks(html) {
   return [...html.slice(start, end).matchAll(/href="\/cases\/([^"/]+)\/"/g)].map((x) => dec(x[1]).toLowerCase());
 }
 
-export function check(root, { dist = 'auto' } = {}) {
+/** remote: 저장소에 없고 창고에 있는 사진 { 경로 → md5 } */
+export function check(root, { dist = 'auto', remote = new Map() } = {}) {
   const fails = [], warns = [];
   const notes = [];
   const casesDir = path.join(root, 'src/content/cases');
   const slugs = new Set(JSON.parse(readFileSync(path.join(root, 'src/content/site/case-log.json'), 'utf8')).records.map((r) => r.slug).filter(Boolean));
   const publicFile = (p) => path.join(root, 'public', p);
+  const missing = new Set();
+  const has = (p) => existsSync(publicFile(p)) || remote.has(p) || (missing.add(p), false);
   const cases = new Map();   // 소문자 id → { id, c }
   let photoCount = 0, aptCount = 0, sampleCount = 0;
   const byHash = new Map();
@@ -69,18 +74,18 @@ export function check(root, { dist = 'auto' } = {}) {
     const bad = (msg) => fails.push(`${id}: ${msg}`);
 
     if (!c.cover) bad('cover 가 없다');
-    else if (!existsSync(publicFile(c.cover))) bad(`cover 파일이 없다 ${c.cover}`);
+    else if (!has(c.cover)) bad(`cover 파일이 없다 ${c.cover}`);
     if (!c.photos.length) bad('photos 가 비어 있다');
     else if (c.cover && c.cover !== c.photos[0]) bad(`cover 가 photos[0] 와 다르다 (${c.cover} ≠ ${c.photos[0]})`);
     for (const p of c.photos) {
       photoCount++;
-      if (!existsSync(publicFile(p))) { bad(`사진 파일이 없다 ${p}`); continue; }
-      const h = createHash('sha1').update(readFileSync(publicFile(p))).digest('hex');
+      if (!has(p)) { bad(`사진 파일이 없다 ${p}`); continue; }
+      const h = existsSync(publicFile(p)) ? createHash('md5').update(readFileSync(publicFile(p))).digest('hex') : remote.get(p);
       (byHash.get(h) ?? byHash.set(h, []).get(h)).push({ id, p });
     }
     for (const p of c.images) {
       if (!c.photos.includes(p)) bad(`본문 사진이 photos 에 없다 ${p}`);
-      else if (!existsSync(publicFile(p))) bad(`본문 사진 파일이 없다 ${p}`);
+      else if (!has(p)) bad(`본문 사진 파일이 없다 ${p}`);
     }
     if (c.cover && c.images.includes(c.cover)) bad(`대표 사진이 본문에 또 나온다 ${c.cover}`);
     if (c.apt) {
@@ -127,7 +132,23 @@ export function check(root, { dist = 'auto' } = {}) {
       }
     }
   }
-  return { fails, warns, notes, stats: { cases: cases.size, samples: sampleCount, photos: photoCount, apts: aptCount, distChecked } };
+  return { fails, warns, notes, missing: [...missing], stats: { cases: cases.size, samples: sampleCount, photos: photoCount, apts: aptCount, distChecked } };
+}
+
+/** 창고에 있는 사진만 { 경로 → md5 } 로 돌려준다. 404 는 없는 사진, 그 밖의 응답은 다시 묻고 끝내 안 되면 멈춘다 */
+export async function storePhotos(paths, get = fetch) {
+  const out = new Map(), queue = paths.filter((p) => p.startsWith('/media/cases/'));
+  const ask = async (p) => {
+    for (let i = 0; i < 4; i++) {
+      const r = await get('https://photos.baramdaero.com' + encodeURI(p), { method: 'HEAD', signal: AbortSignal.timeout(15000) }).catch(() => null);
+      if (r?.ok) return out.set(p, (r.headers.get('etag') ?? p).replace(/^W\/|"/g, ''));
+      if (r?.status === 404) return;
+      await new Promise((ok) => setTimeout(ok, 500 * 2 ** i));
+    }
+    throw new Error(`사진 창고가 답하지 않는다: ${p}`);
+  };
+  await Promise.all(Array.from({ length: 32 }, async () => { while (queue.length) await ask(queue.pop()); }));
+  return out;
 }
 
 /** 임시 폴더에 작은 저장소 구조를 만든다 */
@@ -147,7 +168,7 @@ function fixture() {
   return { root, w, md, page, rm: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-function selfcheck() {
+async function selfcheck() {
   const fx = fixture();
   const A = '2026-01-01-A-설치', B = '2026-01-02-B-설치';
   const run = () => check(fx.root, { dist: 'force' });
@@ -166,6 +187,11 @@ function selfcheck() {
     fx.w('dist/cases/apt/a-dong/index.html', fx.page(A, B)); expectFail('다른 단지 사례 붙음', /다른 단지 사례가 붙었다 2026-01-02-B-설치/);
     fx.w('dist/cases/apt/a-dong/index.html', fx.page(A)); assert.deepEqual(run().fails, [], '되돌리면 다시 통과');
     rmSync(path.join(fx.root, `public/media/cases/${A}/02.webp`)); expectFail('사진 파일 없음', /사진 파일이 없다/);
+    const gone = `/media/cases/${A}/02.webp`; assert.deepEqual(run().missing, [gone]);
+    const md5 = createHash('md5').update(`${B}-02`).digest('hex');
+    const inStore = check(fx.root, { dist: 'force', remote: await storePhotos([gone], async () => ({ ok: true, headers: new Headers({ etag: `W/"${md5}"` }) })) });
+    assert.deepEqual(inStore.fails, [], '창고에 있으면 통과'); assert.equal(inStore.warns.length, 1, '창고 사진도 같은 사진이면 경고');
+    assert.equal((await storePhotos([gone], async () => ({ ok: false, status: 404 }))).size, 0, '창고에도 없으면 실패로 남는다');
     fx.w(`public/media/cases/${A}/02.webp`, `${A}-02`);
     put(orig.replace('cover: /media/cases/' + A + '/01.webp', 'cover: /media/cases/' + A + '/02.webp')); expectFail('cover≠photos[0]', /photos\[0\] 와 다르다/);
     put(orig.replace('02.webp)', '09.webp)')); expectFail('본문 사진이 photos 밖', /본문 사진이 photos 에 없다/);
@@ -175,17 +201,23 @@ function selfcheck() {
     fx.w(`public/media/cases/${B}/02.webp`, `${B}-02`);
     rmSync(path.join(fx.root, 'dist'), { recursive: true }); expectFail('dist 없음(--dist)', /dist\/cases\/apt 가 없다/);
     assert.ok(check(fx.root).notes.length === 1 && check(fx.root).fails.length === 0, 'dist 가 없으면 자동 모드는 건너뛴다');
-    console.log('check-content selfcheck: 13/13 passed');
+    console.log('check-content selfcheck: 17/17 passed');
   } finally { fx.rm(); }
 }
 
 const args = process.argv.slice(2);
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (args.includes('--selfcheck')) selfcheck();
+  if (args.includes('--selfcheck')) await selfcheck();
   else {
     const ri = args.indexOf('--root');
     const root = ri >= 0 ? path.resolve(args[ri + 1]) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-    const r = check(root, { dist: args.includes('--no-dist') ? 'off' : args.includes('--dist') ? 'force' : 'auto' });
+    const dist = args.includes('--no-dist') ? 'off' : args.includes('--dist') ? 'force' : 'auto';
+    let r = check(root, { dist });
+    if (r.missing.length) {
+      const remote = await storePhotos(r.missing);
+      r = check(root, { dist, remote });
+      r.notes.push(`저장소에 없는 사진 ${remote.size + r.missing.length}장 중 ${remote.size}장은 사진 창고에 있다`);
+    }
     for (const n of r.notes) console.log(`참고: ${n}`);
     for (const w of r.warns) console.log(`경고: ${w}`);
     if (r.fails.length) {

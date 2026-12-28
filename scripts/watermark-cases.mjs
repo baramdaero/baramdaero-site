@@ -53,7 +53,7 @@ export async function watermark(input) {
 }
 
 async function files(folders) {
-  const dirs = folders.length ? folders : (await readdir(DIR)).filter((d) => !d.startsWith('.'));
+  const dirs = folders.length ? folders : (await readdir(DIR).catch(() => [])).filter((d) => !d.startsWith('.'));
   const out = [];
   for (const d of dirs) {
     const p = path.join(DIR, d);
