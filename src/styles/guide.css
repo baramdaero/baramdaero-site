@@ -45,6 +45,10 @@
 .air-guide article p+p{margin-top:16px}
 .air-guide article section{border-top:1px solid var(--br-mist);margin-top:48px;padding-top:48px}
 .air-guide figure{margin:28px 0}
+.air-guide .pipe-map{max-width:540px;margin-inline:auto}
+@media(min-width:600px){
+.air-guide .pipe-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.air-guide .pipe-pair.rail{grid-template-columns:16fr 9fr}}
 .air-guide figure img, .air-guide .banner{border-radius:15px}
 .air-guide figcaption{font-size:14px;color:var(--br-ink-sub);margin:9px 0;text-align:center}
 .air-guide .notice{display:block;padding:18px 22px;background:#e8f6f9;color:var(--br-teal);font-weight:700;border-radius:12px;margin:22px 0}
@@ -86,7 +90,7 @@
 .air-guide.story .jump{flex-wrap:wrap}
 .air-guide .hero svg{width:76%}}
 .air-guide .card[data-cat="제품 선택"] img{object-position:center top}
-.air-guide .card:is([data-cat="천장 공사"],[data-cat="설치 준비"]) img{aspect-ratio:1}
+.air-guide .card:is([data-cat="천장 공사"],[data-cat="설치 준비"]) img, .air-guide .card img[src="/media/guide/pipe-cover.webp"]{aspect-ratio:1}
 .air-guide .card{display:flex;flex-direction:column}
 .air-guide .card[hidden]{display:none}
 .air-guide .copy{display:flex;flex-direction:column;flex:1;width:100%}
