@@ -750,7 +750,7 @@ if (process.argv.includes('--dist')) {
     [/^cases\/index\.html$/, coupon, SECRET_CTA],
     [/^install\/index\.html$/, coupon, SITE_CONFIG.COUPON_NOTE_INSTALL],
     [/^care\/index\.html$/, cleanCoupon, SITE_CONFIG.COUPON_NOTE_CLEAN],
-    [/^blog\/system-aircon-(?:jamsil-els-ceiling|occupied-home|piping)\/index\.html$/, coupon, '바람대로 콘텐츠를 보고 오신 분들을 위한 시크릿 쿠폰팩 쿠폰 받기'],
+    [/^blog\/system-aircon-(?:ceiling|occupied-home|piping)\/index\.html$/, coupon, '바람대로 콘텐츠를 보고 오신 분들을 위한 시크릿 쿠폰팩 쿠폰 받기'],
     [/^blog\/[^/]+\/index\.html$/, coupon, `바람대로 콘텐츠를 보고 오신 분들을 위한 ${SITE_CONFIG.SECRET_COUPON_TOTAL} 쿠폰팩 쿠폰 받기`],
   ];
   for (const f of readdirSync(dist, { recursive: true }).filter((f) => f.endsWith('.html'))) {

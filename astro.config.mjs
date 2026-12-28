@@ -32,6 +32,7 @@ export default defineConfig({
   // 2026-09-30 구조 정리 — 합친 페이지의 옛 주소는 새 자리로 보낸다(외부 링크·검색 결과 보존)
   redirects: {
     '/story': '/',
+    '/blog/system-aircon-jamsil-els-ceiling': '/blog/system-aircon-ceiling/',
     '/situation/newhome': '/install/',
     // 2026-12-23 송파 전용 지도 화면을 뺐다 — 지역은 모두 시공사례 첫 화면 지도에서 본다
     '/cases/map/서울-송파': '/cases/?r=서울 송파',
