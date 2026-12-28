@@ -42,7 +42,7 @@ guide: {"key": "info-replace-07", "label": "교체", "subtitle": "기존 배관�
 <section id="s4">
 <img alt="2026년 12월 21일 기준 바람대로 누적 시공 약 29,800대" class="banner" decoding="async" height="610" loading="lazy" src="/media/guide/replace-total.webp" width="1120"/>
 <p><b>약 29,800대의 시공 경험을 쌓아온 바람대로.</b></p>
-<p>기존 배관을 활용할 때도, 새로 시공할 때도 집마다 다른 천장 구조와 실외기 위치에 맞춰 꼼꼼하게 시공합니다.</p>
+<p>기존 배관을 활용할 때도, 새로 시공할 때도 집마다 다른 천장 구조와 실외기 위치에 맞춰 배관 경로를 정하고 연결부를 마감합니다.</p>
 <p><b>송도와 위례 두 집의 거실부터 실외기실까지, 실제 마감을 사진으로 확인해 보세요.</b></p>
 <a href="/cases/2026-04-16-송도더샵하버뷰-설치/?utm_source=baramdaero_guide&amp;utm_content=info-replace-07"><img alt="송도 더샵 하버뷰 시공 사진 더 보기" class="banner" decoding="async" height="196" loading="lazy" src="/media/guide/replace-songdo.webp" width="1120"/></a><a href="/cases/2026-02-23-위례신도시송파푸르지오-설치/?utm_source=baramdaero_guide&amp;utm_content=info-replace-07"><img alt="위례신도시 송파푸르지오 시공 사진 더 보기" class="banner" decoding="async" height="196" loading="lazy" src="/media/guide/replace-wirye.webp" width="1120"/></a>
 
