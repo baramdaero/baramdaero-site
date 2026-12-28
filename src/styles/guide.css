@@ -90,7 +90,7 @@
 .air-guide.story .jump{flex-wrap:wrap}
 .air-guide .hero svg{width:76%}}
 .air-guide .card[data-cat="제품 선택"] img{object-position:center top}
-.air-guide .card:is([data-cat="천장 공사"],[data-cat="설치 준비"]) img, .air-guide .card img[src="/media/guide/pipe-cover.webp"]{aspect-ratio:1}
+.air-guide .card:is([data-cat="천장 공사"],[data-cat="설치 준비"],[data-cat="교체"]) img, .air-guide .card img[src="/media/guide/pipe-cover.webp"]{aspect-ratio:1}
 .air-guide .card{display:flex;flex-direction:column}
 .air-guide .card[hidden]{display:none}
 .air-guide .copy{display:flex;flex-direction:column;flex:1;width:100%}
