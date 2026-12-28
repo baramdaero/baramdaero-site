@@ -32,15 +32,12 @@ const TEASER = [
     aria-expanded="false"
     aria-label="상품 찾기 열기"
   >
-    <span class="chat__fab-ico" aria-hidden="true">
-      <svg class="chat__fab-icon chat__fab-icon--bubble" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.3 0-2.6-.3-3.7-.8L4 21l1.4-4.5A8.5 8.5 0 1 1 21 12Z" />
-      </svg>
-      <svg class="chat__fab-icon chat__fab-icon--close" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-        <path d="M6 6l12 12M18 6L6 18" />
-      </svg>
-    </span>
-    <span class="chat__fab-label">상품 찾기</span>
+    <svg class="chat__fab-icon chat__fab-icon--bubble" aria-hidden="true" width="28" height="28" viewBox="0.5 0.25 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.3 0-2.6-.3-3.7-.8L4 21l1.4-4.5A8.5 8.5 0 1 1 21 12Z" />
+    </svg>
+    <svg class="chat__fab-icon chat__fab-icon--close" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
   </button>
   <div class="chat__teaser" data-chat-teaser hidden>
     {TEASER.map((t) => (
@@ -1582,24 +1579,21 @@ const TEASER = [
   [data-chat-tree]:disabled, [data-chat-fab]:disabled { cursor: not-allowed; }
 
   /* ---------- 런처 ---------- */
-  /* 런처 — 아이콘+「상품 찾기」 스쿼클 필 (2026-09-04).
-     Specular 림: React Bits SpecularButton(WebGL) 을 CSS conic 링 + JS 각도 보간으로 이식.
-     --sb-angle(빛 방향)·--sb-bright(포인터 근접도) 를 스크립트가 갱신, hover 기기 전용. */
+  /* 런처 — 글자 없는 56px 사각 버튼에 색을 채운 말풍선(2026-12-28 작업 지시). 이름은 aria-label 이 읽어 준다 */
   .chat__fab {
     position: fixed;
     right: 20px;
     bottom: 20px;
     z-index: 60;
+    width: 56px;
     height: 56px;
-    padding: 0 18px 0 15px;
-    border-radius: 18px; /* 원형 → 스쿼클 (SpecularButton 기본 radius) */
+    padding: 0;
+    border-radius: 18px;
     border: 0;
     background: rgb(255 255 255 / 0.95);
     color: var(--br-teal);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center; /* 좁은 화면 원형(패딩 0)에서 아이콘이 왼쪽에 붙던 것 */
-    gap: 8px;
+    display: grid;
+    place-items: center; /* 말풍선과 X 를 같은 칸 가운데에 겹친다 */
     box-shadow: var(--lift-m);
     transition: background-color var(--dur-color) ease, transform var(--dur-spring) var(--ease-spring), opacity var(--dur-color) ease, visibility var(--dur-color);
   }
@@ -1608,17 +1602,8 @@ const TEASER = [
     .chat__fab:hover { background: #fff; transform: translateY(-2px); } /* .bd-cta 와 같은 떠오름 — 빛 테두리(specular)는 뺐다(2026-10-02 '밤티') */
     .chat__fab:hover:active { transform: none; }   /* 누르는 동안은 내려앉는다 — 눌림(scale)은 press.ts */
   }
-  .chat__fab-label { font-size: 15px; font-weight: 700; letter-spacing: 0.01em; }
   /* 포커스: 흰 링 + teal 바깥 링 — 밝은 구간과 푸터 위에서 모두 보이게(teal 단색 링은 1.65:1) */
   .chat__fab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--br-teal); }
-  /* 좁은 화면: 라벨을 빼고 원형 56px. 91px 폭이 본문 글자를 덮었다(44x44 하한은 그대로 만족) */
-  @media (max-width: 640px) {
-    .chat__fab-label { display: none; }
-    .chat__fab { width: 56px; height: 56px; padding: 0; } /* 모서리는 데스크톱과 같은 18px 스쿼클 — 동그라미 버튼 정리(2026-10-02) */
-  }
-  .chat.is-open .chat__fab-label { display: none; }
-  .chat.is-open .chat__fab { padding: 0 17px; }
-  .chat__fab-ico { display: grid; width: 22px; height: 22px; }
   /* 아이콘 크로스페이드 — 열림 시 말풍선 → X */
   .chat__fab-icon {
     grid-area: 1 / 1;
