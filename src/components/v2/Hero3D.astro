@@ -194,10 +194,7 @@ const GL_GUIDES = [
   }
 
   function syncMore() {
-    const el = $('spots'), last = el.lastElementChild;
-    // 칩만으로 줄이 넘치는가(끝 빈 자리는 빼고 잰다) — 넘칠 때만 CSS 가 문의 버튼 자리를 비운다.
-    // data-more/less 에 걸면 처음 → 끝으로 한 번에 뛸 때 둘 다 꺼진 순간 빈 자리가 사라져 스크롤이 덜 간다
-    el.toggleAttribute('data-wide', !!last && last.getBoundingClientRect().right - el.getBoundingClientRect().left + el.scrollLeft > el.clientWidth);
+    const el = $('spots');
     el.toggleAttribute('data-more', el.scrollWidth - el.scrollLeft - el.clientWidth > 4);
     el.toggleAttribute('data-less', el.scrollLeft > 4);
   }
@@ -751,10 +748,6 @@ const GL_GUIDES = [
 /* 쿠폰 띠가 줄이는 높이는 전부 도면 자리에서 빠진다 — 390x664(주소창이 있는 아이폰)에서 도면이 안내 판과 도크에 잘리지 않을 만큼은 남긴다. 600px 아래는 도크가 먼저다 */
 @media (max-width: 760px) and (min-height: 600px) { .h3-spacer { min-height: 130px; } }
 @media (max-width: 640px) { .h3-hero { min-height: calc(100svh - 57px - var(--coupon-h, 0px)); } } /* 헤더 56 + 선 1 */
-/* 도크를 문의 버튼(56px, 오른쪽·아래 20px)과 같은 띠에 나란히 — 예전에는 버튼을 피하려고 도크 아래를 84px 비워 도면(방 안에서는 3D 전체)이 그만큼 줄었다.
-   88 = 문의 버튼 56 + 오른쪽 20 + 사이 12. 도크 칩 줄은 가로로 밀어 본다(.h3-spots 스크롤). 761~820 은 아래 여백만 예전 84px 그대로 */
-@media (max-width: 760px) { .h3-hero .h3-dock-wrap { padding-bottom: 20px; padding-right: 88px; } } /* .h3-hero 를 붙여 아래 820px 규칙(84px)보다 이긴다 — 명시도가 같으면 뒤의 것이 이긴다 */
-@media (min-width: 641px) and (max-width: 900px) { .h3-hero .h3-dock-wrap { padding-right: 154px; } } /* 640 넘는 폭은 버튼에 '상품 찾기' 글자가 있어 121px — 121 + 오른쪽 20 + 사이 13. 오피스 도크(710px)가 버튼에 닿지 않는 884px 위까지 비운다 */
 
 /* 도크 맨 윗줄 안내 — 누르는 버튼들과 한 덩어리로 둔다(따로 떠 있는 카드는 붙여 넣은 툴팁처럼 보였다).
    목적은 '눌러 보고 싶게' — 무엇이 보이는지(에어컨 자리·천장 속 배관)를 말해 호기심을 건다 */
@@ -819,7 +812,11 @@ const GL_GUIDES = [
 
 /* 도크: 공간 전환 + 공간 목록. 히어로 안의 유리는 이것 하나 */
 .h3-dock-wrap { padding-bottom: 24px; display: flex; flex-wrap: wrap; align-items: flex-start; /* 위쪽 정렬 — 아래 오른쪽은 챗봇 버튼 자리 */ gap: 12px 16px;
+  padding-right: max(20px, calc(108px - var(--h3-gutter)));
   pointer-events: none; } /* 띠의 빈 곳은 3D 로 통과(방·층 안에서 도크 오른쪽이 죽은 자리였다) */
+/* 도크는 챗봇 버튼(56px, 오른쪽·아래 20px)과 같은 띠에 나란히 선다. 도크 오른쪽 끝에서 화면 끝까지 늘 88px 이상 = 버튼 56 + 오른쪽 20 + 사이 12
+   (바깥 여백은 --h3-gutter 에서 20 을 뺀 값이라, 안쪽 여백은 88 - (gutter - 20) = 108 - gutter). 도크에 다 안 들어가는 칩 줄은 가로로 밀어 본다(.h3-spots 스크롤) */
+@media (max-width: 760px) { .h3-dock-wrap { padding-bottom: 20px; } }
 .h3-dock-wrap > * { pointer-events: auto; }
 /* 방 안에서는 밀어도 시점만 돌아 페이지가 안 내려간다 — 히어로가 화면보다 길어도(가로로 든 휴대폰 844x390 등) '전체 보기'가 늘 화면 안에 있게 붙여 둔다 */
 .h3-hero[data-room] .h3-dock-wrap { position: sticky; bottom: 0; }
@@ -954,17 +951,6 @@ const GL_GUIDES = [
   .h3-head__in { max-width: 500px; }
   .h3-head h1 { font-size: clamp(44px, 3.8vw, 54px); } /* 2단 폭 때문에 사이트 히어로(최대 72px)보다 낮춘다 — DESIGN-amendment.md §3 */
   .h3-spacer { display: none; }
-}
-/* 챗봇 런처(고정 '상품 찾기' 56px + bottom 20px)가 도크 목록을 덮지 않게 그만큼 비운다.
-   도크 최대폭 667px 이 런처 왼쪽 끝(화면폭-126px)과 겹치는 812px 까지 — 768 태블릿에서 35px 덮였다.
-   ⚠️ .h3-dock-wrap 기본값(padding-bottom: 24px)과 명시도가 같다 — 반드시 그 뒤에 있어야 먹는다.
-   2026-09-22 이전에는 이 선언이 기본값보다 앞에 있어 한 번도 적용된 적이 없었다(실측 24px). */
-@media (max-width: 820px) { .h3-dock-wrap { padding-bottom: 84px; } }
-/* 그 위 폭(아이패드 가로·작은 노트북)은 도크가 내려와 있어, 칩이 많은 층에서 줄 끝 칩이 문의 버튼 밑에 깔려 눌리지 않았다
-   (1024x768 실측: 마지막 칩 93px 중 80px, 눌러도 챗봇이 열림 — 10-05 검증). 도크를 올리면 승인된 구도가 바뀌므로,
-   줄이 넘칠 때만 끝에 빈 자리를 둬 끝까지 밀면 마지막 칩이 버튼 왼쪽으로 나오게 한다. 1280px 부터는 도크가 버튼에 닿지 않는다 */
-@media (min-width: 821px) and (max-width: 1279px) {
-  .h3-spots[data-wide]::after { content: ''; flex: none; width: 126px; } /* 버튼 121 + 5 */
 }
 @media (max-width: 760px) {
   .h3-head { padding-block: 12px 0; } /* 2026-11-09: 28 → 12 — 휴대폰 첫 화면에서 도면 자리를 늘린다(위 .h3-hero 블록의 같은 규칙은 이 뒤 규칙에 덮여 안 먹었다) */
