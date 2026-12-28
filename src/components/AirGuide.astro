@@ -17,7 +17,8 @@ const cost = guide?.key === 'install-cost';
 const ceiling = guide?.key === 'info-ceiling-05';
 const occupied = guide?.key === 'info-occupied-06';
 const piping = guide?.key === 'info-pipe-04';
-const pairedCases = ceiling || occupied || piping;
+const replacement = guide?.key === 'info-replace-07';
+const pairedCases = ceiling || occupied || piping || replacement;
 const site = cost ? '잠실엘스' : '잠실 트리지움';
 const caseId = cost ? '2026-12-01-잠실엘스-설치' : '2026-09-18-트리지움-설치';
 const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
@@ -89,6 +90,15 @@ const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
         </ol></div></details>}
         </section>
         <section id="price">
+        {replacement ? <>
+          <h2>시스템에어컨 다섯 대, 얼마일까요?</h2>
+          <p>아래 <b>삼성·LG 5실 기본 설치 포함가</b>는 {SITE_CONFIG.SHOP_INSTALL_SIZES[5]}평형 기준이에요. 거실에 두 대를 단 송도나 8평형 한 대가 들어간 위례와는 구성이 달라요.</p>
+          <p>기존 기기 철거와 배관 작업이 어디까지 포함되는지도 확인해 보세요.</p>
+          <a href={tracked(shopHref('/shop_view/?idx='+products.삼성[5].idx))}>
+            <img class="banner" loading="lazy" width="1120" height="310" src="/media/guide/replace-samsung.webp" alt="삼성 무풍 5실 기본 설치 포함가 보기"/></a>
+          <a href={tracked(shopHref('/shop_view/?idx='+products.LG[5].idx))}>
+            <img class="banner" loading="lazy" width="1120" height="310" src="/media/guide/replace-lg.webp" alt="LG 휘센 5실 기본 설치 포함가 보기"/></a>
+        </> : <>
         <h2>{piping ? '4대 설치할 때 단배관 추가금은 얼마인가요?' : '4대 설치하면 얼마일까요?'}</h2>
         {pairedCases ? <>
           <p>아래 <b>삼성·LG 4실 기본 설치 포함가</b>는 {SITE_CONFIG.SHOP_INSTALL_SIZES[4]}평형에 실외기 4마력, 다배관 기준이에요.</p>
@@ -100,7 +110,9 @@ const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
         <a href={tracked(shopHref('/shop_view/?idx='+products.삼성[4].idx))}>
         <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/samsung-price.webp" alt="삼성 무풍 4실 가격 확인하기"></a>
         <a href={tracked(shopHref('/shop_view/?idx='+products.LG[4].idx))}>
-        <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/lg-price.webp" alt="LG 휘센 4실 가격 확인하기"></a></section>
+        <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/lg-price.webp" alt="LG 휘센 4실 가격 확인하기"></a>
+        </>}
+        </section>
       </>}
       <div class="jump"><a href="/blog/">← 가이드 목록</a><a href="#main">맨 위로 ↑</a></div>
     </article>
