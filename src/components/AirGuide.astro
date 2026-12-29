@@ -18,7 +18,8 @@ const ceiling = guide?.key === 'info-ceiling-05';
 const occupied = guide?.key === 'info-occupied-06';
 const piping = guide?.key === 'info-pipe-04';
 const replacement = guide?.key === 'info-replace-07';
-const pairedCases = ceiling || occupied || piping || replacement;
+const lgModels = guide?.key === 'info-lg-model-08';
+const pairedCases = ceiling || occupied || piping || replacement || lgModels;
 const site = cost ? '잠실엘스' : '잠실 트리지움';
 const caseId = cost ? '2026-12-01-잠실엘스-설치' : '2026-09-18-트리지움-설치';
 const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
@@ -99,16 +100,16 @@ const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
           <a href={tracked(shopHref('/shop_view/?idx='+products.LG[5].idx))}>
             <img class="banner" loading="lazy" width="1120" height="310" src="/media/guide/replace-lg.webp" alt="LG 휘센 5실 기본 설치 포함가 보기"/></a>
         </> : <>
-        <h2>{piping ? '4대 설치할 때 단배관 추가금은 얼마인가요?' : '4대 설치하면 얼마일까요?'}</h2>
-        {pairedCases ? <>
+        <h2>{lgModels ? 'LG 휘센 4대, 설치까지 얼마일까요?' : piping ? '4대 설치할 때 단배관 추가금은 얼마인가요?' : '4대 설치하면 얼마일까요?'}</h2>
+        {lgModels ? <p>거실 18평형, 안방 6평형, 작은방 두 곳은 각각 5평형이에요. 견적서와 같은 배관 방식을 선택하면 <b>기본 설치비와 부가세를 포함한 가격</b>을 확인할 수 있어요.</p> : pairedCases ? <>
           <p>아래 <b>삼성·LG 4실 기본 설치 포함가</b>는 {SITE_CONFIG.SHOP_INSTALL_SIZES[4]}평형에 실외기 4마력, 다배관 기준이에요.</p>
           {piping && <p>일반 패널 구성에서 단배관을 선택하면 <b>삼성 무풍은 {SITE_CONFIG.GUIDE_SINGLE_PIPE_4.삼성.toLocaleString('ko-KR')}원, LG 휘센은 {SITE_CONFIG.GUIDE_SINGLE_PIPE_4.LG.toLocaleString('ko-KR')}원</b>이 추가됩니다. 두 제품 모두 실외기는 4마력입니다.</p>}
           {ceiling && <p>세 집 모두 단배관으로 연결했어요. 같은 조건으로 비교할 때는 <b>단배관</b>을 선택하세요. 단내림 목공과 도배는 견적에 어디까지 포함됐는지도 확인해 보세요.</p>}
           {occupied && <p>사진 속 두 집은 작은방 한 곳에 6평형을 달았어요. 아래 기본 구성은 작은방 두 곳이 모두 5평형이에요. <b>거주 중 보양비는 별도예요.</b></p>}
         </> : <p>거실과 방 세 곳에 실내기 네 대, 4마력 실외기 한 대를 설치하는 구성으로 <b>삼성·LG 기본 설치 포함가</b>를 비교해 보세요.</p>}
         <img class="banner" loading="lazy" width="1062" height="216" src="/media/guide/units4.webp" alt="18·6·5·5평형, 실외기 4마력 1대">
-        <a href={tracked(shopHref('/shop_view/?idx='+products.삼성[4].idx))}>
-        <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/samsung-price.webp" alt="삼성 무풍 4실 가격 확인하기"></a>
+        {!lgModels && <a href={tracked(shopHref('/shop_view/?idx='+products.삼성[4].idx))}>
+        <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/samsung-price.webp" alt="삼성 무풍 4실 가격 확인하기"></a>}
         <a href={tracked(shopHref('/shop_view/?idx='+products.LG[4].idx))}>
         <img class="banner" loading="lazy" width="1062" height="354" src="/media/guide/lg-price.webp" alt="LG 휘센 4실 가격 확인하기"></a>
         </>}
