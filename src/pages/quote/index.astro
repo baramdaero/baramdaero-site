@@ -1,6 +1,6 @@
 ---
 // 견적·A/S 접수(2026-12-22 대표) — 상품으로 바로 살 수 없는 것만 여기서 받는다: 상업용, 1대·7대 이상, 가격 문의 상품, A/S, 주문·일정 문의.
-// 집 2~6대 설치와 세척은 상품에서 결제한다 — 맨 위 버튼 둘이 그리로 보낸다.
+// 집 2~6대 설치와 기종별 세척비는 각 상품에서 확인한다.
 // 보내는 규칙은 lib/intake.ts, 받는 주소는 config.js INTAKE_ENDPOINT. 주소가 비면 폼 대신 이메일을 안내한다.
 // 칸·보유 기간을 바꾸면 /privacy/ 2·3·5절을 같이 고친다. 답하는 시간은 약속하지 않는다.
 import Base from '../../layouts/Base.astro';
@@ -23,15 +23,15 @@ const jsonLd = {
   ],
 };
 ---
-<Base title="견적·A/S 접수" description="상업용 공간과 7대 이상 시스템에어컨 설치 견적, 가격 문의 상품, A/S를 접수합니다. 2~6대 설치와 세척은 상품에서 바로 주문하실 수 있습니다." jsonLd={jsonLd}>
+<Base title="견적·A/S 접수" description="상업용 공간과 7대 이상 시스템에어컨 설치 견적, 가격 문의 상품, A/S를 접수합니다. 가정용 2~6대 설치는 상품에서 주문하세요. 분해세척은 예약 준비 중입니다." jsonLd={jsonLd}>
   <PageHero light>
     견적·A/S 접수
     <Fragment slot="sub">상업용 공간과 7대 이상 설치, 가격 문의 상품, A/S를 접수합니다.</Fragment>
     <Fragment slot="extra">
-      <p class="quote-shop__t">2~6대 설치와 세척은 상품에서 바로 주문하실 수 있습니다.</p>
+      <p class="quote-shop__t">가정용 2~6대 설치는 상품에서 주문하세요. 분해세척은 예약 준비 중입니다.</p>
       <p class="quote-shop">
         {installHref && <a class="br-pill" href={installHref}>설치 상품·가격 보기 <span aria-hidden="true">→</span></a>}
-        {cleanHref && <a class="br-pill" href={cleanHref}>세척 날짜 고르기 <span aria-hidden="true">→</span></a>}
+        {cleanHref && <a class="br-pill" href={cleanHref}>기종별 세척비 보기 <span aria-hidden="true">→</span></a>}
       </p>
     </Fragment>
   </PageHero>

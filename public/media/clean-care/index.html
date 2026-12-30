@@ -322,7 +322,14 @@ h2,.training h2,#school h2{font-size:clamp(24px,7.3vw,39px)}
 footer{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
+.care-links{background:#d9f0f5;color:var(--brand);text-align:center;font-size:14px;font-weight:700}
+.care-links a{display:inline-block;padding:10px 8px}
 </style>
+<div class="care-links" aria-label="쿠폰 안내">
+<a href="https://shop.baramdaero.com/couponpack" data-coupon="topbar-1">회원 쿠폰 보기</a>
+<a href="https://shop.baramdaero.com/secretcoupon#clean-guide" data-coupon="topbar-2">세척 가이드 읽고 쿠폰 받기 →</a>
+</div>
+<script>if(window.self!==window.top)document.querySelector('.care-links').remove()</script>
 <header class="wrap" id="top"><img src="assets/logo.svg" alt="바람대로">
 <nav aria-label="상품 상세"><a href="#service">세척 범위</a><a href="#training">교육과정</a><a href="#as">사후관리</a><a href="#price">세척비 보기</a></nav></header>
 <main>
@@ -524,6 +531,9 @@ function showPart(key){
 function showUnit(key){
  const [name,stage,mark,x,y,title,copy,parts]=units[key];
  const combo=key==='combo';
+ const work=find('#service .work');
+ work.hidden=key!=='one';
+ if(work.hidden)work.open=false;
  find('#inside-title').innerHTML=title;
  find('#inside-copy').textContent=copy;
  find('#photo-note').textContent=name+' · '+stage+(['one','four'].includes(key)?'':' 예시');
@@ -581,7 +591,11 @@ selectUnit(Object.hasOwn(rates,initial)?initial:'one');
 
 if(window.parent!==window){
  const send=payload=>parent.postMessage({care24:true,...payload},'https://shop.baramdaero.com');
- new ResizeObserver(()=>send({height:document.body.offsetHeight})).observe(document.body);
+ const reportSize=()=>send({height:document.body.offsetHeight,priceY:find('#price').getBoundingClientRect().top+scrollY});
+ new ResizeObserver(reportSize).observe(document.body);
+ window.addEventListener('message',event=>{
+  if(event.origin==='https://shop.baramdaero.com' && event.source===parent && event.data==='care24:measure')reportSize();
+ });
  document.addEventListener('click',event=>{
   const link=event.target.closest('a[href^="#"]');
   if(link)send({offset:document.querySelector(link.hash).getBoundingClientRect().top+scrollY});
