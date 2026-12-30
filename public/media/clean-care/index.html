@@ -322,7 +322,14 @@ h2,.training h2,#school h2{font-size:clamp(24px,7.3vw,39px)}
 footer{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
+.care-links{background:#d9f0f5;color:var(--brand);text-align:center;font-size:14px;font-weight:700}
+.care-links a{display:inline-block;padding:10px 8px}
 </style>
+<div class="care-links" aria-label="쿠폰 안내">
+<a href="https://shop.baramdaero.com/couponpack" data-coupon="topbar-1">회원 쿠폰 보기</a>
+<a href="https://shop.baramdaero.com/secretcoupon#clean-guide" data-coupon="topbar-2">세척 가이드 읽고 쿠폰 받기 →</a>
+</div>
+<script>if(window.self!==window.top)document.querySelector('.care-links').remove()</script>
 <header class="wrap" id="top"><img src="assets/logo.svg" alt="바람대로">
 <nav aria-label="상품 상세"><a href="#service">세척 범위</a><a href="#training">교육과정</a><a href="#as">사후관리</a><a href="#price">세척비 보기</a></nav></header>
 <main>
