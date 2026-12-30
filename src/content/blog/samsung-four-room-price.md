@@ -54,7 +54,7 @@ sources: [{"label": "삼성전자 무풍 실내기 AJ072BN1PBC1", "url": "https:
 <p>단배관과 외부 앵글이 모두 들어간 견적이라면, 이 두 항목을 합쳐 기본가에 <b>31만 5천 원</b>이 더해져요. 상품에서 이미 단배관을 선택했다면 <b>외부 앵글 16만 5천 원만</b> 더해 비교하세요.</p>
 <p>전기공사나 부분 도배가 필요하면 비용이 더 들 수 있어요. 실측 후 작업이 필요한 이유와 금액을 안내해 드리고, 동의하신 항목만 따로 결제해요.</p>
 <p><a href="/blog/system-aircon-additional-installation-cost/">전기공사·도배·보양비 계산 예시 →</a></p>
-<p><a href="https://shop.baramdaero.com/secretcoupon?utm_source=baramdaero_guide&amp;utm_content=info-samsung-04-10#guide"><b>바람대로 추가 공사비 표 보기 ↗</b></a><br/><span style="font-size:14px;color:#41616a">설치 가이드 3단계 · 추가 작업 결제</span></p>
+<p><a href="https://shop.baramdaero.com/shop_view/?idx=227&amp;utm_source=baramdaero_guide&amp;utm_content=info-samsung-04-10#bd-fees-heading"><b>바람대로 추가 공사비 표 보기 ↗</b></a></p>
 </section>
 <section id="photos"><h2>같은 제품도 거실마다 자리가 달라요</h2>
 <figure class="pipe-map"><img alt="바람대로 시스템에어컨 누적 시공 3만 대 돌파 · 2026년 12월 28일 기준" decoding="async" height="610" loading="lazy" src="/media/guide/installation-30000.webp" style="width:100%;max-width:560px;height:auto;margin-inline:auto;display:block" width="1120"/></figure>

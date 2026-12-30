@@ -744,13 +744,13 @@ if (process.argv.includes('--dist')) {
     }
   }
   if (inline.length) fails.push(`dist HTML ${inline.length}개의 인라인 <script>에 정규식 '(?<' (예: ${inline.slice(0, 3).join(', ')}) — iOS 16.4 전 사파리에서 그 스크립트가 멈춘다`);
-  // 시크릿 쿠폰 링크는 아래 화면마다 정해진 문구로 한 번씩 표시한다. 가이드 3·5·6·7·8·9편에는 금액을 쓰지 않는다.
+  // 시크릿 쿠폰 링크는 아래 화면마다 정해진 문구로 한 번씩 표시한다. 시공사례를 묶어 소개하는 가이드에는 쿠폰 금액을 쓰지 않는다.
   const cleanCoupon = shopHref(SITE_CONFIG.SECRET_COUPON_CLEAN_PATH), topbar = SITE_CONFIG.COUPON_SLIDES.map((s) => shopHref(SITE_CONFIG[s.to]));
   const spots = [
     [/^cases\/index\.html$/, coupon, SECRET_CTA],
     [/^install\/index\.html$/, coupon, SITE_CONFIG.COUPON_NOTE_INSTALL],
     [/^care\/index\.html$/, cleanCoupon, SITE_CONFIG.COUPON_NOTE_CLEAN],
-    [/^blog\/(?:system-aircon-(?:ceiling|occupied-home|piping|pipe-reuse)|lg-whisen-mnv-muv|living-room-18-pyeong)\/index\.html$/, coupon, '바람대로 콘텐츠를 보고 오신 분들을 위한 시크릿 쿠폰팩 쿠폰 받기'],
+    [/^blog\/(?:system-aircon-(?:ceiling|occupied-home|piping|pipe-reuse)|lg-whisen-mnv-muv|living-room-18-pyeong|system-aircon-additional-installation-cost|samsung-four-room-price)\/index\.html$/, coupon, '바람대로 콘텐츠를 보고 오신 분들을 위한 시크릿 쿠폰팩 쿠폰 받기'],
     [/^blog\/[^/]+\/index\.html$/, coupon, `바람대로 콘텐츠를 보고 오신 분들을 위한 ${SITE_CONFIG.SECRET_COUPON_TOTAL} 쿠폰팩 쿠폰 받기`],
   ];
   for (const f of readdirSync(dist, { recursive: true }).filter((f) => f.endsWith('.html'))) {
