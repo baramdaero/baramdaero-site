@@ -45,7 +45,7 @@ sources: [{"label": "바람대로 설치 가이드 3단계 추가 공사비", "u
 <section id="s4"><h2>우리 집 추가금은 언제 확정되나요?</h2>
 <p><b>무료 실측 후</b> 우리 집에 필요한 작업과 비용을 확인하실 수 있어요. 안내받은 항목 중 동의하신 작업만 따로 결제해요.</p>
 <p>인테리어 공사를 함께 하신다면 <b>에어컨 전용선과 천장 도배를 누가 맡는지</b> 정해 두세요. 두 견적서에 같은 작업이 들어 있다면 공사 전에 한쪽에서 빼 달라고 하세요.</p>
-<p><a href="https://shop.baramdaero.com/secretcoupon?utm_source=baramdaero_guide&amp;utm_content=info-extra-09#guide"><b>바람대로 추가 공사비 표 보기 ↗</b></a><br/><span style="font-size:14px;color:#41616a">설치 가이드 3단계 · 추가 작업 결제</span></p>
+<p><a href="https://shop.baramdaero.com/shop_view/?idx=227&amp;utm_source=baramdaero_guide&amp;utm_content=info-extra-09#bd-fees-heading"><b>바람대로 추가 공사비 표 보기 ↗</b></a></p>
 </section>
 <section id="photos"><h2>실외기 자리부터 천장 마감까지</h2>
 <figure class="pipe-map"><img alt="바람대로 시스템에어컨 누적 시공 3만 대 돌파 · 2026년 12월 28일 기준" decoding="async" height="610" loading="lazy" src="/media/guide/installation-30000.webp" style="width:100%;max-width:560px;height:auto;margin-inline:auto;display:block" width="1120"/></figure>
