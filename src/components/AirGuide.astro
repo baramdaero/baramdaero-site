@@ -19,7 +19,8 @@ const occupied = guide?.key === 'info-occupied-06';
 const piping = guide?.key === 'info-pipe-04';
 const replacement = guide?.key === 'info-replace-07';
 const lgModels = guide?.key === 'info-lg-model-08';
-const pairedCases = ceiling || occupied || piping || replacement || lgModels;
+const livingRoom = guide?.key === 'info-living-09';
+const pairedCases = ceiling || occupied || piping || replacement || lgModels || livingRoom;
 const site = cost ? '잠실엘스' : '잠실 트리지움';
 const caseId = cost ? '2026-12-01-잠실엘스-설치' : '2026-09-18-트리지움-설치';
 const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
@@ -105,6 +106,7 @@ const products = SITE_CONFIG.SHOP_INSTALL_COMBOS;
           <p>아래 <b>삼성·LG 4실 기본 설치 포함가</b>는 {SITE_CONFIG.SHOP_INSTALL_SIZES[4]}평형에 실외기 4마력, 다배관 기준이에요.</p>
           {piping && <p>일반 패널 구성에서 단배관을 선택하면 <b>삼성 무풍은 {SITE_CONFIG.GUIDE_SINGLE_PIPE_4.삼성.toLocaleString('ko-KR')}원, LG 휘센은 {SITE_CONFIG.GUIDE_SINGLE_PIPE_4.LG.toLocaleString('ko-KR')}원</b>이 추가됩니다. 두 제품 모두 실외기는 4마력입니다.</p>}
           {ceiling && <p>세 집 모두 단배관으로 연결했어요. 같은 조건으로 비교할 때는 <b>단배관</b>을 선택하세요. 단내림 목공과 도배는 견적에 어디까지 포함됐는지도 확인해 보세요.</p>}
+          {livingRoom && <p>매탄은 단배관을 썼고, 운정은 방 한 곳에 5평형 대신 6평형을 달았어요. 아래 가격은 부가세를 포함하며, 선택한 옵션과 현장별 추가 공사비는 별도예요.</p>}
           {occupied && <p>사진 속 두 집은 작은방 한 곳에 6평형을 달았어요. 아래 기본 구성은 작은방 두 곳이 모두 5평형이에요. <b>거주 중 보양비는 별도예요.</b></p>}
         </> : <p>거실과 방 세 곳에 실내기 네 대, 4마력 실외기 한 대를 설치하는 구성으로 <b>삼성·LG 기본 설치 포함가</b>를 비교해 보세요.</p>}
         <img class="banner" loading="lazy" width="1062" height="216" src="/media/guide/units4.webp" alt="18·6·5·5평형, 실외기 4마력 1대">

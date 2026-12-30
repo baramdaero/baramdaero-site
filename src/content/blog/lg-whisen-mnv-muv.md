@@ -2,6 +2,7 @@
 title: "LG 휘센 시스템에어컨 MNV·MUV, 실내기 4대가 같아도 실외기는 다를까요?"
 description: "LG 휘센 4실 세트 두 가지를 비교하고, 견적서에서 실내기와 실외기 모델명, 냉방능력과 설치비를 확인하는 방법을 알려드려요."
 date: "2026-12-29"
+updated: "2026-12-30"
 topic: "설치"
 cover: "/media/guide/lg08-cover.webp"
 guide: {"key": "info-lg-model-08", "label": "제품 선택", "subtitle": "1등급 4실 세트 두 가지로 보는 견적서 읽는 법", "keywords": "LG 휘센 시스템에어컨 모델명 MNV0721C2S MUV1100S25V MKV 실내기 실외기 단배관 다배관 4실", "toc": {"s0": "1등급 4실 세트 비교", "s1": "MNV·MUV 읽는 법", "s2": "단배관을 선택하면", "s3": "설치비와 시공 사진", "s5": "설치·세척 쿠폰"}}
@@ -16,7 +17,7 @@ sources:
 <p>LG 휘센 멀티 견적서에 MNV와 MUV가 함께 적혀 있다면 <b>MNV는 실내기, MUV는 실외기</b>예요.</p>
 <a class="notice" href="#price">LG 휘센 4대 기본 설치 포함가 보기 ↓</a>
 <section id="s0"><h2>둘 다 1등급인데 실외기는 어떻게 다를까요?</h2>
-<p>LG전자 공식 4실 세트 두 가지를 볼게요. 거실은 <b>MNV0721C2S</b> 한 대, 안방과 작은방에 들어가는 실내기 세 대도 모두 같아요.</p>
+<p>LG전자 공식 4실 세트 두 가지를 볼게요. 둘 모두 <b>거실 18평형, 안방 6평형, 작은방은 각 5평형</b>이에요.</p>
 <figure class="pipe-map"><img alt="LG 휘센 4실 세트 두 모델 모두 1등급. 실외기 정격 냉방능력은 MKV204VSU 11 kW, MKV204VSR1 14.5 kW" decoding="async" height="836" loading="lazy" src="/media/guide/lg08-spec.webp" width="1120"/></figure>
 <p>표 맨 아래, <b>실외기 정격 냉방능력</b>에서 차이가 나요. MKV204VSU는 <b>11 kW</b>, MKV204VSR1은 <b>14.5 kW</b>예요.</p>
 <p>두 세트 모두 LG전자 사양표에 <b>에너지소비효율 1등급</b>으로 표시돼요. 등급이 같아도 냉방능력까지 같은 건 아니에요.</p>
@@ -27,7 +28,7 @@ sources:
 <p>위 표의 <b>MKV는 실내기와 실외기를 묶은 세트 모델명</b>이에요. 견적서에는 각 기기의 모델명만 적기도 해요.</p>
 <p>이번에는 <b>바람대로 LG 휘센 4실 기본 다배관</b> 구성으로 견적서 읽는 법을 볼게요.</p>
 <figure class="pipe-map"><img alt="바람대로 LG 4실 다배관 예시. 실내기 MNV0721C2S 1대, MNV0231C2S 1대, MNV0201C2S 2대와 실외기 MUV1100S25V 1대" decoding="async" height="761" loading="lazy" src="/media/guide/lg08-models.webp" width="1120"/></figure>
-<p>안방에는 MNV0231C2S 한 대, 작은방 두 곳에는 MNV0201C2S를 한 대씩 달아요. 그래서 <b>실내기 모델명은 세 줄이어도 실제 설치 대수는 네 대</b>예요.</p>
+<p>거실은 18평형(MNV0721C2S), 안방은 6평형(MNV0231C2S)이에요. 작은방 두 곳에는 5평형(MNV0201C2S)을 한 대씩 달아요. 그래서 <b>실내기 모델명은 세 줄이어도 실제 설치 대수는 네 대</b>예요.</p>
 <p>실외기는 마지막 줄의 <b>MUV1100S25V</b>예요. 견적서에 ‘LG 4실’이라고만 적혀 있다면 이렇게 물어보세요.</p>
 <p><b>“실외기 모델명과 정격 냉방능력도 견적서에 적어 주실 수 있을까요?”</b></p>
 <p>이미 쓰고 계신 에어컨을 LG ThinQ 앱에 연결해 두셨다면 ‘설정 → 제품 정보’에서도 모델명을 찾아볼 수 있어요.</p>
