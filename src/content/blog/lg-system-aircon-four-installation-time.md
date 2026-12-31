@@ -4,12 +4,12 @@ description: "LG 시스템에어컨 4대 설치 시간은 천장 공사에 따�
 date: "2026-12-31"
 topic: "설치"
 cover: "/media/guide/time11-cover.webp"
-guide: {"key": "info-lg-time-11", "label": "설치 일정", "subtitle": "무료 실측부터 도배 전 설치와 도배 후 마감까지, 두 집의 시공 일정을 비교해 보세요.", "keywords": "LG 휘센 시스템에어컨 4대 설치 시간 하루 시공 이사 입주 전 도배 순서 실측 선배관", "toc": {"s0": "두 집의 시공 일정", "s1": "도배가 끝난 집", "s2": "인테리어 공사 중인 집", "s3": "도배 전후 설치 순서", "s4": "주문서에 희망일 적는 법", "photos": "인천과 서울 시공 사진", "s5": "설치·세척 쿠폰"}}
+guide: {"key": "info-lg-time-11", "label": "설치 일정", "subtitle": "실측부터 도배 전 설치와 도배 후 마감까지, 두 집의 시공 일정을 비교해 보세요.", "keywords": "LG 휘센 시스템에어컨 4대 설치 시간 하루 시공 이사 입주 전 도배 순서 실측 선배관", "toc": {"s0": "두 집의 시공 일정", "s1": "도배가 끝난 집", "s2": "인테리어 공사 중인 집", "s3": "도배 전후 설치 순서", "s4": "주문서에 희망일 적는 법", "photos": "인천과 서울 시공 사진", "s5": "설치·세척 쿠폰"}}
 sources: [{"label": "바람대로 설치 가이드와 주문서 예시", "url": "https://shop.baramdaero.com/secretcoupon#guide"}, {"label": "신검단중앙역 센트레빌 LG 휘센 4대 시공사례", "url": "https://baramdaero.com/cases/2026-10-31-신검단중앙역센트레빌-설치/"}, {"label": "염창동 현대 아이파크 LG 휘센 4대 시공사례", "url": "https://baramdaero.com/cases/2026-05-18-현대아이파크아파트-설치/"}, {"label": "LG전자 시스템에어컨 설치 시간 안내", "url": "https://www.lge.co.kr/product/system-air-conditioners/mkv204vsu"}]
 ---
 
 <p><b>도배가 끝난 집이라면 사전 실측 후 LG 시스템에어컨 4대를 하루에 설치할 수 있어요.</b></p>
-<p>이사 전날 열쇠를 받으신다면 <mark style="background:#dcf9f2;color:#004452">미리 실측을 받을 수 있는 날</mark>이 있는지 먼저 확인해 보세요. 바람대로는 시공일 전에 무료로 방문해 천장 안쪽과 실외기 자리를 보고 하루 시공이 가능한지 알려드려요.</p><a class="notice" href="#price">LG 휘센 4대 기본 설치 포함가 보기 ↓</a>
+<p>이사 전날 열쇠를 받으신다면 <mark style="background:#dcf9f2;color:#004452">미리 실측을 받을 수 있는 날</mark>이 있는지 먼저 확인해 보세요. 바람대로는 시공일 전에 방문해 천장 안쪽과 실외기 자리를 보고 하루 시공이 가능한지 알려드려요.</p><a class="notice" href="#price">LG 휘센 4대 기본 설치 포함가 보기 ↓</a>
 <section id="s0"><h2>같은 네 대인데, 왜 한 집은 두 번에 나눠 시공했을까요?</h2>
 <p>바람대로가 시공한 두 집 모두 <b>LG 휘센 18·6·6·5평형</b>에 <b>4마력 실외기 한 대</b>를 설치했어요. 한 집은 도배까지 끝나 있었고, 다른 집은 인테리어 공사 중이라 천장을 막기 전에 배관부터 넣었어요.</p>
 <figure class="pipe-map"><img alt="2026년 신검단중앙역 센트레빌은 10월 31일 하루 시공, 염창동 현대 아이파크는 4월 24일 배관 작업과 5월 18일 실내기 설치로 나눠 시공. 사전 실측일 제외" decoding="async" height="876" loading="lazy" src="/media/guide/time11-dates.webp" style="width:100%;max-width:560px;height:auto;margin-inline:auto;display:block" width="1120"/></figure>
@@ -30,7 +30,7 @@ sources: [{"label": "바람대로 설치 가이드와 주문서 예시", "url": 
 <p>달력으로 보면 한 달 가까이 차이가 나지만, <b>에어컨을 시공한 날은 이틀</b>이에요.</p>
 </section>
 <section id="s3"><h2>도배만 새로 해도 두 번 오시나요?</h2>
-<p><b>네. 무료 실측을 마치고 도배 전에 한 번, 도배 후에 한 번 방문해요.</b></p>
+<p><b>네. 실측을 마치고 도배 전에 한 번, 도배 후에 한 번 방문해요.</b></p>
 <p>실내기 아래에 끼우는 하얀 덮개를 <b>판넬</b>이라고 해요. 이 덮개가 천장 벽지 끝을 살짝 덮어 줘요.</p>
 <figure class="pipe-map"><img alt="실내기를 먼저 설치한 경우 도배 전에는 판넬 자리를 비워 두고, 도배 후 판넬을 끼우는 천장 단면 예시" decoding="async" height="831" loading="lazy" src="/media/guide/time11-panel.webp" style="width:100%;max-width:560px;height:auto;margin-inline:auto;display:block" width="1120"/></figure>
 <p>그래서 도배 전에는 배관이나 실내기까지만 설치해요. 도배팀이 실내기 주변까지 벽지를 붙이고 나면, 다시 방문해 <b>판넬을 끼우고 방마다 찬바람이 나오는지</b> 확인해요.</p>
