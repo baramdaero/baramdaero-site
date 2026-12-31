@@ -53,7 +53,7 @@ const STEP_SLOTS = ['install-process-03', 'install-process-01', 'install-process
 const STEPS = [
   // 단계마다 한 문장 — 홈 절차(home.json process)와 같은 순서·같은 말(2026-12-22 대표: 상품 주문부터)
   { title: '상품 주문', body: '실 수에 맞는 상품을 고르고 희망일을 남깁니다.' },
-  { title: '무료 실측·설계', body: '배관 경로와 실외기 위치, 추가 공사 항목을 확인합니다.' },
+  { title: '실측·설계', body: '배관 경로와 실외기 위치, 추가 공사 항목을 확인합니다.' },
   { title: '시공', body: '확인한 범위대로 배관과 실내기를 시공합니다.' },
   { title: '시운전·기록', body: '작동과 배수를 확인하고 작업 사진을 전달합니다.' },
 ];
@@ -82,7 +82,7 @@ const breadcrumbJsonLd = {
           <a class="bd-cta" href={installHref}>설치 상품·가격 보기<svg class="br-cta-arrow" aria-hidden="true" viewBox="0 0 10 10" width="10" height="10" fill="none"><path d="M0 5h7" /><path d="M1 1l4 4-4 4" /></svg></a>
           {couponHref && <a class="install-buy__coupon" href={couponHref} data-coupon="install">{SITE_CONFIG.COUPON_NOTE_INSTALL} <span aria-hidden="true">→</span></a>}
         </div>
-        <p class="install-buy__note">기본 설치비와 부가세가 포함된 가격입니다. 실측은 무료이며, 실측 후 설치가 어려우면 전액 환불합니다.</p>
+        <p class="install-buy__note">기본 설치비와 부가세가 포함된 가격입니다. 실측 후 설치가 어려우면 전액 환불합니다.</p>
       </Fragment>
     )}
   </PageHero>

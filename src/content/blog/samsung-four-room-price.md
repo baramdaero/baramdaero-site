@@ -45,7 +45,7 @@ sources: [{"label": "삼성전자 무풍 실내기 AJ072BN1PBC1", "url": "https:
 <p>15만 원을 추가하면 <b>단배관용 실외기로 바뀌고 분기관 세 개가 포함돼요.</b> 실외기 옆으로 지나는 배관이 한 세트로 줄어드는 거죠.</p>
 <figure class="pipe-map"><img alt="매탄 위브 하늘채 외부 실외기실 난간 안쪽의 삼성 실외기" decoding="async" height="1000" loading="lazy" src="/media/guide/samsung10-outdoor.webp" style="max-width:min(100%, 365px);margin:auto" width="750"/><figcaption>수원 매탄 위브 하늘채 · 난간 안쪽 실외기실</figcaption></figure>
 <p>실외기실 문을 닫으면 잘 보이지 않는 배관도 창밖 난간에 실외기를 설치하면 창틀 옆으로 굵게 보일 수 있어요.</p>
-<p><b>더 시원할까 싶어 단배관을 고르실 필요는 없어요.</b> 무료 실측 때 바람대로가 실외기 위치와 천장 안 공간을 보고 어떤 방식으로 설치할 수 있는지, 창밖으로 배관이 얼마나 보일지 확인해요.</p>
+<p><b>더 시원할까 싶어 단배관을 고르실 필요는 없어요.</b> 실측 때 바람대로가 실외기 위치와 천장 안 공간을 보고 어떤 방식으로 설치할 수 있는지, 창밖으로 배관이 얼마나 보일지 확인해요.</p>
 <p><a href="/blog/system-aircon-piping/?utm_source=baramdaero_guide&amp;utm_content=info-samsung-04-10">난간 밖과 실외기실 안, 네 집의 배관 마감 비교하기 ↗</a></p>
 </section>
 <section id="extra-cost"><h2>그럼 언제 추가 공사비가 들까요?</h2>
